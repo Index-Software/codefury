@@ -13,19 +13,31 @@
 
 #include "mathsfury/Maths.h"
 #include "ecs/EntityComponent.h"
+#include "utils/Color.h"
 #include "WrenBind.h"
+
+struct AntialiasingMode_t
+{
+	enum Enum
+	{
+		None,
+		FastApproximateAntialiasing
+	};
+};
 
 class CCamera : public CEntityComponent
 {
 public:
 	CCamera() WREN_CONSTRUCTOR("init new()") :
+		m_BackgroundColor(0.1f, 0.1f, 0.1f, 1.0f),
 		m_Position(0.0f, 0.0f, 0.0f),
 		m_Target(0.0f, 0.0f, 1.0f),
 		m_Up(0.0f, 1.0f, 0.0f),
 		m_FOV(45.0f),
 		m_Aspect(1.0f),
 		m_NearPlane(0.1f),
-		m_FarPlane(100.0f)
+		m_FarPlane(100.0f),
+		m_Antialiasing(AntialiasingMode_t::None)
 	{
 	}
 
@@ -70,11 +82,35 @@ public:
 		return m_FOV;
 	}
 
+	void SetAntialiasing(AntialiasingMode_t::Enum mode)
+		WREN_BIND("setAntialiasing(_)")
+	{
+		m_Antialiasing = mode;
+	}
+
+	AntialiasingMode_t::Enum GetAntialiasing() const
+		WREN_BIND("getAntialiasing")
+	{
+		return m_Antialiasing;
+	}
+
+	void SetBackgroundColor(const CColor& color)
+		WREN_BIND("setBackgroundColor(_)")
+	{
+		m_BackgroundColor = color;
+	}
+
+	const CColor& GetBackgroundColor() const WREN_BIND("getBackgroundColor")
+	{
+		return m_BackgroundColor;
+	}
+
 	CMatrix4 GetViewMatrix() const WREN_BIND("getViewMatrix");
 	CMatrix4 GetProjectionMatrix() const WREN_BIND("getProjectionMatrix");
 	CMatrix4 GetViewProjectionMatrix() const
 		WREN_BIND("getViewProjectionMatrix");
 private:
+	CColor m_BackgroundColor;
 	CVector3 m_Position;
 	CVector3 m_Target;
 	CVector3 m_Up;
@@ -83,6 +119,7 @@ private:
 	float32 m_Aspect;
 	float32 m_NearPlane;
 	float32 m_FarPlane;
+	AntialiasingMode_t::Enum m_Antialiasing;
 };
 
 #endif // CAMERA_H

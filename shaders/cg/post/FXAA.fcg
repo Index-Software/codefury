@@ -1,0 +1,60 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#include "../Bindings.cginc"
+
+#define FXAA_PS3 1
+#define FXAA_EARLY_EXIT 1
+#define FXAA_GREEN_AS_LUMA 1
+
+#define half float
+#define half2 float2
+#define half3 float3
+#define half4 float4
+
+#define h4tex2Dlod(t, p) tex2Dlod(t, p)
+
+#define abs(v) max((v), -(v))
+
+#include "../../FXAA3_11.h"
+
+struct FragmentInput_t
+{
+    float2 texCoord : TEXCOORD0;
+};
+
+float4 main(
+    FragmentInput_t input,
+    uniform float4 g_FXAATexelSize : CF_BINDING_FXAA,
+    uniform sampler2D ColorMap : TEXUNIT0) : COLOR
+{
+    float2 texelSize = g_FXAATexelSize.xy;
+    float4 corners = float4(
+        input.texCoord - texelSize * 0.5,
+        input.texCoord + texelSize * 0.5);
+    float4 offsets = float4(-texelSize, texelSize);
+    float4 color = FxaaPixelShader(
+        input.texCoord,
+        corners,
+        ColorMap,
+        ColorMap,
+        ColorMap,
+        texelSize,
+        offsets * 0.5,
+        offsets * 2.0,
+        float4(0.0, 0.0, 0.0, 0.0),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        float4(0.0, 0.0, 0.0, 0.0));
+
+    return float4(color.rgb, 1.0);
+}

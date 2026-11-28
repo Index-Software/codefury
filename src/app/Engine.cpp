@@ -311,7 +311,7 @@ int CEngine::Run()
 		pAudio->Update();
 
 		m_pRenderer->BeginFrame();
-		m_pRenderer->Clear(ClearAll, CColor(0.1f, 0.1f, 0.1f, 1.0f), 1.0f, 0);
+		m_pRenderer->Clear(ClearAll, CColor(0.0f, 0.0f, 0.0f, 1.0f), 1.0f, 0);
 		m_pRenderer->SetFullViewport();
 
 		m_pDebug->Update();

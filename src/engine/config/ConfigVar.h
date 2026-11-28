@@ -76,6 +76,12 @@ public:
 		WREN_BIND_STATIC("getInt(_)");
 	static bool FindBool(const char* pName)
 		WREN_BIND_STATIC("getBool(_)");
+	static void AssignFloat(const char* pName, float32 value)
+		WREN_BIND_STATIC("setFloat(_,_)");
+	static void AssignInt(const char* pName, int32 value)
+		WREN_BIND_STATIC("setInt(_,_)");
+	static void AssignBool(const char* pName, bool value)
+		WREN_BIND_STATIC("setBool(_,_)");
 private:
 	void Register();
 	void Clamp();

@@ -48,6 +48,7 @@
 #include "wren/bindings/Anchor.h"
 #include "wren/bindings/ShaderType.h"
 #include "wren/bindings/LightType.h"
+#include "wren/bindings/AntialiasingMode.h"
 #include "wren/bindings/FaceOrientation.h"
 #include "wren/bindings/TextureWrapMode.h"
 
@@ -936,6 +937,28 @@ static void WrenBindForward_CCamera_getFOV_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetFOV()));
 }
 
+static void WrenBindForward_CCamera_setAntialiasing_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetAntialiasing(static_cast<AntialiasingMode_t::Enum>(static_cast<int32>(wrenGetSlotDouble(pVM, 1))));
+}
+
+static void WrenBindForward_CCamera_getAntialiasing_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetAntialiasing()));
+}
+
+static void WrenBindForward_CCamera_setBackgroundColor_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetBackgroundColor(( *static_cast<CColor*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
+static void WrenBindForward_CCamera_getBackgroundColor_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CColor>::Set(pVM, static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetBackgroundColor());
+}
+
 static void WrenBindForward_CCamera_getViewMatrix_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetViewMatrix());
@@ -1199,6 +1222,24 @@ static void WrenBindForward_CConfigVar_getInt_1param(WrenVM* pVM)
 static void WrenBindForward_CConfigVar_getBool_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, CConfigVar::FindBool(wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_CConfigVar_setFloat_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CConfigVar::AssignFloat(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_CConfigVar_setInt_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CConfigVar::AssignInt(wrenGetSlotString(pVM, 1), static_cast<int32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_CConfigVar_setBool_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CConfigVar::AssignBool(wrenGetSlotString(pVM, 1), wrenGetSlotBool(pVM, 2));
 }
 
 static void WrenBindForward_CMeshBuilder_createCube_5param(WrenVM* pVM)
@@ -1814,6 +1855,16 @@ static void WrenBindForward_LightType_t_Directional_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(LightType_t::Directional));
 }
 
+static void WrenBindForward_AntialiasingMode_t_None_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AntialiasingMode_t::None));
+}
+
+static void WrenBindForward_AntialiasingMode_t_FastApproximateAntialiasing_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AntialiasingMode_t::FastApproximateAntialiasing));
+}
+
 static void WrenBindForward_FaceOrientation_t_Inwards_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(FaceOrientation_t::Inwards));
@@ -2002,6 +2053,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CCamera", "getTarget", WrenBindForward_CCamera_getTarget_0param, false),
 	BIND("CCamera", "getAspect", WrenBindForward_CCamera_getAspect_0param, false),
 	BIND("CCamera", "getFOV", WrenBindForward_CCamera_getFOV_0param, false),
+	BIND("CCamera", "setAntialiasing(_)", WrenBindForward_CCamera_setAntialiasing_1param, false),
+	BIND("CCamera", "getAntialiasing", WrenBindForward_CCamera_getAntialiasing_0param, false),
+	BIND("CCamera", "setBackgroundColor(_)", WrenBindForward_CCamera_setBackgroundColor_1param, false),
+	BIND("CCamera", "getBackgroundColor", WrenBindForward_CCamera_getBackgroundColor_0param, false),
 	BIND("CCamera", "getViewMatrix", WrenBindForward_CCamera_getViewMatrix_0param, false),
 	BIND("CCamera", "getProjectionMatrix", WrenBindForward_CCamera_getProjectionMatrix_0param, false),
 	BIND("CCamera", "getViewProjectionMatrix", WrenBindForward_CCamera_getViewProjectionMatrix_0param, false),
@@ -2054,6 +2109,9 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CConfigVar", "getFloat(_)", WrenBindForward_CConfigVar_getFloat_1param, true),
 	BIND("CConfigVar", "getInt(_)", WrenBindForward_CConfigVar_getInt_1param, true),
 	BIND("CConfigVar", "getBool(_)", WrenBindForward_CConfigVar_getBool_1param, true),
+	BIND("CConfigVar", "setFloat(_,_)", WrenBindForward_CConfigVar_setFloat_2param, true),
+	BIND("CConfigVar", "setInt(_,_)", WrenBindForward_CConfigVar_setInt_2param, true),
+	BIND("CConfigVar", "setBool(_,_)", WrenBindForward_CConfigVar_setBool_2param, true),
 	BIND("CMeshBuilder", "createCube(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createCube_5param, true),
 	BIND("CMeshBuilder", "createSphere(_,_,_,_,_,_)", WrenBindForward_CMeshBuilder_createSphere_6param, true),
 	BIND("CMeshBuilder", "createPlane(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createPlane_5param, true),
@@ -2174,6 +2232,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("ShaderType_t", "Skybox", WrenBindForward_ShaderType_t_Skybox_0param, true),
 	BIND("LightType_t", "Point", WrenBindForward_LightType_t_Point_0param, true),
 	BIND("LightType_t", "Directional", WrenBindForward_LightType_t_Directional_0param, true),
+	BIND("AntialiasingMode_t", "None", WrenBindForward_AntialiasingMode_t_None_0param, true),
+	BIND("AntialiasingMode_t", "FastApproximateAntialiasing", WrenBindForward_AntialiasingMode_t_FastApproximateAntialiasing_0param, true),
 	BIND("FaceOrientation_t", "Inwards", WrenBindForward_FaceOrientation_t_Inwards_0param, true),
 	BIND("FaceOrientation_t", "Outwards", WrenBindForward_FaceOrientation_t_Outwards_0param, true),
 	BIND("TextureWrapMode_t", "Repeat", WrenBindForward_TextureWrapMode_t_Repeat_0param, true),
@@ -2189,6 +2249,17 @@ static void s_Alloc_Anchor_t(WrenVM* pVM)
 }
 
 static void s_Fini_Anchor_t(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
+}
+
+static void s_Alloc_AntialiasingMode_t(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_AntialiasingMode_t(void* pData)
 {
 	Handle_t* pHandle = static_cast<Handle_t*>(pData);
 	(void)pHandle;
@@ -2691,6 +2762,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_Anchor_t;
 		methods.finalize = s_Fini_Anchor_t;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "AntialiasingMode_t") == 0)
+	{
+		methods.allocate = s_Alloc_AntialiasingMode_t;
+		methods.finalize = s_Fini_AntialiasingMode_t;
 
 		return methods;
 	}

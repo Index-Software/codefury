@@ -1,3 +1,8 @@
+class AntialiasingMode_t {
+  foreign static None
+  foreign static FastApproximateAntialiasing
+}
+
 foreign class CCamera {
   foreign construct new()
 
@@ -13,6 +18,14 @@ foreign class CCamera {
   foreign getAspect
 
   foreign getFOV
+
+  foreign setAntialiasing(mode)
+
+  foreign getAntialiasing
+
+  foreign setBackgroundColor(color)
+
+  foreign getBackgroundColor
 
   foreign getViewMatrix
   foreign getProjectionMatrix

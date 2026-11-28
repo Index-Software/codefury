@@ -55,6 +55,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/passes/PointLightShadowPass.cpp
 	src/engine/renderer/passes/ForwardBasePass.cpp
 	src/engine/renderer/passes/ForwardAddPass.cpp
+	src/engine/renderer/passes/FXAAPass.cpp
 	src/engine/renderer/ui/UI.cpp
 	src/engine/renderer/ui/UIBatch.cpp
 	src/engine/renderer/BatchPool.cpp
@@ -130,6 +131,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Anchor.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/ShaderType.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/LightType.h
+	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/AntialiasingMode.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/FaceOrientation.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/TextureWrapMode.h
 )

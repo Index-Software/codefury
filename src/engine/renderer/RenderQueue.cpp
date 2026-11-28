@@ -15,6 +15,15 @@
 #include "renderer/passes/PointLightShadowPass.h"
 #include "renderer/passes/ForwardBasePass.h"
 #include "renderer/passes/ForwardAddPass.h"
+#include "ecs/components/Camera.h"
+#include "config/ConfigVar.h"
+
+static CConfigVar s_rAntialiasing(
+	"r_antialiasing",
+	int32(-1),
+	ConfigVarArchive,
+	int32(-1),
+	int32(AntialiasingMode_t::FastApproximateAntialiasing));
 
 template<typename T>
 static IRenderPass* CreatePass(const char* pName)
@@ -47,6 +56,7 @@ void CRenderQueueManager::Init(IRenderer& renderer)
 	m_EnvironmentLighting.Init(renderer);
 	m_ShadowResources.Init(renderer);
 	m_ConstantBuffers.Init(renderer);
+	m_FXAAPass.Init(renderer);
 
 	m_Passes.SetCount(RenderPassType_t::Count);
 
@@ -72,6 +82,7 @@ void CRenderQueueManager::Shutdown()
 	}
 	m_Passes.RemoveAll();
 
+	m_FXAAPass.Shutdown();
 	m_ShadowResources.Shutdown();
 	m_pGlobalEnvironmentMap.Reset();
 	m_EnvironmentLighting.Shutdown();
@@ -185,6 +196,22 @@ void CRenderQueueManager::Render(
 	context.m_pGlobalEnvironmentMap = m_pGlobalEnvironmentMap.Get();
 	context.m_CurrentLightIndex = -1;
 
+	int32 antialiasing = s_rAntialiasing.GetInt();
+	if (antialiasing < 0 && pCamera)
+	{
+		antialiasing = pCamera->GetAntialiasing();
+	}
+
+	const bool isFXAA = pCamera &&
+		antialiasing == AntialiasingMode_t::FastApproximateAntialiasing &&
+		m_FXAAPass.IsReady() &&
+		renderer.BeginIntermediateTarget();
+	if (pCamera)
+	{
+		renderer.SetRenderTarget(0);
+		renderer.Clear(ClearAll, pCamera->GetBackgroundColor(), 1.0f, 0);
+	}
+
 	if (m_Passes.Count() >= RenderPassType_t::Count &&
 		m_Passes[RenderPassType_t::MainLightShadow] &&
 		m_Passes[RenderPassType_t::ForwardBase] &&
@@ -228,6 +255,12 @@ void CRenderQueueManager::Render(
 				m_Passes[RenderPassType_t::ForwardAdd]->Render(context, this);
 			}
 		}
+	}
+
+	if (isFXAA)
+	{
+		renderer.EndIntermediateTarget();
+		m_FXAAPass.Render(renderer.GetIntermediateColorTexture());
 	}
 }
 

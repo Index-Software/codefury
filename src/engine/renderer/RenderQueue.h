@@ -21,6 +21,7 @@
 #include "renderer/ibl/EnvironmentLighting.h"
 #include "renderer/ConstantBuffers.h"
 #include "renderer/ShadowResources.h"
+#include "renderer/passes/FXAAPass.h"
 
 class CMaterial;
 class CTexture;
@@ -176,6 +177,7 @@ private:
 	CRadixSort m_RadixSort;
 	CShadowResources m_ShadowResources;
 	CConstantBuffers m_ConstantBuffers;
+	CFXAAPass m_FXAAPass;
 
 	CUtlVector<RenderQueueEntry_t> m_Queues;
 	CUtlVector<IRenderPass*> m_Passes;

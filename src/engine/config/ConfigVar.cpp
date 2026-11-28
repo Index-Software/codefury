@@ -276,6 +276,45 @@ bool CConfigVar::FindBool(const char* pName)
 	return pConfigVar->GetBool();
 }
 
+void CConfigVar::AssignFloat(const char* pName, float32 value)
+{
+	CConfigVar* pConfigVar = CConfigVarManager::Find(pName);
+	if (!pConfigVar)
+	{
+		Warning("[CConfigVar] CVar %s not found\n", pName);
+
+		return;
+	}
+
+	pConfigVar->SetFloat(value);
+}
+
+void CConfigVar::AssignInt(const char* pName, int32 value)
+{
+	CConfigVar* pConfigVar = CConfigVarManager::Find(pName);
+	if (!pConfigVar)
+	{
+		Warning("[CConfigVar] CVar %s not found\n", pName);
+
+		return;
+	}
+
+	pConfigVar->SetInt(value);
+}
+
+void CConfigVar::AssignBool(const char* pName, bool value)
+{
+	CConfigVar* pConfigVar = CConfigVarManager::Find(pName);
+	if (!pConfigVar)
+	{
+		Warning("[CConfigVar] CVar %s not found\n", pName);
+
+		return;
+	}
+
+	pConfigVar->SetBool(value);
+}
+
 void CConfigVar::Register()
 {
 	m_pNext = CF_NULL;
