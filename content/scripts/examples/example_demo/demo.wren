@@ -3,7 +3,7 @@ import "engine/renderer/material" for CMaterial
 import "engine/renderer/texture" for CTexture
 import "engine/renderer/skybox" for CSkybox
 import "engine/ecs/entity_registry" for CEntityRegistry
-import "engine/ecs/components/camera" for CCamera
+import "engine/ecs/components/camera" for CCamera, AntialiasingMode_t
 import "engine/renderer/mesh_builder" for CMeshBuilder, FaceOrientation_t
 import "engine/ecs/components/light" for CLight, LightType_t
 import "engine/scene/scene" for CScene
@@ -115,6 +115,7 @@ class App {
       CVector3.new(-0.85, -90.0, 0.0))
     _camera = CCamera.new()
     _camera.setPerspective(45.0, IRenderer.getAspectRatio(), 0.1, 2000.0)
+    _camera.setAntialiasing(AntialiasingMode_t.FastApproximateAntialiasing)
     CEntityRegistry.addComponent(cameraEntity, _camera)
 
     _freeCamera = CFreeCamera.new()
