@@ -36,7 +36,7 @@ public:
 	CTextRenderer(IRenderer* pRenderer);
 	~CTextRenderer();
 
-	bool Init(float32 fontSize, float32 textSoftness);
+	bool Init(float32 fontSize);
 	void Shutdown();
 
 	void BeginTextBatch(const CMatrix4& projection);
@@ -98,6 +98,7 @@ public:
 
 	static const float32 s_MinSoftness;
 	static const float32 s_MaxSoftness;
+	static const float32 s_DefaultSoftness;
 private:
 	float32 GetAtlasScale() const;
 

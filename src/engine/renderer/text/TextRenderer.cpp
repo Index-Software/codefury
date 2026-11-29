@@ -26,6 +26,7 @@ static const float32 s_MinOutlineWidth = 1.0f;
 
 const float32 CTextRenderer::s_MinSoftness = 0.5f;
 const float32 CTextRenderer::s_MaxSoftness = 2.0f;
+const float32 CTextRenderer::s_DefaultSoftness = 1.0f;
 
 CTextRenderer::CTextRenderer(IRenderer* pRenderer) :
 	m_pRenderer(pRenderer),
@@ -36,7 +37,7 @@ CTextRenderer::CTextRenderer(IRenderer* pRenderer) :
 	m_hCurrentFont(s_InvalidFontHandle),
 	m_hDefaultFont(s_InvalidFontHandle),
 	m_hCachedFont(s_InvalidFontHandle),
-	m_TextSoftness(1.0f),
+	m_TextSoftness(s_DefaultSoftness),
 	m_CurrentFontSize(0.0f),
 	m_LetterSpacing(0.0f),
 	m_LineSpacing(1.0f)
@@ -48,10 +49,9 @@ CTextRenderer::~CTextRenderer()
 	Shutdown();
 }
 
-bool CTextRenderer::Init(float32 fontSize, float32 textSoftness)
+bool CTextRenderer::Init(float32 fontSize)
 {
 	SetFontSize(fontSize);
-	SetTextSoftness(textSoftness);
 
 	m_Vertices.EnsureCapacity(m_SlotVertexCapacity);
 

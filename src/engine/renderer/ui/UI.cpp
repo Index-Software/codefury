@@ -25,13 +25,6 @@ static CConfigVar s_rFontSize(
 	4.0f,
 	96.0f);
 
-static CConfigVar s_rTextSoftness(
-	"r_textsoftness",
-	0.5f,
-	ConfigVarArchive,
-	CTextRenderer::s_MinSoftness,
-	CTextRenderer::s_MaxSoftness);
-
 CUI::CUI() :
 	m_pRenderer(CF_NULL),
 	m_pTextRenderer(CF_NULL),
@@ -61,9 +54,7 @@ bool CUI::Init(IRenderer& renderer)
 	}
 
 	m_pTextRenderer = new(pTextMem) CTextRenderer(&renderer);
-	if (!m_pTextRenderer->Init(
-		s_rFontSize.GetFloat(),
-		s_rTextSoftness.GetFloat()))
+	if (!m_pTextRenderer->Init(s_rFontSize.GetFloat()))
 	{
 		m_pTextRenderer->~CTextRenderer();
 		CUtlMemory::Free(pTextMem);
@@ -263,7 +254,8 @@ void CUI::SetTextSoftness(float32 softness)
 float32 CUI::GetTextSoftness() const
 {
 	return m_pTextRenderer
-		? m_pTextRenderer->GetTextSoftness() : 1.0f;
+		? m_pTextRenderer->GetTextSoftness()
+		: CTextRenderer::s_DefaultSoftness;
 }
 
 void CUI::SetLetterSpacing(float32 spacing)
