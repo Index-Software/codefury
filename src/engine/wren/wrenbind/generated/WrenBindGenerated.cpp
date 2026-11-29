@@ -33,6 +33,7 @@
 #include "ecs/components/Light.h"
 #include "ecs/components/Mesh.h"
 #include "config/ConfigVar.h"
+#include "config/Console.h"
 #include "renderer/MeshBuilder.h"
 #include "wren/bindings/CColor.h"
 #include "wren/bindings/CVector2.h"
@@ -1242,6 +1243,12 @@ static void WrenBindForward_CConfigVar_setBool_2param(WrenVM* pVM)
 	CConfigVar::AssignBool(wrenGetSlotString(pVM, 1), wrenGetSlotBool(pVM, 2));
 }
 
+static void WrenBindForward_CConsole_execute_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CConsole::Execute(wrenGetSlotString(pVM, 1));
+}
+
 static void WrenBindForward_CMeshBuilder_createCube_5param(WrenVM* pVM)
 {
 	CWrenBindArg<CRef<CMesh> >::Set(pVM, CMeshBuilder::CreateCube(CWrenBindSingleton<IRenderer>::s_pInstance, static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), ( *static_cast<CColor*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3))))), static_cast<FaceOrientation_t::Enum>(static_cast<int32>(wrenGetSlotDouble(pVM, 4))), static_cast<int32>(wrenGetSlotDouble(pVM, 5))));
@@ -2112,6 +2119,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CConfigVar", "setFloat(_,_)", WrenBindForward_CConfigVar_setFloat_2param, true),
 	BIND("CConfigVar", "setInt(_,_)", WrenBindForward_CConfigVar_setInt_2param, true),
 	BIND("CConfigVar", "setBool(_,_)", WrenBindForward_CConfigVar_setBool_2param, true),
+	BIND("CConsole", "execute(_)", WrenBindForward_CConsole_execute_1param, true),
 	BIND("CMeshBuilder", "createCube(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createCube_5param, true),
 	BIND("CMeshBuilder", "createSphere(_,_,_,_,_,_)", WrenBindForward_CMeshBuilder_createSphere_6param, true),
 	BIND("CMeshBuilder", "createPlane(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createPlane_5param, true),
@@ -2312,6 +2320,17 @@ static void s_Alloc_CConfigVar(WrenVM* pVM)
 }
 
 static void s_Fini_CConfigVar(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
+}
+
+static void s_Alloc_CConsole(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CConsole(void* pData)
 {
 	Handle_t* pHandle = static_cast<Handle_t*>(pData);
 	(void)pHandle;
@@ -2797,6 +2816,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CConfigVar;
 		methods.finalize = s_Fini_CConfigVar;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CConsole") == 0)
+	{
+		methods.allocate = s_Alloc_CConsole;
+		methods.finalize = s_Fini_CConsole;
 
 		return methods;
 	}

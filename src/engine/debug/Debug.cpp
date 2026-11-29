@@ -7,10 +7,13 @@
 //===----------------------------------------------------------------------===//
 
 #include "Debug.h"
+#include "config/ConfigVar.h"
 #include "utils/Color.h"
 #include "utils/Time.h"
 #include "renderer/ui/UI.h"
 #include <stdio.h>
+
+static CConfigVar s_clShowFPS("cl_showfps", true, ConfigVarArchive);
 
 CDebug::CDebug(CUI* pGUI) :
 	m_pGUI(pGUI),
@@ -23,8 +26,7 @@ CDebug::CDebug(CUI* pGUI) :
 	m_FrameTime(0.0f),
 	m_FrameTimeAverage(16.67f),
 	m_FPSSampleCount(0),
-	m_FrameTimeSampleCount(0),
-	m_IsEnabled(true)
+	m_FrameTimeSampleCount(0)
 {
 }
 
@@ -42,7 +44,7 @@ bool CDebug::Init()
 
 void CDebug::Update()
 {
-	if (!m_IsEnabled)
+	if (!IsEnabled())
 	{
 		return;
 	}
@@ -90,7 +92,7 @@ void CDebug::Update()
 
 void CDebug::Render()
 {
-	if (!m_IsEnabled || !m_pGUI)
+	if (!IsEnabled() || !m_pGUI)
 	{
 		return;
 	}
@@ -114,10 +116,10 @@ void CDebug::Render()
 
 void CDebug::SetEnabled(bool enabled)
 {
-	m_IsEnabled = enabled;
+	s_clShowFPS.SetBool(enabled);
 }
 
 bool CDebug::IsEnabled() const
 {
-	return m_IsEnabled;
+	return s_clShowFPS.GetBool();
 }

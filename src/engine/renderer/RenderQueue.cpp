@@ -23,7 +23,8 @@ static CConfigVar s_rAntialiasing(
 	int32(-1),
 	ConfigVarArchive,
 	int32(-1),
-	int32(AntialiasingMode_t::FastApproximateAntialiasing));
+	int32(AntialiasingMode_t::FastApproximateAntialiasing),
+	"Anti-aliasing mode: -1 default, 0 off, 1 FXAA");
 
 template<typename T>
 static IRenderPass* CreatePass(const char* pName)

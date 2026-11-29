@@ -13,6 +13,8 @@
 #include "config/ConfigVar.h"
 #include "dbg.h"
 
+static CConfigVar s_rShadows("r_shadows", true, ConfigVarArchive);
+
 static CConfigVar s_rShadowMapSize(
 	"r_shadowmapsize",
 	float32(s_MainShadowMapSize),
@@ -39,6 +41,11 @@ static TextureHandle SetupCompareTexture(
 	}
 
 	return hTexture;
+}
+
+bool CShadowResources::IsEnabled()
+{
+	return s_rShadows.GetBool();
 }
 
 CShadowResources::CShadowResources() :

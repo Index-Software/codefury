@@ -25,6 +25,8 @@ public:
 	bool Init(IRenderer& renderer);
 	void Shutdown();
 
+	static bool IsEnabled();
+
 	bool HasMainShadow() const
 	{
 		return m_hMainRenderTarget != 0 && m_pCastMaterial.IsValid();

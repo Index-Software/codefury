@@ -12,8 +12,11 @@
 #pragma once
 
 #include "platform.h"
+#include "config/ConfigVar.h"
 
 class IInput;
+
+extern CConfigVar g_Sensitivity;
 
 struct InputBackend_t
 {

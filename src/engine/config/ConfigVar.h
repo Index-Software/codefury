@@ -38,26 +38,44 @@ struct ConfigVarType_t
 class CConfigVar
 {
 public:
-	CConfigVar(const char* pName, float32 defaultValue, uint32 flags);
+	CConfigVar(
+		const char* pName,
+		float32 defaultValue,
+		uint32 flags,
+		const char* pHelp = CF_NULL);
 	CConfigVar(
 		const char* pName,
 		float32 defaultValue,
 		uint32 flags,
 		float32 minValue,
-		float32 maxValue);
-	CConfigVar(const char* pName, int32 defaultValue, uint32 flags);
+		float32 maxValue,
+		const char* pHelp = CF_NULL);
+	CConfigVar(
+		const char* pName,
+		int32 defaultValue,
+		uint32 flags,
+		const char* pHelp = CF_NULL);
 	CConfigVar(
 		const char* pName,
 		int32 defaultValue,
 		uint32 flags,
 		int32 minValue,
-		int32 maxValue);
-	CConfigVar(const char* pName, bool defaultValue, uint32 flags);
+		int32 maxValue,
+		const char* pHelp = CF_NULL);
+	CConfigVar(
+		const char* pName,
+		bool defaultValue,
+		uint32 flags,
+		const char* pHelp = CF_NULL);
+
+	static const int32 s_MaxValueLength = 32;
 
 	float32 GetFloat() const;
 	int32 GetInt() const;
 	bool GetBool() const;
 	const char* GetName() const;
+	const char* GetHelp() const;
+	void FormatValue(char (&buffer)[s_MaxValueLength]) const;
 	uint32 GetFlags() const;
 	ConfigVarType_t::Enum GetType() const;
 	bool IsReadOnly() const;
@@ -87,6 +105,7 @@ private:
 	void Clamp();
 
 	char m_Name[64];
+	const char* m_pHelp;
 	CConfigVar* m_pNext;
 	union
 	{

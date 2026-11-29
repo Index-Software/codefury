@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "display/CDisplay.h"
+#include "config/ConfigVar.h"
 #include "input/InputActions.h"
 #include "utils/Time.h"
 #include "window/Window.h"
@@ -14,9 +15,17 @@
 static const float64 s_FrameWaitThreshold = 0.002;
 static const float64 s_FrameWaitMargin = 0.001;
 
+static CConfigVar s_rVSync("r_vsync", true, ConfigVarArchive);
+static CConfigVar s_fpsMax(
+	"fps_max",
+	int32(0),
+	ConfigVarArchive,
+	int32(0),
+	int32(1000));
+
 static IWindow* s_pWindow = CF_NULL;
 static float64 s_FrameDeadline = 0.0;
-static int32 s_FrameLimit = 0;
+static bool s_IsVSyncApplied = true;
 
 static const char* const s_ToggleFullscreenAction = "ToggleFullscreen";
 
@@ -30,6 +39,8 @@ void CDisplay::Init()
 		s_ToggleFullscreenAction,
 		s_KeyEnter,
 		InputMods_t::Alt);
+
+	SetVSync(s_rVSync.GetBool());
 }
 
 void CDisplay::Update()
@@ -38,10 +49,18 @@ void CDisplay::Update()
 	{
 		SetFullscreen(!IsFullscreen());
 	}
+
+	if (s_rVSync.GetBool() != s_IsVSyncApplied)
+	{
+		SetVSync(s_rVSync.GetBool());
+	}
 }
 
 void CDisplay::SetVSync(bool isEnabled)
 {
+	s_rVSync.SetBool(isEnabled);
+	s_IsVSyncApplied = isEnabled;
+
 	if (s_pWindow)
 	{
 		s_pWindow->SetVSync(isEnabled);
@@ -50,7 +69,7 @@ void CDisplay::SetVSync(bool isEnabled)
 
 void CDisplay::SetFrameLimit(int32 fps)
 {
-	s_FrameLimit = fps > 0 ? fps : 0;
+	s_fpsMax.SetInt(fps);
 }
 
 void CDisplay::SetFullscreen(bool isFullscreen)
@@ -73,14 +92,15 @@ void CDisplay::SetWindow(IWindow* pWindow)
 
 void CDisplay::WaitForFrame()
 {
-	if (s_FrameLimit <= 0)
+	const int32 frameLimit = s_fpsMax.GetInt();
+	if (frameLimit <= 0)
 	{
 		s_FrameDeadline = CTime::GetTimeSinceStartup();
 
 		return;
 	}
 
-	const float64 period = 1.0 / float64(s_FrameLimit);
+	const float64 period = 1.0 / float64(frameLimit);
 	float64 now = CTime::GetTimeSinceStartup();
 	s_FrameDeadline += period;
 	if (s_FrameDeadline < now - period)

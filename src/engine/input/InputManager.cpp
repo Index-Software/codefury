@@ -11,6 +11,13 @@
 #include "dbg.h"
 #include "utils/UtlMemory.h"
 
+CConfigVar g_Sensitivity(
+	"sensitivity",
+	1.0f,
+	ConfigVarArchive,
+	0.01f,
+	10.0f);
+
 CInputManager::CInputManager() :
 	m_pInput(CF_NULL)
 {

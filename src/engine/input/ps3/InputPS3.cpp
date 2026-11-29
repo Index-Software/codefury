@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "InputPS3.h"
+#include "input/InputManager.h"
 #include "utils/Time.h"
 #include "utils/UtlMemory.h"
 #include <string.h>
@@ -96,7 +97,7 @@ float32 CInputPS3::GetLookX()
 			return 0.0f;
 		}
 
-		return stickValue;
+		return stickValue * g_Sensitivity.GetFloat();
 	}
 
 	return 0.0f;
@@ -113,7 +114,7 @@ float32 CInputPS3::GetLookY()
 			return 0.0f;
 		}
 
-		return stickValue;
+		return stickValue * g_Sensitivity.GetFloat();
 	}
 
 	return 0.0f;

@@ -21,7 +21,9 @@ static CConfigVar* s_pLastVar = CF_NULL;
 CConfigVar::CConfigVar(
 	const char* pName,
 	float32 defaultValue,
-	uint32 flags) :
+	uint32 flags,
+	const char* pHelp) :
+	m_pHelp(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_FloatValue(defaultValue),
 	m_Min(0.0f),
@@ -42,7 +44,9 @@ CConfigVar::CConfigVar(
 	float32 defaultValue,
 	uint32 flags,
 	float32 minValue,
-	float32 maxValue) :
+	float32 maxValue,
+	const char* pHelp) :
+	m_pHelp(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_FloatValue(defaultValue),
 	m_Min(minValue),
@@ -61,7 +65,9 @@ CConfigVar::CConfigVar(
 CConfigVar::CConfigVar(
 	const char* pName,
 	int32 defaultValue,
-	uint32 flags) :
+	uint32 flags,
+	const char* pHelp) :
+	m_pHelp(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_IntValue(defaultValue),
 	m_Min(0.0f),
@@ -82,7 +88,9 @@ CConfigVar::CConfigVar(
 	int32 defaultValue,
 	uint32 flags,
 	int32 minValue,
-	int32 maxValue) :
+	int32 maxValue,
+	const char* pHelp) :
+	m_pHelp(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_IntValue(defaultValue),
 	m_Min(float32(minValue)),
@@ -101,7 +109,9 @@ CConfigVar::CConfigVar(
 CConfigVar::CConfigVar(
 	const char* pName,
 	bool defaultValue,
-	uint32 flags) :
+	uint32 flags,
+	const char* pHelp) :
+	m_pHelp(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_BoolValue(defaultValue),
 	m_Min(0.0f),
@@ -160,6 +170,27 @@ bool CConfigVar::GetBool() const
 const char* CConfigVar::GetName() const
 {
 	return m_Name;
+}
+
+const char* CConfigVar::GetHelp() const
+{
+	return m_pHelp;
+}
+
+void CConfigVar::FormatValue(char (&buffer)[s_MaxValueLength]) const
+{
+	if (m_Type == ConfigVarType_t::Float)
+	{
+		sprintf(buffer, "%g", m_FloatValue);
+	}
+	else if (m_Type == ConfigVarType_t::Int)
+	{
+		sprintf(buffer, "%d", m_IntValue);
+	}
+	else
+	{
+		strcpy(buffer, m_BoolValue ? "true" : "false");
+	}
 }
 
 uint32 CConfigVar::GetFlags() const
@@ -442,22 +473,9 @@ bool CConfigVarManager::Save(const char* pFilename)
 			continue;
 		}
 
-		if (pVar->GetType() == ConfigVarType_t::Float)
-		{
-			sprintf(line, "%s %g\n", pVar->GetName(), pVar->GetFloat());
-		}
-		else if (pVar->GetType() == ConfigVarType_t::Int)
-		{
-			sprintf(line, "%s %d\n", pVar->GetName(), pVar->GetInt());
-		}
-		else
-		{
-			sprintf(
-				line,
-				"%s %s\n",
-				pVar->GetName(),
-				pVar->GetBool() ? "true" : "false");
-		}
+		char value[CConfigVar::s_MaxValueLength];
+		pVar->FormatValue(value);
+		sprintf(line, "%s %s\n", pVar->GetName(), value);
 
 		contents = contents + line;
 	}

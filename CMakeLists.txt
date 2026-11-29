@@ -24,6 +24,8 @@ set(ENGINE_SRCS
 	src/engine/scene/Scene.cpp
 	src/engine/renderer/RenderQueue.cpp
 	src/engine/config/ConfigVar.cpp
+	src/engine/config/ConCommand.cpp
+	src/engine/config/Console.cpp
 	src/engine/ecs/EntityRegistry.cpp
 	src/engine/ecs/Entity.cpp
 	src/engine/ecs/components/Mesh.cpp
@@ -115,6 +117,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Light.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Mesh.h
 	${CMAKE_SOURCE_DIR}/src/engine/config/ConfigVar.h
+	${CMAKE_SOURCE_DIR}/src/engine/config/Console.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/MeshBuilder.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CColor.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector2.h

@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "InputGLFW.h"
+#include "input/InputManager.h"
 #include "utils/Time.h"
 #include "utils/UtlMemory.h"
 #include <GLFW/glfw3.h>
@@ -119,12 +120,14 @@ bool CInputGLFW::GetMouseCaptured()
 
 float32 CInputGLFW::GetLookX()
 {
-	return m_AccumulatedLookX * s_LookScale;
+	return m_AccumulatedLookX * s_LookScale *
+		g_Sensitivity.GetFloat();
 }
 
 float32 CInputGLFW::GetLookY()
 {
-	return m_AccumulatedLookY * s_LookScale;
+	return m_AccumulatedLookY * s_LookScale *
+		g_Sensitivity.GetFloat();
 }
 
 float32 CInputGLFW::GetMoveX()

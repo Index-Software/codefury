@@ -81,6 +81,11 @@ void CMainLightShadowPass::Render(
 			1.0f,
 			0);
 
+		if (!CShadowResources::IsEnabled())
+		{
+			return;
+		}
+
 		for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 		{
 			RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];

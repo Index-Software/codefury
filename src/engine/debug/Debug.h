@@ -43,8 +43,6 @@ private:
 
 	int32 m_FPSSampleCount;
 	int32 m_FrameTimeSampleCount;
-
-	bool m_IsEnabled;
 };
 
 #endif // DEBUG_H

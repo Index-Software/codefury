@@ -21,7 +21,8 @@
 static CConfigVar s_rShadowCache(
 	"r_shadowcache",
 	true,
-	ConfigVarNone);
+	ConfigVarNone,
+	"Reuse point shadows while nothing moves");
 
 static const int32 s_ShadowCacheRedrawFrames = 60;
 
@@ -59,7 +60,13 @@ void CPointLightShadowPass::Render(
 	CVector3 lightPos = pointLight.m_Position;
 	const Viewport_t originalViewport = context.m_pRenderer->GetViewport();
 
-	if (UpdateCache(context, lightPos))
+	const bool isEnabled = CShadowResources::IsEnabled();
+	if (!isEnabled)
+	{
+		m_IsCached = false;
+	}
+
+	if (!isEnabled || UpdateCache(context, lightPos))
 	{
 		m_RedrawFrames = s_ShadowCacheRedrawFrames;
 	}
@@ -156,7 +163,7 @@ void CPointLightShadowPass::Render(
 			0);
 #endif // !CF_POINT_SHADOW_ATLAS
 
-		for (int32 i = 0; i < context.m_pQueues->Count(); i++)
+		for (int32 i = 0; isEnabled && i < context.m_pQueues->Count(); i++)
 		{
 			RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
 			if (!IsShadowCasterQueue(queueEntry.m_QueueID))
