@@ -678,12 +678,13 @@ void CTextRenderer::AddGlyphToBatch(
 	float32 atlasHeight = static_cast<float32>(
 		m_pCurrentFont->GetAtlasHeight());
 
-	const float32 texelInset = 0.5f;
-	float32 u0 = (pGlyph->m_AtlasX + texelInset) / atlasWidth;
-	float32 v0 = (pGlyph->m_AtlasY + pGlyph->m_Height - texelInset)
+	const float32 texelCenter = 0.5f;
+	float32 u0 = (pGlyph->m_AtlasX + texelCenter) / atlasWidth;
+	float32 v0 = (pGlyph->m_AtlasY + pGlyph->m_Height + texelCenter)
 		/ atlasHeight;
-	float32 u1 = (pGlyph->m_AtlasX + pGlyph->m_Width - texelInset) / atlasWidth;
-	float32 v1 = (pGlyph->m_AtlasY + texelInset) / atlasHeight;
+	float32 u1 = (pGlyph->m_AtlasX + pGlyph->m_Width + texelCenter)
+		/ atlasWidth;
+	float32 v1 = (pGlyph->m_AtlasY + texelCenter) / atlasHeight;
 
 	float32 textZ = 0.0f;
 	TextVertex_t verts[4] =
