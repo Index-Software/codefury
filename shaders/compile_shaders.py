@@ -124,11 +124,18 @@ class CompileShaders:
         if not self.compile_slang():
             return False
 
-        tools_cgcomp: Path = self._project_root / "tools" / "cgcomp" / "cgcomp"
-        if tools_cgcomp.is_file():
-            cgcomp_path: str = str(tools_cgcomp)
+        cgcomp_candidates: list[Path] = [
+            self._project_root / "tools" / "cgcomp" / "cgcomp",
+            self._project_root / "thirdparty/gcmgl/tools/cgcomp/cgcomp",
+        ]
+        cgcomp_path: str = "/usr/local/ps3dev/bin/cgcomp"
+        for candidate in cgcomp_candidates:
+            if candidate.is_file():
+                cgcomp_path = str(candidate)
+
+                break
         else:
-            cgcomp_path: str = "/usr/local/ps3dev/bin/cgcomp"
+            print("[WARNING] Patched cgcomp not found")
 
         if not Path(cgcomp_path).is_file() and not shutil.which(cgcomp_path):
             print("[ERROR] cgcomp not available.")

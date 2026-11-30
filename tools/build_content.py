@@ -37,6 +37,15 @@ class BuildContent:
             if path.suffix in SHADER_SOURCE_SUFFIXES
         ]
 
+        sources += [
+            path
+            for path in (
+                self._project_root / "tools/cgcomp/cgcomp",
+                self._project_root / "thirdparty/gcmgl/tools/cgcomp/cgcomp",
+            )
+            if path.is_file()
+        ]
+
         extra_dirs = "\n".join(str(directory) for directory in self._extra_shader_dirs)
         is_same_dirs = stamp.is_file() and stamp.read_text() == extra_dirs
         if is_same_dirs and not is_outdated([stamp], sources):
