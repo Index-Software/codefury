@@ -21,7 +21,7 @@ public:
 	CEnvironmentFaces();
 
 	static void ConvertEquirectToFaces(
-		const CUtlVector<uint8>& pixels,
+		const uint8* pPixels,
 		int32 width,
 		int32 height,
 		int32 faceSize,

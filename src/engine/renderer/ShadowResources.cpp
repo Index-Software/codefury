@@ -43,11 +43,6 @@ static TextureHandle SetupCompareTexture(
 	return hTexture;
 }
 
-bool CShadowResources::IsEnabled()
-{
-	return s_rShadows.GetBool();
-}
-
 CShadowResources::CShadowResources() :
 	m_pRenderer(CF_NULL),
 	m_hMainRenderTarget(0),
@@ -131,4 +126,9 @@ void CShadowResources::Shutdown()
 	m_hMainTexture = 0;
 	m_hPointTexture = 0;
 	m_pCastMaterial.Reset();
+}
+
+bool CShadowResources::IsEnabled()
+{
+	return s_rShadows.GetBool();
 }

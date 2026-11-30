@@ -16,7 +16,7 @@ static const float64 s_FrameWaitThreshold = 0.002;
 static const float64 s_FrameWaitMargin = 0.001;
 
 static CConfigVar s_rVSync("r_vsync", true, ConfigVarArchive);
-static CConfigVar s_fpsMax(
+static CConfigVar s_FPSMax(
 	"fps_max",
 	int32(0),
 	ConfigVarArchive,
@@ -69,7 +69,7 @@ void CDisplay::SetVSync(bool isEnabled)
 
 void CDisplay::SetFrameLimit(int32 fps)
 {
-	s_fpsMax.SetInt(fps);
+	s_FPSMax.SetInt(fps);
 }
 
 void CDisplay::SetFullscreen(bool isFullscreen)
@@ -92,7 +92,7 @@ void CDisplay::SetWindow(IWindow* pWindow)
 
 void CDisplay::WaitForFrame()
 {
-	const int32 frameLimit = s_fpsMax.GetInt();
+	const int32 frameLimit = s_FPSMax.GetInt();
 	if (frameLimit <= 0)
 	{
 		s_FrameDeadline = CTime::GetTimeSinceStartup();
