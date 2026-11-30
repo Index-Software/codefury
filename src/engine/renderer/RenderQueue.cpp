@@ -26,6 +26,14 @@ static CConfigVar s_rAntialiasing(
 	int32(AntialiasingMode_t::FastApproximateAntialiasing),
 	"Anti-aliasing mode: -1 default, 0 off, 1 FXAA");
 
+static CConfigVar s_rMSAA(
+	"r_msaa",
+	int32(-1),
+	ConfigVarArchive,
+	int32(-1),
+	int32(8),
+	"Multisample anti-aliasing: -1 default, 0 off, 2/4/8 samples");
+
 template<typename T>
 static IRenderPass* CreatePass(const char* pName)
 {
@@ -203,9 +211,21 @@ void CRenderQueueManager::Render(
 		antialiasing = pCamera->GetAntialiasing();
 	}
 
+	int32 msaaSampleCount = s_rMSAA.GetInt();
+	if (msaaSampleCount < 0)
+	{
+		msaaSampleCount = pCamera ? pCamera->GetMSAASampleCount() : 0;
+	}
+
+	renderer.SetMSAASampleCount(
+		msaaSampleCount > 0 ? uint32(msaaSampleCount) : 0);
+
 	const bool isFXAA = pCamera &&
 		antialiasing == AntialiasingMode_t::FastApproximateAntialiasing &&
-		m_FXAAPass.IsReady() &&
+		m_FXAAPass.IsReady();
+	const bool isMSAA = renderer.GetMSAASampleCount() > 1;
+	const bool isIntermediate = pCamera &&
+		(isFXAA || isMSAA) &&
 		renderer.BeginIntermediateTarget();
 	if (pCamera)
 	{
@@ -258,10 +278,17 @@ void CRenderQueueManager::Render(
 		}
 	}
 
-	if (isFXAA)
+	if (isIntermediate)
 	{
 		renderer.EndIntermediateTarget();
-		m_FXAAPass.Render(renderer.GetIntermediateColorTexture());
+		if (isFXAA)
+		{
+			m_FXAAPass.Render(renderer.GetIntermediateColorTexture());
+		}
+		else
+		{
+			renderer.BlitIntermediateTarget();
+		}
 	}
 }
 
