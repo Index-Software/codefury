@@ -35,6 +35,23 @@ export BUILD_TYPE=Release
 echo "Cleaning previous build..."
 rm -rf "$BUILD_DIR/bin/ps3" "$BUILD_DIR/obj/ps3" || true
 
+GCMGL_DIR="$ROOT_DIR/thirdparty/gcmgl"
+CGCOMP_BIN="$GCMGL_DIR/tools/cgcomp/cgcomp"
+if [ ! -f "$GCMGL_DIR/tools/build_cgcomp.sh" ]; then
+	echo "[ERROR] build_cgcomp.sh not found"
+
+	exit 1
+fi
+
+if [ ! -x "$CGCOMP_BIN" ] || [ -n "$(find "$GCMGL_DIR/tools/build_cgcomp.sh" "$GCMGL_DIR/tools/patches/cgcomp" -newer "$CGCOMP_BIN")" ]; then
+	echo "Building patched cgcomp..."
+	bash "$GCMGL_DIR/tools/build_cgcomp.sh" || {
+		echo "[ERROR] cgcomp build failed"
+
+		exit 1
+	}
+fi
+
 echo "Building content..."
 if ! command -v python3 >/dev/null 2>&1; then
 	echo "[ERROR] python3 not found"

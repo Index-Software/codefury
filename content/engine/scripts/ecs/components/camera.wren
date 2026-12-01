@@ -23,6 +23,10 @@ foreign class CCamera {
 
   foreign getAntialiasing
 
+  foreign setMSAASampleCount(sampleCount)
+
+  foreign getMSAASampleCount
+
   foreign setBackgroundColor(color)
 
   foreign getBackgroundColor

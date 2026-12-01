@@ -228,11 +228,6 @@ bool CTexture::CreateCubemapFromEquirect(const char* pFilename, int32 faceSize)
 		return false;
 	}
 
-	CUtlVector<uint8> pixels;
-	pixels.SetCount(width * height * 4);
-	memcpy(pixels.Base(), pData, pixels.Count());
-	stbi_image_free(pData);
-
 	Msg(
 		"Converting equirectangular to cubemap (%dx%d)...\n",
 		faceSize,
@@ -240,7 +235,9 @@ bool CTexture::CreateCubemapFromEquirect(const char* pFilename, int32 faceSize)
 
 	CUtlVector< CUtlVector<uint8> > faces;
 	CEnvironmentFaces::ConvertEquirectToFaces(
-		pixels, width, height, faceSize, faces);
+		pData, width, height, faceSize, faces);
+	stbi_image_free(pData);
+
 	if (!CreateFromCubeMemory(uint32(faceSize), faces))
 	{
 		return false;

@@ -16,6 +16,7 @@ class CompileShaders:
         self._shaders_dir: Path = self._project_root / "shaders"
         self._shaders_cg_dir: Path = self._project_root / "build" / "shaders" / "cg"
         self._shaders_glsl_dir: Path = self._project_root / "build" / "shaders" / "glsl"
+        self._failed_shaders: list[str] = []
 
     def compile_slang(self) -> bool:
         tools_slangc: Path = self._project_root / "tools" / "slang" / "slangc"
@@ -108,12 +109,14 @@ class CompileShaders:
                         print(f"[INFO] Slang {stage} OK -> {out_path}")
                     else:
                         out_path.unlink(missing_ok=True)
-                        print(f"[WARNING] Failed to compile {stage} shader {name}")
+                        print(f"[ERROR] Failed to compile {stage} shader {name}")
+                        self._failed_shaders.append(f"{rel_path} ({stage})")
 
                         if result.stderr:
                             print(result.stderr)
                 except (OSError, UnicodeDecodeError) as error:
-                    print(f"[ERROR] Failed to compile {stage}: {error}")
+                    print(f"[ERROR] Failed to compile {stage} shader {name}: {error}")
+                    self._failed_shaders.append(f"{rel_path} ({stage})")
 
         return True
 
@@ -124,11 +127,18 @@ class CompileShaders:
         if not self.compile_slang():
             return False
 
-        tools_cgcomp: Path = self._project_root / "tools" / "cgcomp" / "cgcomp"
-        if tools_cgcomp.is_file():
-            cgcomp_path: str = str(tools_cgcomp)
+        cgcomp_candidates: list[Path] = [
+            self._project_root / "tools" / "cgcomp" / "cgcomp",
+            self._project_root / "thirdparty/gcmgl/tools/cgcomp/cgcomp",
+        ]
+        cgcomp_path: str = "/usr/local/ps3dev/bin/cgcomp"
+        for candidate in cgcomp_candidates:
+            if candidate.is_file():
+                cgcomp_path = str(candidate)
+
+                break
         else:
-            cgcomp_path: str = "/usr/local/ps3dev/bin/cgcomp"
+            print("[WARNING] Patched cgcomp not found")
 
         if not Path(cgcomp_path).is_file() and not shutil.which(cgcomp_path):
             print("[ERROR] cgcomp not available.")
@@ -192,7 +202,8 @@ class CompileShaders:
                         print(f"[INFO] GCM vertex OK -> {vpo_path}")
                     else:
                         vpo_path.unlink(missing_ok=True)
-                        print(f"[WARNING] Failed to compile vertex shader {vcg_file}")
+                        print(f"[ERROR] Failed to compile vertex shader {vcg_file}")
+                        self._failed_shaders.append(f"{shader_name}.vcg")
 
                         # cgcomp reports its errors on stdout
                         if result.stdout:
@@ -200,7 +211,9 @@ class CompileShaders:
                         if result.stderr:
                             print(result.stderr)
                 except (OSError, UnicodeDecodeError) as error:
-                    print(f"[ERROR] Failed to compile vertex: {error}")
+                    print(f"[ERROR] Failed to compile vertex shader {vcg_file}")
+                    print(error)
+                    self._failed_shaders.append(f"{shader_name}.vcg")
 
             if fcg_file:
                 cmd = [
@@ -223,7 +236,8 @@ class CompileShaders:
                         print(f"[INFO] GCM fragment OK -> {fpo_path}")
                     else:
                         fpo_path.unlink(missing_ok=True)
-                        print(f"[WARNING] Failed to compile fragment shader {fcg_file}")
+                        print(f"[ERROR] Failed to compile fragment shader {fcg_file}")
+                        self._failed_shaders.append(f"{shader_name}.fcg")
 
                         # cgcomp reports its errors on stdout
                         if result.stdout:
@@ -231,7 +245,15 @@ class CompileShaders:
                         if result.stderr:
                             print(result.stderr)
                 except (OSError, UnicodeDecodeError) as error:
-                    print(f"[ERROR] Failed to compile fragment: {error}")
+                    print(f"[ERROR] Failed to compile fragment shader {fcg_file}")
+                    print(error)
+                    self._failed_shaders.append(f"{shader_name}.fcg")
+
+        if self._failed_shaders:
+            failed: str = ", ".join(self._failed_shaders)
+            print(f"[ERROR] Shaders that failed to compile: {failed}")
+
+            return False
 
         print("Shader compilation completed")
 

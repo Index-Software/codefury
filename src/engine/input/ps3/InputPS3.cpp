@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "InputPS3.h"
+#include "config/ConfigVar.h"
 #include "input/InputManager.h"
 #include "utils/Time.h"
 #include "utils/UtlMemory.h"

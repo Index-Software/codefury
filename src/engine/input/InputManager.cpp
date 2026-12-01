@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "InputManager.h"
+#include "config/ConfigVar.h"
 #include "Input.h"
 #include "dbg.h"
 #include "utils/UtlMemory.h"

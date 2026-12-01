@@ -12,8 +12,8 @@
 #pragma once
 
 #include "platform.h"
-#include "config/ConfigVar.h"
 
+class CConfigVar;
 class IInput;
 
 extern CConfigVar g_Sensitivity;

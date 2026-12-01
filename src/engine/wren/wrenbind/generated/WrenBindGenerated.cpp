@@ -949,6 +949,17 @@ static void WrenBindForward_CCamera_getAntialiasing_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetAntialiasing()));
 }
 
+static void WrenBindForward_CCamera_setMSAASampleCount_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetMSAASampleCount(static_cast<int32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CCamera_getMSAASampleCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetMSAASampleCount()));
+}
+
 static void WrenBindForward_CCamera_setBackgroundColor_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2062,6 +2073,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CCamera", "getFOV", WrenBindForward_CCamera_getFOV_0param, false),
 	BIND("CCamera", "setAntialiasing(_)", WrenBindForward_CCamera_setAntialiasing_1param, false),
 	BIND("CCamera", "getAntialiasing", WrenBindForward_CCamera_getAntialiasing_0param, false),
+	BIND("CCamera", "setMSAASampleCount(_)", WrenBindForward_CCamera_setMSAASampleCount_1param, false),
+	BIND("CCamera", "getMSAASampleCount", WrenBindForward_CCamera_getMSAASampleCount_0param, false),
 	BIND("CCamera", "setBackgroundColor(_)", WrenBindForward_CCamera_setBackgroundColor_1param, false),
 	BIND("CCamera", "getBackgroundColor", WrenBindForward_CCamera_getBackgroundColor_0param, false),
 	BIND("CCamera", "getViewMatrix", WrenBindForward_CCamera_getViewMatrix_0param, false),

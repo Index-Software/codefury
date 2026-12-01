@@ -88,7 +88,7 @@ bool CEnvironmentGenerator::Generate(
 
 	CUtlVector< CUtlVector<uint8> > faces;
 	CEnvironmentFaces::ConvertEquirectToFaces(
-		pixels, width, height, faceSize, faces);
+		pixels.Base(), width, height, faceSize, faces);
 
 	EnvironmentData_t data;
 	if (!CEnvironmentPrefilter::Prefilter(faces, faceSize, data))

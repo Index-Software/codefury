@@ -37,6 +37,7 @@ public:
 		m_Aspect(1.0f),
 		m_NearPlane(0.1f),
 		m_FarPlane(100.0f),
+		m_MSAASampleCount(0),
 		m_Antialiasing(AntialiasingMode_t::None)
 	{
 	}
@@ -94,6 +95,17 @@ public:
 		return m_Antialiasing;
 	}
 
+	void SetMSAASampleCount(int32 sampleCount)
+		WREN_BIND("setMSAASampleCount(_)")
+	{
+		m_MSAASampleCount = sampleCount;
+	}
+
+	int32 GetMSAASampleCount() const WREN_BIND("getMSAASampleCount")
+	{
+		return m_MSAASampleCount;
+	}
+
 	void SetBackgroundColor(const CColor& color)
 		WREN_BIND("setBackgroundColor(_)")
 	{
@@ -119,6 +131,7 @@ private:
 	float32 m_Aspect;
 	float32 m_NearPlane;
 	float32 m_FarPlane;
+	int32 m_MSAASampleCount;
 	AntialiasingMode_t::Enum m_Antialiasing;
 };
 

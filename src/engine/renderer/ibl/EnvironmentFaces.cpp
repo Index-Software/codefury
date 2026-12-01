@@ -25,7 +25,7 @@ static uint8 EncodeSRGB(float32 value)
 }
 
 static void SampleEquirect(
-	const CUtlVector<uint8>& pixels,
+	const uint8* pPixels,
 	int32 width,
 	int32 height,
 	float32 u,
@@ -48,10 +48,10 @@ static void SampleEquirect(
 	for (int32 i = 0; i < 4; i++)
 	{
 		const float32 value =
-			pixels[(y0 * width + x0) * 4 + i] * weight00 +
-			pixels[(y0 * width + x1) * 4 + i] * weight10 +
-			pixels[(y1 * width + x0) * 4 + i] * weight01 +
-			pixels[(y1 * width + x1) * 4 + i] * weight11;
+			pPixels[(y0 * width + x0) * 4 + i] * weight00 +
+			pPixels[(y0 * width + x1) * 4 + i] * weight10 +
+			pPixels[(y1 * width + x0) * 4 + i] * weight01 +
+			pPixels[(y1 * width + x1) * 4 + i] * weight11;
 
 		pOut[i] = uint8(CMaths::Clamp(value, 0.0f, 255.0f));
 	}
@@ -63,7 +63,7 @@ CEnvironmentFaces::CEnvironmentFaces() :
 }
 
 void CEnvironmentFaces::ConvertEquirectToFaces(
-	const CUtlVector<uint8>& pixels,
+	const uint8* pPixels,
 	int32 width,
 	int32 height,
 	int32 faceSize,
@@ -89,7 +89,7 @@ void CEnvironmentFaces::ConvertEquirectToFaces(
 					0.5f - asinf(direction.m_Y) / CMaths::PI;
 
 				SampleEquirect(
-					pixels,
+					pPixels,
 					width,
 					height,
 					equirectU,
