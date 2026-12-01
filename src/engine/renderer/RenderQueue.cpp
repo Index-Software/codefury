@@ -227,6 +227,7 @@ void CRenderQueueManager::Render(
 	const bool isIntermediate = pCamera &&
 		(isFXAA || isMSAA) &&
 		renderer.BeginIntermediateTarget();
+
 	if (pCamera)
 	{
 		renderer.SetRenderTarget(0);

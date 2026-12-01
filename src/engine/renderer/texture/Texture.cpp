@@ -237,6 +237,7 @@ bool CTexture::CreateCubemapFromEquirect(const char* pFilename, int32 faceSize)
 	CEnvironmentFaces::ConvertEquirectToFaces(
 		pData, width, height, faceSize, faces);
 	stbi_image_free(pData);
+
 	if (!CreateFromCubeMemory(uint32(faceSize), faces))
 	{
 		return false;

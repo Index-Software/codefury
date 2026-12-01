@@ -51,9 +51,11 @@ class BuildContent:
         if is_same_dirs and not is_outdated([stamp], sources):
             return True
 
-        if stamp.is_file() and not is_same_dirs:
+        if not is_same_dirs:
             shutil.rmtree(self._build_dir / "shaders" / "cg", ignore_errors=True)
             shutil.rmtree(self._build_dir / "shaders" / "glsl", ignore_errors=True)
+
+        stamp.unlink(missing_ok=True)
 
         print("Compiling shaders...", flush=True)
         command = [sys.executable, str(shaders_dir / "compile_shaders.py")]
