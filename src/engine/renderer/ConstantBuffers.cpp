@@ -86,11 +86,18 @@ void CConstantBuffers::UpdateScene(
 	CfScene_t sceneData;
 	sceneData.m_LightSpaceMatrix = lightSpaceMatrix;
 
+	const float32* pLightSpace = lightSpaceMatrix.m_Data;
 	float32 frustumWidth = pDirLight
-		? (pDirLight->m_ShadowOrthoSize * 2.0f)
+		? 2.0f / CVector3(
+			pLightSpace[0],
+			pLightSpace[4],
+			pLightSpace[8]).Length()
 		: 80.0f;
 	float32 depthRange = pDirLight
-		? (pDirLight->m_ShadowFarPlane - pDirLight->m_ShadowNearPlane)
+		? 2.0f / CVector3(
+			pLightSpace[2],
+			pLightSpace[6],
+			pLightSpace[10]).Length()
 		: 100.0f;
 	float32 resolution = shadowMapResolution;
 	float32 texelWidth = frustumWidth / resolution;
@@ -124,7 +131,6 @@ void CConstantBuffers::UpdateScene(
 			0.0f)
 		: CVector4(0.0f, 0.0f, 0.0f, 0.0f);
 
-	const float32* pLightSpace = lightSpaceMatrix.m_Data;
 	sceneData.m_ShadowProjX = CVector4(
 		0.5f * (pLightSpace[0] + pLightSpace[3]),
 		0.5f * (pLightSpace[4] + pLightSpace[7]),

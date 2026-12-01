@@ -65,6 +65,38 @@ void CCamera::SetRotation(const CVector3& rotation)
 	LookAt(target, up);
 }
 
+void CCamera::GetFrustumSliceSphere(
+	float32 nearDepth,
+	float32 farDepth,
+	CVector3& outCenter,
+	float32& outRadius) const
+{
+	const float32 tanHalfFOV = CMaths::Tan(m_FOV * 0.5f * CMaths::Deg2Rad);
+	const float32 tanHalfDiagonal =
+		CMaths::Sqrt(1.0f + m_Aspect * m_Aspect) * tanHalfFOV;
+	const float32 tanHalfDiagonalSq = tanHalfDiagonal * tanHalfDiagonal;
+	const float32 depthSum = farDepth + nearDepth;
+	const float32 depthDiff = farDepth - nearDepth;
+	const CVector3 forward = CMaths::Normalise(m_Target - m_Position);
+
+	if (tanHalfDiagonalSq >= depthDiff / depthSum)
+	{
+		outCenter = m_Position + forward * farDepth;
+		outRadius = farDepth * tanHalfDiagonal;
+
+		return;
+	}
+
+	const float32 centerDepth =
+		0.5f * depthSum * (1.0f + tanHalfDiagonalSq);
+	outCenter = m_Position + forward * centerDepth;
+	outRadius = 0.5f * CMaths::Sqrt(
+		depthDiff * depthDiff +
+		2.0f * (farDepth * farDepth + nearDepth * nearDepth) *
+			tanHalfDiagonalSq +
+		depthSum * depthSum * tanHalfDiagonalSq * tanHalfDiagonalSq);
+}
+
 CMatrix4 CCamera::GetViewMatrix() const
 {
 	return CMaths::LookAt(m_Position, m_Target, m_Up);

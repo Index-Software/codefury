@@ -12,6 +12,94 @@
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
+#include <math.h>
+
+static const float32 s_FallbackShadowHalfSize = 100.0f;
+static const float32 s_MinShadowDepthRange = 0.01f;
+
+static float32 SnapToTexel(float32 value, float32 texelSize)
+{
+	return floorf(value / texelSize + 0.5f) * texelSize;
+}
+
+static CVector3 SnapToTexelGrid(
+	const CVector3& center,
+	const CVector3& direction,
+	const CVector3& up,
+	float32 texelSize)
+{
+	const CVector3 lightRight = CMaths::Normalise(CMaths::Cross(direction, up));
+	const CVector3 lightUp = CMaths::Cross(lightRight, direction);
+	const float32 centerX = CMaths::Dot(center, lightRight);
+	const float32 centerY = CMaths::Dot(center, lightUp);
+
+	return center +
+		lightRight * (SnapToTexel(centerX, texelSize) - centerX) +
+		lightUp * (SnapToTexel(centerY, texelSize) - centerY);
+}
+
+static CMatrix4 BuildLightSpaceMatrix(
+	const Light_t& dirLight,
+	const CCamera* pCamera,
+	float32 shadowMapSize)
+{
+	CVector3 center = CVector3(0.0f, 0.0f, 0.0f);
+	float32 halfSize = dirLight.m_ShadowOrthoSize;
+	float32 eyeDistance = dirLight.m_ShadowDistance * 0.5f;
+	float32 farPlane = dirLight.m_ShadowFarPlane;
+
+	if (halfSize > 0.0f)
+	{
+		if (pCamera)
+		{
+			const CVector3 camPos = pCamera->GetPosition();
+			center = camPos + CMaths::Normalise(pCamera->GetTarget() - camPos) *
+				dirLight.m_ShadowCenterOffset;
+		}
+	}
+	else if (pCamera)
+	{
+		const float32 nearDepth = pCamera->GetNearPlane();
+		const float32 farDepth = CMaths::Max(
+			CMaths::Min(pCamera->GetFarPlane(), dirLight.m_ShadowDistance),
+			nearDepth + s_MinShadowDepthRange);
+		pCamera->GetFrustumSliceSphere(nearDepth, farDepth, center, halfSize);
+
+		eyeDistance = halfSize;
+		farPlane = CMaths::Min(farPlane, halfSize * 2.0f);
+	}
+	else
+	{
+		halfSize = s_FallbackShadowHalfSize;
+	}
+
+	const CVector3 direction = CMaths::Normalise(dirLight.m_Direction);
+	CVector3 up = CVector3(0.0f, 1.0f, 0.0f);
+	if (CMaths::Abs(direction.m_Y) > 0.999f)
+	{
+		up = CVector3(0.0f, 0.0f, 1.0f);
+	}
+
+	center = SnapToTexelGrid(
+		center,
+		direction,
+		up,
+		halfSize * 2.0f / shadowMapSize);
+
+	const CMatrix4 lightView = CMaths::LookAt(
+		center - direction * eyeDistance,
+		center,
+		up);
+	const CMatrix4 lightProj = CMaths::Orthographic(
+		-halfSize,
+		halfSize,
+		-halfSize,
+		halfSize,
+		dirLight.m_ShadowNearPlane,
+		farPlane);
+
+	return lightProj * lightView;
+}
 
 void CMainLightShadowPass::Render(
 	RenderPassContext_t& context,
@@ -37,33 +125,10 @@ void CMainLightShadowPass::Render(
 		const Light_t& dirLight =
 			context.m_pLightContext->m_Lights[dirLightIndex];
 
-		CVector3 shadowCenter = CVector3(0.0f, 0.0f, 0.0f);
-		if (context.m_pCamera)
-		{
-			CVector3 camPos = context.m_pCamera->GetPosition();
-			CVector3 camForward = CMaths::Normalise(
-				context.m_pCamera->GetTarget() - camPos);
-			shadowCenter = camPos + camForward * dirLight.m_ShadowCenterOffset;
-		}
-
-		CVector3 lightTarget = shadowCenter;
-		CVector3 lightPos = lightTarget -
-			dirLight.m_Direction * (dirLight.m_ShadowDistance * 0.5f);
-		CVector3 up = CVector3(0.0f, 1.0f, 0.0f);
-		if (CMaths::Abs(dirLight.m_Direction.m_Y) > 0.999f)
-		{
-			up = CVector3(0.0f, 0.0f, 1.0f);
-		}
-		CMatrix4 lightView = CMaths::LookAt(lightPos, lightTarget, up);
-
-		CMatrix4 lightProj = CMaths::Orthographic(
-			-dirLight.m_ShadowOrthoSize,
-			dirLight.m_ShadowOrthoSize,
-			-dirLight.m_ShadowOrthoSize,
-			dirLight.m_ShadowOrthoSize,
-			dirLight.m_ShadowNearPlane,
-			dirLight.m_ShadowFarPlane);
-		context.m_LightSpaceMatrix = lightProj * lightView;
+		context.m_LightSpaceMatrix = BuildLightSpaceMatrix(
+			dirLight,
+			context.m_pCamera,
+			float32(context.m_pShadowResources->GetMainSize()));
 
 		pManager->UpdateGlobalBuffers(
 			context.m_LightSpaceMatrix,

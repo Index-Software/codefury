@@ -83,6 +83,22 @@ public:
 		return m_FOV;
 	}
 
+	float32 GetNearPlane() const
+	{
+		return m_NearPlane;
+	}
+
+	float32 GetFarPlane() const
+	{
+		return m_FarPlane;
+	}
+
+	void GetFrustumSliceSphere(
+		float32 nearDepth,
+		float32 farDepth,
+		CVector3& outCenter,
+		float32& outRadius) const;
+
 	void SetAntialiasing(AntialiasingMode_t::Enum mode)
 		WREN_BIND("setAntialiasing(_)")
 	{
