@@ -41,6 +41,8 @@ public:
 
 	void Bind(uint32 slot) const;
 
+	static void UpdateAnisoLevels();
+
 	void SetWrapMode(TextureWrapMode_t::Enum mode) WREN_BIND("setWrapMode(_)")
 	{
 		m_WrapMode = mode;
@@ -98,6 +100,8 @@ public:
 		return m_SourcePath;
 	}
 private:
+	void ApplyAnisoLevel();
+
 	CFixedString m_SourcePath;
 	CUtlVector<uint8> m_Data;
 	CUtlVector< CUtlVector<uint8> > m_CubeFaces;

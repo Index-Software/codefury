@@ -189,6 +189,8 @@ void CRenderQueueManager::Render(
 	const CMatrix4& viewProjection,
 	const CCamera* pCamera)
 {
+	CTexture::UpdateAnisoLevels();
+
 	m_ConstantBuffers.UpdateCamera(renderer, pCamera);
 
 	RenderPassContext_t context;

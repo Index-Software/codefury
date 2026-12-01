@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/texture/Texture.h"
+#include "config/ConfigVar.h"
 #include "dbg.h"
 #include "renderer/ibl/EnvironmentFaces.h"
 #include "utils/Utils.h"
@@ -15,6 +16,17 @@
 #include <math.h>
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
+
+static CConfigVar s_rAnisotropy(
+	"r_anisotropy",
+	int32(-1),
+	ConfigVarArchive,
+	int32(-1),
+	int32(16),
+	"Anisotropic filtering: -1 default, 0 off, 2-16 forced");
+
+static CUtlVector<CTexture*> s_Textures;
+static int32 s_AppliedAnisotropy = -1;
 
 CTexture::CTexture(IRenderer* pRenderer)
 	: m_pRenderer(pRenderer)
@@ -25,10 +37,13 @@ CTexture::CTexture(IRenderer* pRenderer)
 	, m_WrapMode(TextureWrapMode_t::Repeat)
 	, m_IsMipmapEnabled(false)
 {
+	s_Textures.AddToTail(this);
 }
 
 CTexture::~CTexture()
 {
+	s_Textures.FindAndRemove(this);
+
 	if (m_hTexture != 0)
 	{
 		m_pRenderer->DestroyTexture(m_hTexture);
@@ -88,7 +103,7 @@ bool CTexture::LoadFromFile(const char* pFilename)
 		return false;
 	}
 
-	m_pRenderer->SetTextureAnisoLevel(m_hTexture, m_AnisoLevel);
+	ApplyAnisoLevel();
 
 	return true;
 }
@@ -119,7 +134,7 @@ bool CTexture::CreateFromMemory(
 		return false;
 	}
 
-	m_pRenderer->SetTextureAnisoLevel(m_hTexture, m_AnisoLevel);
+	ApplyAnisoLevel();
 
 	return true;
 }
@@ -159,7 +174,7 @@ bool CTexture::CreateFromCubeMemory(
 		return false;
 	}
 
-	m_pRenderer->SetTextureAnisoLevel(m_hTexture, m_AnisoLevel);
+	ApplyAnisoLevel();
 
 	m_CubeFaces = faces;
 
@@ -205,7 +220,7 @@ bool CTexture::CreateFromCubeMipMemory(
 		return false;
 	}
 
-	m_pRenderer->SetTextureAnisoLevel(m_hTexture, m_AnisoLevel);
+	ApplyAnisoLevel();
 
 	return true;
 }
@@ -253,11 +268,45 @@ void CTexture::Bind(uint32 slot) const
 	m_pRenderer->SetTexture(m_hTexture, slot, ShaderStageFragment, m_WrapMode);
 }
 
+void CTexture::UpdateAnisoLevels()
+{
+	const int32 anisotropy = s_rAnisotropy.GetInt();
+	if (anisotropy == s_AppliedAnisotropy)
+	{
+		return;
+	}
+
+	s_AppliedAnisotropy = anisotropy;
+
+	for (int32 i = 0; i < s_Textures.Count(); i++)
+	{
+		s_Textures[i]->ApplyAnisoLevel();
+	}
+}
+
 void CTexture::SetAnisoLevel(uint32 anisoLevel)
 {
 	m_AnisoLevel = anisoLevel > 0 ? anisoLevel : 1;
-	if (m_hTexture != 0)
+	ApplyAnisoLevel();
+}
+
+void CTexture::ApplyAnisoLevel()
+{
+	if (m_hTexture == 0)
 	{
-		m_pRenderer->SetTextureAnisoLevel(m_hTexture, m_AnisoLevel);
+		return;
 	}
+
+	const int32 anisotropy = s_rAnisotropy.GetInt();
+	uint32 anisoLevel = m_AnisoLevel;
+	if (anisotropy >= 0 && anisotropy <= 1)
+	{
+		anisoLevel = 1;
+	}
+	else if (anisotropy > 1 && m_IsMipmapEnabled)
+	{
+		anisoLevel = uint32(anisotropy);
+	}
+
+	m_pRenderer->SetTextureAnisoLevel(m_hTexture, anisoLevel);
 }
