@@ -45,7 +45,9 @@ struct CfLighting_t
 	CVector4 m_SHBg;
 	CVector4 m_SHBb;
 	CVector4 m_SHC;
-}; // 384 bytes
+	// x: specular AA variance (0 off), y: specular AA threshold
+	CVector4 m_SpecularAAParams;
+}; // 400 bytes
 
 // CF_BINDING_CAMERA
 struct CfCamera_t
@@ -132,6 +134,9 @@ public:
 			layout.m_UniformOffsets.AddToTail(272 + i * sizeof(CVector4));
 			layout.m_UniformSizes.AddToTail(sizeof(CVector4));
 		}
+		layout.m_UniformNames.AddToTail("g_SpecularAAParams");
+		layout.m_UniformOffsets.AddToTail(384);
+		layout.m_UniformSizes.AddToTail(sizeof(CVector4));
 		layout.m_Binding = CF_BINDING_LIGHTING;
 		layout.m_Size = sizeof(CfLighting_t);
 

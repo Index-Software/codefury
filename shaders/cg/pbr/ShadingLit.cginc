@@ -10,6 +10,33 @@
 #include "LightIndirect.cginc"
 #include "ShadingStandard.cginc"
 
+#if defined(GEOMETRIC_SPECULAR_AA)
+float normalFiltering(float perceptualRoughness, const float3 worldNormal)
+{
+    // Kaplanyan 2016, "Stable specular highlights"
+    // Tokuyoshi 2017, "Error Reduction and Simplification for Shading Anti-Aliasing"
+    // Tokuyoshi and Kaplanyan 2019, "Improved Geometric Specular Antialiasing"
+
+    // This implementation is meant for deferred rendering in the original paper but
+    // we use it in forward rendering as well (as discussed in Tokuyoshi and Kaplanyan
+    // 2019). The main reason is that the forward version requires an expensive transform
+    // of the half vector by the tangent frame for every light. This is therefore an
+    // approximation but it works well enough for our needs and provides an improvement
+    // over our original implementation based on Vlachos 2015, "Advanced VR Rendering".
+
+    float3 du = ddx(worldNormal);
+    float3 dv = ddy(worldNormal);
+
+    float variance = g_SpecularAAParams.x * (dot(du, du) + dot(dv, dv));
+
+    float roughness = perceptualRoughnessToRoughness(perceptualRoughness);
+    float kernelRoughness = min(2.0 * variance, g_SpecularAAParams.y);
+    float squareRoughness = saturate(roughness * roughness + kernelRoughness);
+
+    return roughnessToPerceptualRoughness(sqrt(squareRoughness));
+}
+#endif
+
 void getCommonPixelParams(
     const MaterialInputs material,
     inout PixelParams pixel)
@@ -33,6 +60,11 @@ void getSheenPixelParams(
     sheenPerceptualRoughness = clamp(
         sheenPerceptualRoughness, MIN_PERCEPTUAL_ROUGHNESS, 1.0);
 
+#if defined(GEOMETRIC_SPECULAR_AA)
+    sheenPerceptualRoughness =
+        normalFiltering(sheenPerceptualRoughness, shading.geometricNormal);
+#endif
+
     pixel.sheenPerceptualRoughness = sheenPerceptualRoughness;
     pixel.sheenRoughness =
         perceptualRoughnessToRoughness(sheenPerceptualRoughness);
@@ -52,6 +84,11 @@ void getClearCoatPixelParams(
     clearCoatPerceptualRoughness =
             clamp(clearCoatPerceptualRoughness, MIN_PERCEPTUAL_ROUGHNESS, 1.0);
 
+#if defined(GEOMETRIC_SPECULAR_AA)
+    clearCoatPerceptualRoughness =
+        normalFiltering(clearCoatPerceptualRoughness, shading.geometricNormal);
+#endif
+
     pixel.clearCoatPerceptualRoughness = clearCoatPerceptualRoughness;
     pixel.clearCoatRoughness =
         perceptualRoughnessToRoughness(clearCoatPerceptualRoughness);
@@ -67,6 +104,10 @@ void getRoughnessPixelParams(
 
     // This is used by the refraction code and must be saved before we apply specular AA
     pixel.perceptualRoughnessUnclamped = perceptualRoughness;
+
+#if defined(GEOMETRIC_SPECULAR_AA)
+    perceptualRoughness = normalFiltering(perceptualRoughness, shading.geometricNormal);
+#endif
 
 #if defined(MATERIAL_HAS_CLEAR_COAT) && defined(MATERIAL_HAS_CLEAR_COAT_ROUGHNESS)
     // This is a hack but it will do: the base layer must be at least as rough

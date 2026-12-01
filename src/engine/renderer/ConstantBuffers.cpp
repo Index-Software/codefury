@@ -24,6 +24,15 @@ static CConfigVar s_rIBLLuminance(
 	0.0f,
 	16.0f);
 
+static CConfigVar s_rSpecularAA(
+	"r_specularaa",
+	true,
+	ConfigVarArchive,
+	"Specular anti-aliasing");
+
+static const float32 s_SpecularAAVariance = 0.15f;
+static const float32 s_SpecularAAThreshold = 0.2f;
+
 CConstantBuffers::CConstantBuffers() :
 	m_hSceneUniformLayout(0),
 	m_hSceneConstantBuffer(0),
@@ -252,6 +261,12 @@ void CConstantBuffers::UpdateLighting(
 			sh[7][c]);
 	}
 	lightingData.m_SHC = CVector4(sh[8][0], sh[8][1], sh[8][2], 1.0f);
+
+	lightingData.m_SpecularAAParams = CVector4(
+		s_rSpecularAA.GetBool() ? s_SpecularAAVariance : 0.0f,
+		s_SpecularAAThreshold,
+		0.0f,
+		0.0f);
 
 	renderer.UpdateBuffer(
 		m_hLightConstantBuffer,

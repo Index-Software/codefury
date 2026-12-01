@@ -22,7 +22,9 @@ uniform float4 g_SHBr;
 uniform float4 g_SHBg;
 uniform float4 g_SHBb;
 uniform float4 g_SHC;
+uniform float4 g_SpecularAAParams;
 
+#define GEOMETRIC_SPECULAR_AA
 #define USE_DFG_LUT
 #include "pbr/Lighting.cginc"
 #include "Shadow.cginc"

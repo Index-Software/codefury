@@ -24,8 +24,10 @@
     float4 g_SHBg;
     float4 g_SHBb;
     float4 g_SHC;
+    float4 g_SpecularAAParams;
 };
 
+#define GEOMETRIC_SPECULAR_AA
 #define USE_DFG_LUT
 #include "pbr/Lighting.slangh"
 #include "Shadow.slangh"
