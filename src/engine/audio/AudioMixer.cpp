@@ -9,9 +9,9 @@
 #include "audio/AudioMixer.h"
 #include "audio/Vorbis.h"
 #include "utils/UtlMemory.h"
-#include "utils/UtlVector.h"
 #include "utils/Utils.h"
 #include "dbg.h"
+#include <stdio.h>
 #include <string.h>
 
 static const SoundHandle s_InvalidSoundHandle = 0;
@@ -33,6 +33,34 @@ static uint32 GetHandleIndex(uint32 handle)
 static uint16 GetHandleGeneration(uint32 handle)
 {
 	return uint16(handle >> 16);
+}
+
+static uint8* ReadSoundFile(const char* pPath, uint32& outSize)
+{
+	const CFixedString fullPath = CUtils::GetFullPath(CFixedString(pPath));
+	FILE* pFile = fopen(fullPath.c_str(), "rb");
+	if (!pFile)
+	{
+		return CF_NULL;
+	}
+
+	fseek(pFile, 0, SEEK_END);
+	const long size = ftell(pFile);
+	fseek(pFile, 0, SEEK_SET);
+
+	uint8* pData = size > 0
+		? static_cast<uint8*>(CUtlMemory::Alloc(size))
+		: CF_NULL;
+	if (pData && fread(pData, 1, size_t(size), pFile) != size_t(size))
+	{
+		CUtlMemory::Free(pData);
+		pData = CF_NULL;
+	}
+
+	fclose(pFile);
+	outSize = uint32(size);
+
+	return pData;
 }
 
 CAudioMixer::CAudioMixer()
@@ -88,28 +116,17 @@ SoundHandle CAudioMixer::LoadSound(const char* pPath)
 		return s_InvalidSoundHandle;
 	}
 
-	CUtlVector<uint8> data = CUtils::ReadBinaryFile(CFixedString(pPath));
-	if (data.IsEmpty())
+	SoundSlot_t& slot = m_Sounds[slotIndex];
+	uint32 size = 0;
+	slot.m_pData = ReadSoundFile(pPath, size);
+	if (!slot.m_pData)
 	{
 		Error("[CAudioMixer] Failed to read %s\n", pPath);
 
 		return s_InvalidSoundHandle;
 	}
 
-	SoundSlot_t& slot = m_Sounds[slotIndex];
-	slot.m_pData = static_cast<uint8*>(CUtlMemory::Alloc(data.Count()));
-	if (!slot.m_pData)
-	{
-		Error("[CAudioMixer] Failed to allocate %s\n", pPath);
-
-		return s_InvalidSoundHandle;
-	}
-
-	memcpy(slot.m_pData, data.Base(), data.Count());
-	slot.m_pDecoder = OpenVorbis(
-		slot.m_pData,
-		uint32(data.Count()),
-		slot.m_Sound);
+	slot.m_pDecoder = OpenVorbis(slot.m_pData, size, slot.m_Sound);
 	if (!slot.m_pDecoder)
 	{
 		Error("[CAudioMixer] Failed to decode %s\n", pPath);
@@ -119,9 +136,40 @@ SoundHandle CAudioMixer::LoadSound(const char* pPath)
 		return s_InvalidSoundHandle;
 	}
 
+	Sound_t& sound = slot.m_Sound;
+	uint32 bufferFrameCount = sound.m_FrameCount;
+	slot.m_RingFrameCount = 0;
+	if (sound.m_FrameCount > sound.m_SampleRate * s_AudioStreamThreshold)
+	{
+		slot.m_RingFrameCount = 1;
+		while (slot.m_RingFrameCount
+			< sound.m_SampleRate * s_AudioStreamBuffer)
+		{
+			slot.m_RingFrameCount <<= 1;
+		}
+
+		bufferFrameCount = slot.m_RingFrameCount;
+	}
+
+	const uint32 sampleCount = bufferFrameCount * sound.m_ChannelCount;
+	sound.m_pSamples = static_cast<int16*>(
+		CUtlMemory::Alloc(sampleCount * sizeof(int16)));
+	if (!sound.m_pSamples)
+	{
+		Error(
+			"[CAudioMixer] Failed to allocate %u samples for %s\n",
+			sampleCount,
+			pPath);
+
+		ReleaseSound(slot);
+
+		return s_InvalidSoundHandle;
+	}
+
 	slot.m_DecodeStart = 0;
 	slot.m_DecodedEnd = 0;
-	DecodeSound(slot, slot.m_Sound.m_SampleRate / 2);
+	slot.m_ZeroDecodes = 0;
+	DecodeSound(slot, sound.m_SampleRate / 2);
 	slot.m_State = SoundState_t::Loaded;
 
 	return MakeHandle(slotIndex, slot.m_Generation);
@@ -147,6 +195,16 @@ void CAudioMixer::UnloadSound(SoundHandle hSound)
 	}
 
 	pSlot->m_State = SoundState_t::Unloading;
+
+	for (uint32 i = 0; i < s_AudioMaxChannels; ++i)
+	{
+		ChannelSlot_t& channel = m_Channels[i];
+		if (channel.m_IsPending && channel.m_SoundIndex == command.m_SoundIndex)
+		{
+			channel.m_IsActive = false;
+			channel.m_IsPending = false;
+		}
+	}
 }
 
 SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
@@ -154,6 +212,15 @@ SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 	SoundSlot_t* pSlot = GetSoundSlot(hSound);
 	if (!pSlot)
 	{
+		return s_InvalidSoundInstanceHandle;
+	}
+
+	const uint32 soundIndex = GetHandleIndex(hSound);
+	bool isPending = false;
+	if (pSlot->m_RingFrameCount > 0 && !StopStream(soundIndex, isPending))
+	{
+		Warning("[CAudioMixer] Command queue full, sound not played\n");
+
 		return s_InvalidSoundInstanceHandle;
 	}
 
@@ -182,50 +249,22 @@ SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 		startFrame = 0;
 	}
 
-	if (pSlot->m_pDecoder && (startFrame < pSlot->m_DecodeStart
-		|| startFrame > pSlot->m_DecodedEnd))
-	{
-		if (!SeekVorbis(pSlot->m_pDecoder, startFrame))
-		{
-			Warning("[CAudioMixer] Vorbis seek failed, starting from the beginning\n");
-			SeekVorbis(pSlot->m_pDecoder, 0);
-			startFrame = 0;
-		}
-
-		pSlot->m_DecodeStart = startFrame;
-		pSlot->m_DecodedEnd = startFrame;
-	}
-
-	if (pSlot->m_pDecoder)
-	{
-		pSlot->m_ZeroDecodes = 0;
-		DecodeSound(*pSlot, sound.m_SampleRate / 2);
-	}
-
-	AudioCommand_t command;
-	command.m_pSamples = sound.m_pSamples;
-	command.m_Step = (uint64(sound.m_SampleRate) << 32) / s_AudioSampleRate;
-	command.m_FrameCount = sound.m_FrameCount;
-	command.m_StartFrame = startFrame;
-	command.m_SoundIndex = GetHandleIndex(hSound);
-	command.m_ChannelIndex = channelIndex;
-	command.m_ChannelCount = sound.m_ChannelCount;
-	command.m_Type = AudioCommandType_t::Play;
-	if (!m_Commands.Push(command))
+	ChannelSlot_t& channel = m_Channels[channelIndex];
+	channel.m_SampleRate = sound.m_SampleRate;
+	channel.m_SoundIndex = soundIndex;
+	m_ChannelFrames[channelIndex] = startFrame;
+	m_ChannelPaused[channelIndex] = false;
+	m_ChannelVolume[channelIndex] = 1.0f;
+	if (!isPending && !StartChannel(channelIndex))
 	{
 		Warning("[CAudioMixer] Command queue full, sound not played\n");
 
 		return s_InvalidSoundInstanceHandle;
 	}
 
-	ChannelSlot_t& channel = m_Channels[channelIndex];
-	channel.m_SampleRate = sound.m_SampleRate;
-	channel.m_SoundIndex = GetHandleIndex(hSound);
 	channel.m_Generation++;
 	channel.m_IsActive = true;
-	m_ChannelFrames[channelIndex] = startFrame;
-	m_ChannelPaused[channelIndex] = false;
-	m_ChannelVolume[channelIndex] = 1.0f;
+	channel.m_IsPending = isPending;
 
 	return MakeHandle(channelIndex, channel.m_Generation);
 }
@@ -237,11 +276,17 @@ void CAudioMixer::StopSound(SoundInstanceHandle hInstance)
 		return;
 	}
 
-	AudioCommand_t command;
-	memset(&command, 0, sizeof(command));
-	command.m_Type = AudioCommandType_t::Stop;
-	command.m_ChannelIndex = GetHandleIndex(hInstance);
-	if (!m_Commands.Push(command))
+	const uint32 channelIndex = GetHandleIndex(hInstance);
+	ChannelSlot_t& channel = m_Channels[channelIndex];
+	if (channel.m_IsPending)
+	{
+		channel.m_IsActive = false;
+		channel.m_IsPending = false;
+
+		return;
+	}
+
+	if (!PushStop(channelIndex))
 	{
 		Warning("[CAudioMixer] Command queue full, sound not stopped\n");
 	}
@@ -312,17 +357,53 @@ void CAudioMixer::Update()
 		}
 
 		uint32 target = slot.m_DecodedEnd + s_AudioDecodeChunk;
+		uint32 consumed = slot.m_DecodeStart;
+		uint32 pendingIndex = s_AudioMaxChannels;
+		bool isMixing = false;
 		for (uint32 j = 0; j < s_AudioMaxChannels; ++j)
 		{
-			if (m_Channels[j].m_IsActive && m_Channels[j].m_SoundIndex == i)
+			if (!m_Channels[j].m_IsActive || m_Channels[j].m_SoundIndex != i)
 			{
-				const uint32 lead = m_ChannelFrames[j]
-					+ slot.m_Sound.m_SampleRate * s_AudioDecodeLead;
-				target = lead > target ? lead : target;
+				continue;
 			}
+
+			if (m_Channels[j].m_IsPending)
+			{
+				pendingIndex = j;
+
+				continue;
+			}
+
+			consumed = m_ChannelFrames[j];
+			isMixing = true;
+
+			const uint32 lead = consumed
+				+ slot.m_Sound.m_SampleRate * s_AudioDecodeLead;
+			target = lead > target ? lead : target;
 		}
 
-		DecodeSound(slot, target - slot.m_DecodedEnd);
+		if (pendingIndex != s_AudioMaxChannels)
+		{
+			if (!isMixing && StartChannel(pendingIndex))
+			{
+				m_Channels[pendingIndex].m_IsPending = false;
+			}
+
+			continue;
+		}
+
+		if (slot.m_RingFrameCount > 0)
+		{
+			__sync_synchronize();
+
+			const uint32 limit = consumed + slot.m_RingFrameCount;
+			target = limit < target ? limit : target;
+		}
+
+		if (target > slot.m_DecodedEnd)
+		{
+			DecodeSound(slot, target - slot.m_DecodedEnd);
+		}
 	}
 }
 
@@ -350,6 +431,8 @@ void CAudioMixer::Mix(float32* pOutput, uint32 frameCount)
 			m_ChannelVolume[i],
 			pOutput,
 			frameCount);
+
+		__sync_synchronize();
 		m_ChannelFrames[i] = uint32(channel.m_Position >> 32);
 		if (!isPlaying)
 		{
@@ -411,12 +494,24 @@ void CAudioMixer::DecodeSound(SoundSlot_t& slot, uint32 frameCount)
 		last = sound.m_FrameCount;
 	}
 
+	const uint32 bufferMask = slot.m_RingFrameCount - 1;
 	while (end < last)
 	{
-		const uint32 count = last - end < s_AudioDecodeChunk
+		const uint32 offset = end & bufferMask;
+		uint32 count = last - end < s_AudioDecodeChunk
 			? last - end
 			: s_AudioDecodeChunk;
-		const uint32 decoded = DecodeVorbis(slot.m_pDecoder, sound, end, count);
+		if (slot.m_RingFrameCount > 0 && count > slot.m_RingFrameCount - offset)
+		{
+			count = slot.m_RingFrameCount - offset;
+		}
+
+		int16* pSamples = sound.m_pSamples + offset * sound.m_ChannelCount;
+		const uint32 decoded = DecodeVorbis(
+			slot.m_pDecoder,
+			pSamples,
+			sound.m_ChannelCount,
+			count);
 		if (decoded == 0)
 		{
 			if (slot.m_ZeroDecodes < 4)
@@ -426,14 +521,16 @@ void CAudioMixer::DecodeSound(SoundSlot_t& slot, uint32 frameCount)
 				break;
 			}
 
-			const uint32 remaining = sound.m_FrameCount - end;
+			const uint32 remaining = slot.m_RingFrameCount > 0
+				? count
+				: sound.m_FrameCount - end;
 			memset(
-				sound.m_pSamples + end * sound.m_ChannelCount,
+				pSamples,
 				0,
 				remaining * sound.m_ChannelCount * sizeof(int16));
-			end = sound.m_FrameCount;
+			end += remaining;
 
-			break;
+			continue;
 		}
 
 		slot.m_ZeroDecodes = 0;
@@ -443,7 +540,8 @@ void CAudioMixer::DecodeSound(SoundSlot_t& slot, uint32 frameCount)
 	__sync_synchronize();
 	slot.m_DecodedEnd = end;
 
-	if (end == sound.m_FrameCount && slot.m_DecodeStart == 0)
+	if (end == sound.m_FrameCount && slot.m_DecodeStart == 0
+		&& slot.m_RingFrameCount == 0)
 	{
 		CloseVorbis(slot.m_pDecoder);
 		slot.m_pDecoder = CF_NULL;
@@ -464,8 +562,102 @@ void CAudioMixer::ReleaseSound(SoundSlot_t& slot)
 	slot.m_pData = CF_NULL;
 	CUtlMemory::Free(slot.m_Sound.m_pSamples);
 	slot.m_Sound = Sound_t();
+	slot.m_RingFrameCount = 0;
 	slot.m_DecodeStart = 0;
 	slot.m_DecodedEnd = 0;
+}
+
+bool CAudioMixer::PushStop(uint32 channelIndex)
+{
+	AudioCommand_t command;
+	memset(&command, 0, sizeof(command));
+	command.m_Type = AudioCommandType_t::Stop;
+	command.m_ChannelIndex = channelIndex;
+
+	return m_Commands.Push(command);
+}
+
+bool CAudioMixer::StopStream(uint32 soundIndex, bool& outIsStopping)
+{
+	for (uint32 i = 0; i < s_AudioMaxChannels; ++i)
+	{
+		ChannelSlot_t& channel = m_Channels[i];
+		if (!channel.m_IsActive || channel.m_SoundIndex != soundIndex)
+		{
+			continue;
+		}
+
+		if (channel.m_IsPending)
+		{
+			channel.m_IsActive = false;
+			channel.m_IsPending = false;
+		}
+		else
+		{
+			if (!PushStop(i))
+			{
+				return false;
+			}
+
+			outIsStopping = true;
+		}
+	}
+
+	return true;
+}
+
+bool CAudioMixer::StartChannel(uint32 channelIndex)
+{
+	const uint32 soundIndex = m_Channels[channelIndex].m_SoundIndex;
+	SoundSlot_t& slot = m_Sounds[soundIndex];
+	const Sound_t& sound = slot.m_Sound;
+	uint32 startFrame = m_ChannelFrames[channelIndex];
+	if (slot.m_pDecoder)
+	{
+		const bool needsSeek = slot.m_RingFrameCount > 0
+			? startFrame != slot.m_DecodeStart
+				|| slot.m_DecodedEnd - startFrame > slot.m_RingFrameCount
+			: startFrame < slot.m_DecodeStart
+				|| startFrame > slot.m_DecodedEnd;
+		if (needsSeek)
+		{
+			if (!SeekVorbis(slot.m_pDecoder, startFrame))
+			{
+				Warning(
+					"[CAudioMixer] Vorbis seek failed, "
+					"starting from the beginning\n");
+				SeekVorbis(slot.m_pDecoder, 0);
+				startFrame = 0;
+				m_ChannelFrames[channelIndex] = 0;
+			}
+
+			slot.m_DecodeStart = startFrame;
+			slot.m_DecodedEnd = startFrame;
+		}
+
+		uint32 prefill = sound.m_SampleRate / 2;
+		if (slot.m_RingFrameCount > 0)
+		{
+			const uint32 buffered = slot.m_DecodedEnd - startFrame;
+			prefill = buffered < prefill ? prefill - buffered : 0;
+		}
+
+		slot.m_ZeroDecodes = 0;
+		DecodeSound(slot, prefill);
+	}
+
+	AudioCommand_t command;
+	command.m_pSamples = sound.m_pSamples;
+	command.m_Step = (uint64(sound.m_SampleRate) << 32) / s_AudioSampleRate;
+	command.m_FrameCount = sound.m_FrameCount;
+	command.m_BufferMask = slot.m_RingFrameCount - 1;
+	command.m_StartFrame = startFrame;
+	command.m_SoundIndex = soundIndex;
+	command.m_ChannelIndex = channelIndex;
+	command.m_ChannelCount = sound.m_ChannelCount;
+	command.m_Type = AudioCommandType_t::Play;
+
+	return m_Commands.Push(command);
 }
 
 bool CAudioMixer::MixChannel(
@@ -479,6 +671,7 @@ bool CAudioMixer::MixChannel(
 	const float32 fractionScale = 1.0f / 4294967296.0f;
 	const uint64 endPosition = uint64(channel.m_FrameCount) << 32;
 	const uint32 lastFrame = channel.m_FrameCount - 1;
+	const uint32 bufferMask = channel.m_BufferMask;
 	const int16* pSamples = channel.m_pSamples;
 	uint64 position = channel.m_Position;
 
@@ -502,22 +695,24 @@ bool CAudioMixer::MixChannel(
 
 		const float32 fraction =
 			float32(uint32(position & 0xFFFFFFFF)) * fractionScale;
+		const uint32 index = frame & bufferMask;
+		const uint32 nextIndex = nextFrame & bufferMask;
 
 		float32 left;
 		float32 right;
 		if (channel.m_ChannelCount == 1)
 		{
-			const float32 a = float32(pSamples[frame]);
-			const float32 b = float32(pSamples[nextFrame]);
+			const float32 a = float32(pSamples[index]);
+			const float32 b = float32(pSamples[nextIndex]);
 			left = (a + (b - a) * fraction) * sampleScale;
 			right = left;
 		}
 		else
 		{
-			const float32 aLeft = float32(pSamples[frame * 2]);
-			const float32 aRight = float32(pSamples[frame * 2 + 1]);
-			const float32 bLeft = float32(pSamples[nextFrame * 2]);
-			const float32 bRight = float32(pSamples[nextFrame * 2 + 1]);
+			const float32 aLeft = float32(pSamples[index * 2]);
+			const float32 aRight = float32(pSamples[index * 2 + 1]);
+			const float32 bLeft = float32(pSamples[nextIndex * 2]);
+			const float32 bRight = float32(pSamples[nextIndex * 2 + 1]);
 			left = (aLeft + (bLeft - aLeft) * fraction) * sampleScale;
 			right = (aRight + (bRight - aRight) * fraction) * sampleScale;
 		}
@@ -554,6 +749,7 @@ void CAudioMixer::ProcessCommands()
 			channel.m_Position = uint64(command.m_StartFrame) << 32;
 			channel.m_Step = command.m_Step;
 			channel.m_FrameCount = command.m_FrameCount;
+			channel.m_BufferMask = command.m_BufferMask;
 			channel.m_SoundIndex = command.m_SoundIndex;
 			channel.m_ChannelCount = command.m_ChannelCount;
 			channel.m_IsPlaying = true;

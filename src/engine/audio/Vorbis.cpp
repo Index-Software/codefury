@@ -8,7 +8,6 @@
 
 #include "audio/Vorbis.h"
 #include "audio/Sound.h"
-#include "utils/UtlMemory.h"
 #include "dbg.h"
 
 #define STB_VORBIS_HEADER_ONLY
@@ -45,19 +44,6 @@ stb_vorbis* OpenVorbis(const uint8* pData, uint32 size, Sound_t& outSound)
 		return CF_NULL;
 	}
 
-	const uint32 sampleCount = frameCount * uint32(info.channels);
-	int16* pSamples = static_cast<int16*>(
-		CUtlMemory::Alloc(sampleCount * sizeof(int16)));
-	if (!pSamples)
-	{
-		Error("[OpenVorbis] Failed to allocate %u samples\n", sampleCount);
-
-		stb_vorbis_close(pVorbis);
-
-		return CF_NULL;
-	}
-
-	outSound.m_pSamples = pSamples;
 	outSound.m_FrameCount = frameCount;
 	outSound.m_SampleRate = info.sample_rate;
 	outSound.m_ChannelCount = uint16(info.channels);
@@ -67,15 +53,15 @@ stb_vorbis* OpenVorbis(const uint8* pData, uint32 size, Sound_t& outSound)
 
 uint32 DecodeVorbis(
 	stb_vorbis* pVorbis,
-	Sound_t& sound,
-	uint32 firstFrame,
+	int16* pSamples,
+	uint16 channelCount,
 	uint32 frameCount)
 {
 	const int32 decodedFrames = stb_vorbis_get_samples_short_interleaved(
 		pVorbis,
-		sound.m_ChannelCount,
-		sound.m_pSamples + firstFrame * sound.m_ChannelCount,
-		int32(frameCount * sound.m_ChannelCount));
+		channelCount,
+		pSamples,
+		int32(frameCount * channelCount));
 
 	return decodedFrames > 0 ? uint32(decodedFrames) : 0;
 }

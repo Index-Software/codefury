@@ -19,8 +19,8 @@ struct stb_vorbis;
 stb_vorbis* OpenVorbis(const uint8* pData, uint32 size, Sound_t& outSound);
 uint32 DecodeVorbis(
 	stb_vorbis* pVorbis,
-	Sound_t& sound,
-	uint32 firstFrame,
+	int16* pSamples,
+	uint16 channelCount,
 	uint32 frameCount);
 bool SeekVorbis(stb_vorbis* pVorbis, uint32 frame);
 void CloseVorbis(stb_vorbis* pVorbis);

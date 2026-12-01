@@ -22,6 +22,8 @@ static const uint32 s_AudioCommandCount = 256;
 static const uint32 s_AudioEventCount = 256;
 static const uint32 s_AudioDecodeChunk = 4096;
 static const uint32 s_AudioDecodeLead = 2;
+static const uint32 s_AudioStreamThreshold = 10;
+static const uint32 s_AudioStreamBuffer = 4;
 
 struct stb_vorbis;
 
@@ -86,6 +88,7 @@ struct AudioCommand_t
 	const int16* m_pSamples;
 	uint64 m_Step;
 	uint32 m_FrameCount;
+	uint32 m_BufferMask;
 	uint32 m_StartFrame;
 	uint32 m_SoundIndex;
 	uint32 m_ChannelIndex;
@@ -123,6 +126,7 @@ struct SoundSlot_t
 	Sound_t m_Sound;
 	stb_vorbis* m_pDecoder;
 	uint8* m_pData;
+	uint32 m_RingFrameCount; // Zero when the sound is fully decoded
 	uint32 m_DecodeStart;
 	volatile uint32 m_DecodedEnd;
 	uint16 m_Generation;
@@ -132,6 +136,7 @@ struct SoundSlot_t
 	SoundSlot_t() :
 		m_pDecoder(CF_NULL),
 		m_pData(CF_NULL),
+		m_RingFrameCount(0),
 		m_DecodeStart(0),
 		m_DecodedEnd(0),
 		m_Generation(0),
@@ -147,6 +152,7 @@ struct ChannelSlot_t
 	uint32 m_SoundIndex;
 	uint16 m_Generation;
 	bool m_IsActive;
+	bool m_IsPending; // Play command not yet sent to the mixer
 };
 
 struct MixerChannel_t
@@ -155,6 +161,7 @@ struct MixerChannel_t
 	uint64 m_Position;
 	uint64 m_Step;
 	uint32 m_FrameCount;
+	uint32 m_BufferMask;
 	uint32 m_SoundIndex;
 	uint16 m_ChannelCount;
 	bool m_IsPlaying;
@@ -187,6 +194,9 @@ private:
 	const ChannelSlot_t* GetChannelSlot(SoundInstanceHandle hInstance) const;
 	void DecodeSound(SoundSlot_t& slot, uint32 frameCount);
 	void ReleaseSound(SoundSlot_t& slot);
+	bool PushStop(uint32 channelIndex);
+	bool StopStream(uint32 soundIndex, bool& outIsStopping);
+	bool StartChannel(uint32 channelIndex);
 	bool MixChannel(
 		MixerChannel_t& channel,
 		uint32 decodedEnd,
