@@ -51,6 +51,12 @@ class GenerateEnvironment:
             self._texture_dir / "ColorSpace.cpp",
             self._project_root / "src" / "engine" / "config" / "ConsoleLog.cpp",
             self._project_root / "src" / "engine" / "debug" / "Dbg.cpp",
+            self._project_root
+            / "src"
+            / "engine"
+            / "thread"
+            / "pthread"
+            / "ThreadMutexPthread.cpp",
             *sorted(self._mathsfury_dir.glob("*.cpp")),
         ]
 
@@ -92,6 +98,7 @@ class GenerateEnvironment:
             "-o",
             str(self._generator_path),
             "-lm",
+            "-lpthread",
         ]
 
         self._generator_path.parent.mkdir(parents=True, exist_ok=True)

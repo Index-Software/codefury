@@ -7,10 +7,12 @@
 //===----------------------------------------------------------------------===//
 
 #include "ConsoleLog.h"
+#include "thread/ThreadMutex.h"
 
 static const int32 s_MaxLines = 256;
 
 static ConsoleLine_t s_Lines[s_MaxLines];
+static CThreadMutex s_Mutex;
 static ConsoleLine_t s_PendingLine;
 static int32 s_PendingLength = 0;
 static int32 s_LineCount = 0;
@@ -36,6 +38,8 @@ static void CommitLine()
 
 void CConsoleLog::Add(ConsoleLevel_t::Enum level, const char* pText)
 {
+	CThreadAutoLock lock(s_Mutex);
+
 	for (; *pText; pText++)
 	{
 		if (*pText == '\n' || s_PendingLength == ConsoleLine_t::s_MaxLength - 1)
@@ -56,17 +60,23 @@ void CConsoleLog::Add(ConsoleLevel_t::Enum level, const char* pText)
 
 void CConsoleLog::Clear()
 {
+	CThreadAutoLock lock(s_Mutex);
+
 	s_LineCount = 0;
 	s_PendingLength = 0;
 }
 
 int32 CConsoleLog::GetLineCount()
 {
+	CThreadAutoLock lock(s_Mutex);
+
 	return s_LineCount;
 }
 
 bool CConsoleLog::GetLine(int32 age, ConsoleLine_t& outLine)
 {
+	CThreadAutoLock lock(s_Mutex);
+
 	if (age < 0 || age >= s_LineCount)
 	{
 		return false;
