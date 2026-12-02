@@ -14,11 +14,6 @@
  * limitations under the License.
  */
 
-// Local adaptation: this is the subset of Filament libs/ibl Cubemap that
-// codefury uses, kept verbatim apart from C++98 type substitutions and the
-// enum class -> struct-wrapped enum conversion below. The owning texel
-// container and all engine helpers live in EnvironmentFaces.* (MIT).
-
 #ifndef CUBEMAP_H
 #define CUBEMAP_H
 

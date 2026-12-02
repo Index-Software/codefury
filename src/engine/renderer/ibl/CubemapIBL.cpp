@@ -21,8 +21,6 @@
 #include "mathsfury/Maths.h"
 #include <math.h>
 
-// be careful w/ the size of this structure, the smaller the better
-// File-scope because C++98 forbids local types as template arguments
 struct CacheEntry
 {
 	CVector3 L;

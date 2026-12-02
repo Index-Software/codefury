@@ -241,6 +241,9 @@ if(BUILD_PS3)
 		thirdparty/gcmgl/src/window/ps3/WindowPS3.cpp
 		src/engine/input/ps3/InputPS3.cpp
 		src/engine/audio/ps3/AudioPS3.cpp
+		src/engine/thread/ps3/ThreadPS3.cpp
+		src/engine/thread/ps3/ThreadMutexPS3.cpp
+		src/engine/thread/ps3/ThreadEventPS3.cpp
 	)
 
 	add_library(engine STATIC ${ENGINE_SRCS})
@@ -309,6 +312,9 @@ else()
 		thirdparty/gcmgl/src/window/glfw/WindowGLFW.cpp
 		src/engine/input/glfw/InputGLFW.cpp
 		src/engine/audio/miniaudio/AudioMiniaudio.cpp
+		src/engine/thread/pthread/ThreadPthread.cpp
+		src/engine/thread/pthread/ThreadMutexPthread.cpp
+		src/engine/thread/pthread/ThreadEventPthread.cpp
 		thirdparty/miniaudio/miniaudio.c
 	)
 

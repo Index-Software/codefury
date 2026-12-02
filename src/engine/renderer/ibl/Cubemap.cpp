@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 
-// Local adaptation: C++98 type substitutions only (float3 -> CVector3,
-// size_t -> int32, std::sqrt -> sqrtf, ::abs -> fabsf). Bodies, variables
-// and comments are upstream's.
-
 #include "renderer/ibl/Cubemap.h"
 #include <math.h>
 
