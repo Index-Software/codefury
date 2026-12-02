@@ -15,7 +15,6 @@
 #include "mathsfury/Vector4.h"
 #include "mathsfury/Matrix4.h"
 #include "mathsfury/Maths.h"
-#include <math.h>
 
 static bool GetSphereAxisBounds(
 	float32 axisCenter,
@@ -107,10 +106,14 @@ static bool GetLightScissorRect(
 		return false;
 	}
 
-	const int32 x0 = int32(floorf((minX * 0.5f + 0.5f) * float32(width)));
-	const int32 y0 = int32(floorf((0.5f - maxY * 0.5f) * float32(height)));
-	const int32 x1 = int32(ceilf((maxX * 0.5f + 0.5f) * float32(width)));
-	const int32 y1 = int32(ceilf((0.5f - minY * 0.5f) * float32(height)));
+	const int32 x0 =
+		int32(CMaths::Floor((minX * 0.5f + 0.5f) * float32(width)));
+	const int32 y0 =
+		int32(CMaths::Floor((0.5f - maxY * 0.5f) * float32(height)));
+	const int32 x1 =
+		int32(CMaths::Ceil((maxX * 0.5f + 0.5f) * float32(width)));
+	const int32 y1 =
+		int32(CMaths::Ceil((0.5f - minY * 0.5f) * float32(height)));
 	outRect = Rect_t(x0, y0, uint32(x1 - x0), uint32(y1 - y0));
 
 	return true;

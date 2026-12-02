@@ -12,14 +12,13 @@
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
-#include <math.h>
 
 static const float32 s_FallbackShadowHalfSize = 100.0f;
 static const float32 s_MinShadowDepthRange = 0.01f;
 
 static float32 SnapToTexel(float32 value, float32 texelSize)
 {
-	return floorf(value / texelSize + 0.5f) * texelSize;
+	return CMaths::Round(value / texelSize) * texelSize;
 }
 
 static CVector3 SnapToTexelGrid(
