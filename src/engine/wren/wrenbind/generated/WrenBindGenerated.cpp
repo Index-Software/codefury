@@ -1745,6 +1745,12 @@ static void WrenBindForward_CDisplay_setVSync_1param(WrenVM* pVM)
 	CDisplay::SetVSync(wrenGetSlotBool(pVM, 1));
 }
 
+static void WrenBindForward_CDisplay_setTripleBuffering_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CDisplay::SetTripleBuffering(wrenGetSlotBool(pVM, 1));
+}
+
 static void WrenBindForward_CDisplay_setFrameLimit_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2228,6 +2234,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CFileUtils", "read(_)", WrenBindForward_CFileUtils_read_1param, true),
 	BIND("CFileUtils", "write(_,_)", WrenBindForward_CFileUtils_write_2param, true),
 	BIND("CDisplay", "setVSync(_)", WrenBindForward_CDisplay_setVSync_1param, true),
+	BIND("CDisplay", "setTripleBuffering(_)", WrenBindForward_CDisplay_setTripleBuffering_1param, true),
 	BIND("CDisplay", "setFrameLimit(_)", WrenBindForward_CDisplay_setFrameLimit_1param, true),
 	BIND("CDisplay", "setFullscreen(_)", WrenBindForward_CDisplay_setFullscreen_1param, true),
 	BIND("CDisplay", "isFullscreen()", WrenBindForward_CDisplay_isFullscreen_0param, true),

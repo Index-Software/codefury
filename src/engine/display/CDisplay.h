@@ -23,6 +23,8 @@ public:
 	static void Update();
 
 	static void SetVSync(bool isEnabled) WREN_BIND_STATIC("setVSync(_)");
+	static void SetTripleBuffering(
+		bool isEnabled) WREN_BIND_STATIC("setTripleBuffering(_)");
 	static void SetFrameLimit(int32 fps) WREN_BIND_STATIC("setFrameLimit(_)");
 	static void SetFullscreen(
 		bool isFullscreen) WREN_BIND_STATIC("setFullscreen(_)");

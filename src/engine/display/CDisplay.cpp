@@ -16,6 +16,10 @@ static const float64 s_FrameWaitThreshold = 0.002;
 static const float64 s_FrameWaitMargin = 0.001;
 
 static CConfigVar s_rVSync("r_vsync", true, ConfigVarArchive);
+static CConfigVar s_rTripleBuffer(
+	"r_triplebuffer",
+	false,
+	ConfigVarArchive);
 static CConfigVar s_FPSMax(
 	"fps_max",
 	int32(0),
@@ -26,6 +30,7 @@ static CConfigVar s_FPSMax(
 static IWindow* s_pWindow = CF_NULL;
 static float64 s_FrameDeadline = 0.0;
 static bool s_IsVSyncApplied = true;
+static bool s_IsTripleBufferingApplied = false;
 
 static const char* const s_ToggleFullscreenAction = "ToggleFullscreen";
 
@@ -41,6 +46,7 @@ void CDisplay::Init()
 		InputMods_t::Alt);
 
 	SetVSync(s_rVSync.GetBool());
+	SetTripleBuffering(s_rTripleBuffer.GetBool());
 }
 
 void CDisplay::Update()
@@ -54,6 +60,11 @@ void CDisplay::Update()
 	{
 		SetVSync(s_rVSync.GetBool());
 	}
+
+	if (s_rTripleBuffer.GetBool() != s_IsTripleBufferingApplied)
+	{
+		SetTripleBuffering(s_rTripleBuffer.GetBool());
+	}
 }
 
 void CDisplay::SetVSync(bool isEnabled)
@@ -64,6 +75,17 @@ void CDisplay::SetVSync(bool isEnabled)
 	if (s_pWindow)
 	{
 		s_pWindow->SetVSync(isEnabled);
+	}
+}
+
+void CDisplay::SetTripleBuffering(bool isEnabled)
+{
+	s_rTripleBuffer.SetBool(isEnabled);
+	s_IsTripleBufferingApplied = isEnabled;
+
+	if (s_pWindow)
+	{
+		s_pWindow->SetTripleBuffering(isEnabled);
 	}
 }
 
