@@ -169,7 +169,11 @@ SoundHandle CAudioMixer::LoadSound(const char* pPath)
 	slot.m_DecodeStart = 0;
 	slot.m_DecodedEnd = 0;
 	slot.m_ZeroDecodes = 0;
-	DecodeSound(slot, sound.m_SampleRate / 2);
+	if (slot.m_RingFrameCount == 0)
+	{
+		DecodeSound(slot, sound.m_SampleRate / 2);
+	}
+
 	slot.m_State = SoundState_t::Loaded;
 
 	return MakeHandle(slotIndex, slot.m_Generation);
