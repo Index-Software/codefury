@@ -26,7 +26,9 @@ struct VertexOutput_t
     float3 color : TEXCOORD2;
 #ifndef LIT_PASS_ADD
     float4 shadowPos : TEXCOORD3;
-#endif // !LIT_PASS_ADD
+#else // !LIT_PASS_ADD
+    float4 clipPos : TEXCOORD3;
+#endif // LIT_PASS_ADD
 };
 
 VertexOutput_t main(
@@ -46,7 +48,9 @@ VertexOutput_t main(
     output.position = mul(g_MVP, float4(position, 1.0));
 #ifndef LIT_PASS_ADD
     output.shadowPos = GetDirectionalShadowPos(worldPos.xyz, output.normal);
-#endif // !LIT_PASS_ADD
+#else // !LIT_PASS_ADD
+    output.clipPos = output.position;
+#endif // LIT_PASS_ADD
 
     return output;
 }

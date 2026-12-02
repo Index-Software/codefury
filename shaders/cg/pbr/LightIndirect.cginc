@@ -46,7 +46,9 @@ float3 PrefilteredDFG_LUT(float lod, float NoV)
 {
     #if defined(USE_DFG_LUT)
     // coord = sqrt(linear_roughness), which is the mapping used by cmgen.
-    return tex2D(sampler0_iblDFG, float2(NoV, lod)).rgb;
+    // Local adaptation: B and A hold the fraction of R and G
+    float4 dfg = tex2D(sampler0_iblDFG, float2(NoV, lod));
+    return float3(dfg.rg + dfg.ba / 255.0, 0.0);
     #else
     // Texture not available
     return float3(1.0, 0.0, 0.0);

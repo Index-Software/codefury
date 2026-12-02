@@ -47,7 +47,7 @@ class App {
 
     var floorMaterial = CMaterial.new()
     floorMaterial.setShader(gridShader)
-    floorMaterial.setFloat("Smoothness", 0.3)
+    floorMaterial.setFloat("Smoothness", 0.1)
     floorMaterial.setFloat("Metallic", 0.0)
 
     var floorEntity = CEntityRegistry.createEntity(
@@ -105,6 +105,7 @@ class App {
       CVector3.new(-2.5, 4.0, 3.0))
     var pointLight = CLight.new()
     pointLight.setColor(CColor.new(0.55, 0.72, 1.0, 1.0))
+    pointLight.setIntensity(12.0)
     pointLight.setShadowStrength(0.35)
     CEntityRegistry.addComponent(pointLightEntity, pointLight)
     CScene.addEntity(pointLightEntity)

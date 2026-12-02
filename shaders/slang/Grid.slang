@@ -15,6 +15,7 @@
 #include "Model.slangh"
 #include "Camera.slangh"
 #include "Scene.slangh"
+#include "Dither.slangh"
 
 static const float s_GridSpacing = 2.0;
 static const float s_GridFadeStart = 60.0;
@@ -91,7 +92,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
-    finalColor = LinearToSRGB(finalColor);
+    finalColor = Dither(LinearToSRGB(finalColor), input.position.xy);
 #endif // LIT_PASS_BASE
 
     return float4(finalColor, 1.0);

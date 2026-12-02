@@ -15,6 +15,11 @@
 #include "Model.cginc"
 #include "Camera.cginc"
 #include "Scene.cginc"
+#include "Dither.cginc"
+
+#ifdef LIT_PASS_ADD
+#include "ColorTarget.cginc"
+#endif // LIT_PASS_ADD
 
 static const float s_GridSpacing = 2.0;
 static const float s_GridFadeStart = 60.0;
@@ -31,7 +36,9 @@ struct FragmentInput_t
     float3 color : TEXCOORD2;
 #ifndef LIT_PASS_ADD
     float4 shadowPos : TEXCOORD3;
-#endif // !LIT_PASS_ADD
+#else // !LIT_PASS_ADD
+    float4 clipPos : TEXCOORD3;
+#endif // LIT_PASS_ADD
     float4 position : WPOS;
 };
 
@@ -81,7 +88,12 @@ FragmentOutput_t main(
         albedo_srgb,
         input.position.xy);
 
+#ifdef LIT_PASS_BASE
     finalColor = LinearToSRGB(finalColor);
+#else // LIT_PASS_BASE
+    finalColor = AddToColorTarget(finalColor, input.clipPos);
+#endif // !LIT_PASS_BASE
+    finalColor = Dither(finalColor, input.position.xy);
 
     output.color = float4(finalColor, 1.0);
 

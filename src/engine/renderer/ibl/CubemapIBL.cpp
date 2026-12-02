@@ -439,10 +439,16 @@ void CubemapIBL::DFG(
 			float32 dfvY;
 			DFV_Multiscatter(noV, linearRoughness, sampleCount, dfvX, dfvY);
 
-			pDst[0] = uint8(CMaths::Clamp(dfvX, 0.0f, 1.0f) * 255.0f + 0.5f);
-			pDst[1] = uint8(CMaths::Clamp(dfvY, 0.0f, 1.0f) * 255.0f + 0.5f);
-			pDst[2] = 0;
-			pDst[3] = 255;
+			// Local adaptation: B and A hold the fraction of R and G
+			const float32 scaledX = CMaths::Clamp(dfvX, 0.0f, 1.0f) * 255.0f;
+			const float32 scaledY = CMaths::Clamp(dfvY, 0.0f, 1.0f) * 255.0f;
+			const float32 wholeX = CMaths::Floor(scaledX);
+			const float32 wholeY = CMaths::Floor(scaledY);
+
+			pDst[0] = uint8(wholeX);
+			pDst[1] = uint8(wholeY);
+			pDst[2] = uint8((scaledX - wholeX) * 255.0f + 0.5f);
+			pDst[3] = uint8((scaledY - wholeY) * 255.0f + 0.5f);
 		}
 	}
 }

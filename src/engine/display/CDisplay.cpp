@@ -18,7 +18,7 @@ static const float64 s_FrameWaitMargin = 0.001;
 static CConfigVar s_rVSync("r_vsync", true, ConfigVarArchive);
 static CConfigVar s_rTripleBuffer(
 	"r_triplebuffer",
-	false,
+	true,
 	ConfigVarArchive);
 static CConfigVar s_FPSMax(
 	"fps_max",

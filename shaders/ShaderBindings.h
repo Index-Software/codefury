@@ -26,6 +26,7 @@
 	#define CF_BINDING_POINT_SHADOW_MAP 15
 #else // defined(__cplusplus) || defined(__SLANG__)
 	#define CF_BINDING_FXAA register(c6)
+	#define CF_BINDING_COLOR_TARGET TEXUNIT6
 	#define CF_BINDING_IBL_SPECULAR TEXUNIT7
 	#define CF_BINDING_IBL_DFG TEXUNIT8
 	#define CF_BINDING_SCENE register(c9)

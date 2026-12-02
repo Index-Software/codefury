@@ -15,6 +15,7 @@
 #include "../Model.slangh"
 #include "../Camera.slangh"
 #include "../Scene.slangh"
+#include "../Dither.slangh"
 
 struct VertexInput_t
 {
@@ -80,7 +81,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
-    finalColor = LinearToSRGB(finalColor);
+    finalColor = Dither(LinearToSRGB(finalColor), input.position.xy);
 #endif // LIT_PASS_BASE
 
     return float4(finalColor, 1.0);
