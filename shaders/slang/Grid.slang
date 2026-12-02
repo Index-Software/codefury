@@ -90,7 +90,9 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         albedo_srgb,
         input.position.xy);
 
+#ifdef LIT_PASS_BASE
     finalColor = LinearToSRGB(finalColor);
+#endif // LIT_PASS_BASE
 
     return float4(finalColor, 1.0);
 }

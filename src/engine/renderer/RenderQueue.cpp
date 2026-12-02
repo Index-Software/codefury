@@ -222,12 +222,24 @@ void CRenderQueueManager::Render(
 	renderer.SetMSAASampleCount(
 		msaaSampleCount > 0 ? uint32(msaaSampleCount) : 0);
 
+	const int32 lightCount = m_LightContext.m_Count;
+	int32 pointLightCount = 0;
+	for (int32 i = 0; i < lightCount; i++)
+	{
+		if (m_LightContext.m_Lights[i].m_Type == LightType_t::Point)
+		{
+			pointLightCount++;
+		}
+	}
+
 	const bool isFXAA = pCamera &&
 		antialiasing == AntialiasingMode_t::FastApproximateAntialiasing &&
 		m_FXAAPass.IsReady();
 	const bool isMSAA = renderer.GetMSAASampleCount() > 1;
+	const bool isSRGBWrite = pointLightCount > 0 &&
+		renderer.IsSRGBWriteSupported();
 	const bool isIntermediate = pCamera &&
-		(isFXAA || isMSAA) &&
+		(isFXAA || isMSAA || isSRGBWrite) &&
 		renderer.BeginIntermediateTarget();
 
 	if (pCamera)
@@ -245,16 +257,6 @@ void CRenderQueueManager::Render(
 		m_Passes[RenderPassType_t::MainLightShadow]->Render(context, this);
 
 		m_Passes[RenderPassType_t::ForwardBase]->Render(context, this);
-
-		int32 lightCount = m_LightContext.m_Count;
-		int32 pointLightCount = 0;
-		for (int32 i = 0; i < lightCount; i++)
-		{
-			if (m_LightContext.m_Lights[i].m_Type == LightType_t::Point)
-			{
-				pointLightCount++;
-			}
-		}
 
 		if (pointLightCount > 1 && !m_HasWarnedPointShadows)
 		{

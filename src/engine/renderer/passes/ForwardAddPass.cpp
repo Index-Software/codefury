@@ -239,6 +239,7 @@ void CForwardAddPass::Render(
 	blendStateConfig.m_IsEnabled = true;
 	blendStateConfig.m_IsAdditive = true;
 	context.m_pRenderer->SetBlendState(blendStateConfig);
+	context.m_pRenderer->SetSRGBWrite(true);
 
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
@@ -288,6 +289,7 @@ void CForwardAddPass::Render(
 	context.m_pRenderer->SetScissor(Rect_t(0, 0, width, height));
 	context.m_pRenderer->SetViewport(originalViewport);
 	context.m_pRenderer->SetDepthBounds(false);
+	context.m_pRenderer->SetSRGBWrite(false);
 
 	BlendState_t restoreBlendState = BlendState_t();
 	restoreBlendState.m_IsEnabled = false;
