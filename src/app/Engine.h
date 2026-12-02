@@ -15,6 +15,7 @@
 
 class CApp;
 class CAudioManager;
+class CConsoleScreen;
 class CDebug;
 class CEntityRegistry;
 class CInputManager;
@@ -42,6 +43,7 @@ private:
 	COwned<CAudioManager> m_pAudioManager;
 	COwned<CUI> m_pGUI;
 	COwned<CDebug> m_pDebug;
+	COwned<CConsoleScreen> m_pConsoleScreen;
 	COwned<CEntityRegistry> m_pRegistry;
 	COwned<CScene> m_pScene;
 	COwned<CRenderQueueManager> m_pRenderQueue;

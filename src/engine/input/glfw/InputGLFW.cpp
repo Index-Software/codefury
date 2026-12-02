@@ -25,8 +25,11 @@ CInputGLFW::CInputGLFW() :
 	m_AccumulatedLookY(0.0f),
 	m_KeyEventCount(0),
 	m_PendingKeyEventCount(0),
+	m_TextEventCount(0),
+	m_PendingTextEventCount(0),
 	m_IsMouseActive(false),
-	m_HasMouseOrigin(false)
+	m_HasMouseOrigin(false),
+	m_IsDiscarded(false)
 {
 	memset(m_KeyState, 0, sizeof(m_KeyState));
 	memset(m_LastKeyState, 0, sizeof(m_LastKeyState));
@@ -74,6 +77,14 @@ void CInputGLFW::Update()
 	m_KeyEventCount = m_PendingKeyEventCount;
 	m_PendingKeyEventCount = 0;
 
+	memcpy(
+		m_TextEvents,
+		m_PendingTextEvents,
+		m_PendingTextEventCount * sizeof(TextEvent_t));
+	m_TextEventCount = m_PendingTextEventCount;
+	m_PendingTextEventCount = 0;
+	m_IsDiscarded = false;
+
 	m_AccumulatedLookX = 0.0f;
 	m_AccumulatedLookY = 0.0f;
 
@@ -102,6 +113,7 @@ void CInputGLFW::SetWindow(void* pWindow)
 	{
 		glfwSetWindowUserPointer(m_pWindow, this);
 		glfwSetKeyCallback(m_pWindow, OnKey);
+		glfwSetCharCallback(m_pWindow, OnChar);
 		SetMouseActive(true);
 	}
 }
@@ -133,7 +145,7 @@ float32 CInputGLFW::GetLookY()
 
 float32 CInputGLFW::GetMoveX()
 {
-	if (!m_pWindow)
+	if (!m_pWindow || m_IsDiscarded)
 	{
 		return 0.0f;
 	}
@@ -153,7 +165,7 @@ float32 CInputGLFW::GetMoveX()
 
 float32 CInputGLFW::GetMoveY()
 {
-	if (!m_pWindow)
+	if (!m_pWindow || m_IsDiscarded)
 	{
 		return 0.0f;
 	}
@@ -256,6 +268,53 @@ float64 CInputGLFW::GetKeyEventTime(int32 index)
 	return m_KeyEvents[index].m_Time;
 }
 
+int32 CInputGLFW::GetTextEventCount()
+{
+	return m_TextEventCount;
+}
+
+TextEvent_t CInputGLFW::GetTextEvent(int32 index)
+{
+	return m_TextEvents[index];
+}
+
+void CInputGLFW::DiscardInput()
+{
+	m_KeyEventCount = 0;
+	for (int32 i = 0; i < s_MaxKeys && m_KeyEventCount < s_MaxKeyEvents; i++)
+	{
+		if (m_LastKeyState[i])
+		{
+			KeyEvent_t& event = m_KeyEvents[m_KeyEventCount];
+			event.m_Time = CTime::GetTimeSinceStartup();
+			event.m_Key = i;
+			event.m_Mods = 0;
+			event.m_IsPress = false;
+			m_KeyEventCount++;
+		}
+	}
+
+	memset(m_KeyState, 0, sizeof(m_KeyState));
+	m_AccumulatedLookX = 0.0f;
+	m_AccumulatedLookY = 0.0f;
+	m_IsDiscarded = true;
+}
+
+void CInputGLFW::AddTextEvent(uint32 codepoint, int32 key, bool isRepeat)
+{
+	if (m_PendingTextEventCount >= s_MaxTextEvents)
+	{
+		return;
+	}
+
+	TextEvent_t& event = m_PendingTextEvents[m_PendingTextEventCount];
+	m_PendingTextEventCount++;
+
+	event.m_Codepoint = codepoint;
+	event.m_Key = key;
+	event.m_IsRepeat = isRepeat;
+}
+
 void CInputGLFW::OnKey(
 	GLFWwindow* pWindow,
 	int key,
@@ -265,6 +324,11 @@ void CInputGLFW::OnKey(
 {
 	CInputGLFW* pInput =
 		static_cast<CInputGLFW*>(glfwGetWindowUserPointer(pWindow));
+	if (pInput && action != GLFW_RELEASE)
+	{
+		pInput->AddTextEvent(0, key, action == GLFW_REPEAT);
+	}
+
 	if (!pInput || action == GLFW_REPEAT
 		|| pInput->m_PendingKeyEventCount >= s_MaxKeyEvents)
 	{
@@ -279,6 +343,16 @@ void CInputGLFW::OnKey(
 	event.m_Key = key;
 	event.m_Mods = mods;
 	event.m_IsPress = (action == GLFW_PRESS);
+}
+
+void CInputGLFW::OnChar(GLFWwindow* pWindow, unsigned int codepoint)
+{
+	CInputGLFW* pInput =
+		static_cast<CInputGLFW*>(glfwGetWindowUserPointer(pWindow));
+	if (pInput)
+	{
+		pInput->AddTextEvent(codepoint, 0, false);
+	}
 }
 
 void CInputGLFW::SetMouseActive(bool active)

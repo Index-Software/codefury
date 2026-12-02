@@ -240,6 +240,20 @@ float64 CInputPS3::GetKeyEventTime(int32 index)
 	return m_KeyEvents[index].m_Time;
 }
 
+int32 CInputPS3::GetTextEventCount()
+{
+	return 0;
+}
+
+TextEvent_t CInputPS3::GetTextEvent(int32 index)
+{
+	return TextEvent_t();
+}
+
+void CInputPS3::DiscardInput()
+{
+}
+
 void CInputPS3::AddKeyEvent(int32 key, bool isDown)
 {
 	if (isDown == m_KeyState[key] || m_KeyEventCount >= s_MaxKeyEvents)

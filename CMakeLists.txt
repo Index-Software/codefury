@@ -26,6 +26,7 @@ set(ENGINE_SRCS
 	src/engine/config/ConfigVar.cpp
 	src/engine/config/ConCommand.cpp
 	src/engine/config/Console.cpp
+	src/engine/config/ConsoleLog.cpp
 	src/engine/ecs/EntityRegistry.cpp
 	src/engine/ecs/Entity.cpp
 	src/engine/ecs/components/Mesh.cpp
@@ -71,7 +72,9 @@ set(ENGINE_SRCS
 	src/engine/utils/UniqueID.cpp
 	src/engine/utils/KeyValueLine.cpp
 	thirdparty/gcmgl/src/utils/Time.cpp
+	src/engine/debug/Dbg.cpp
 	src/engine/debug/Debug.cpp
+	src/engine/debug/ConsoleScreen.cpp
 	#src/engine/io/cfm/CFMLoader.cpp
 	thirdparty/mathsfury/Maths.cpp
 	thirdparty/mathsfury/Vector2.cpp

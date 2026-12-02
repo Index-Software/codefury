@@ -41,6 +41,10 @@ public:
 	bool WasKeyEventPressed(int32 index) CF_OVERRIDE;
 	bool WasKeyEventReleased(int32 index) CF_OVERRIDE;
 	float64 GetKeyEventTime(int32 index) CF_OVERRIDE;
+
+	int32 GetTextEventCount() CF_OVERRIDE;
+	TextEvent_t GetTextEvent(int32 index) CF_OVERRIDE;
+	void DiscardInput() CF_OVERRIDE;
 private:
 	void AddKeyEvent(int32 key, bool isDown);
 

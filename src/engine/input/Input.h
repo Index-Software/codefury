@@ -16,6 +16,7 @@
 
 static const int32 s_MaxKeyEvents = 64;
 static const int32 s_MaxKeys = 512;
+static const int32 s_MaxTextEvents = 64;
 
 struct KeyEvent_t
 {
@@ -23,6 +24,13 @@ struct KeyEvent_t
 	int32 m_Key;
 	int32 m_Mods;
 	bool m_IsPress;
+};
+
+struct TextEvent_t
+{
+	uint32 m_Codepoint;
+	int32 m_Key;
+	bool m_IsRepeat;
 };
 
 class IInput : public CWrenBindSingleton<IInput>
@@ -65,6 +73,10 @@ public:
 		WREN_BIND_SINGLETON("wasKeyEventReleased(_)", s_pInput) = 0;
 	virtual float64 GetKeyEventTime(int32 index)
 		WREN_BIND_SINGLETON("getKeyEventTime(_)", s_pInput) = 0;
+
+	virtual int32 GetTextEventCount() = 0;
+	virtual TextEvent_t GetTextEvent(int32 index) = 0;
+	virtual void DiscardInput() = 0;
 };
 
 IInput* CreateInput();

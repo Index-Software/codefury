@@ -11,6 +11,7 @@
 #include "audio/Audio.h"
 #include "audio/AudioManager.h"
 #include "config/ConfigVar.h"
+#include "debug/ConsoleScreen.h"
 #include "debug/Debug.h"
 #include "ecs/EntityRegistry.h"
 #include "engine/wren/WrenManager.h"
@@ -57,6 +58,7 @@ CEngine::~CEngine()
 	m_pScene.Destroy();
 	m_pRegistry.Destroy();
 	ReleaseDefaultMaterial();
+	m_pConsoleScreen.Destroy();
 	m_pDebug.Destroy();
 	m_pGUI.Destroy();
 	m_pAudioManager.Destroy();
@@ -214,6 +216,13 @@ bool CEngine::Init()
 		return false;
 	}
 
+	if (!m_pConsoleScreen.Create())
+	{
+		Error("[CEngine] Failed to create the console screen\n");
+
+		return false;
+	}
+
 	if (!m_pRegistry.Create())
 	{
 		Error("[CEngine] Failed to create the entity registry\n");
@@ -307,6 +316,7 @@ int CEngine::Run()
 		CTime::Update();
 
 		pInput->Update();
+		m_pConsoleScreen->Update(*pInput);
 		CDisplay::Update();
 		pAudio->Update();
 
@@ -324,6 +334,7 @@ int CEngine::Run()
 			&& m_pApp->Update(m_pRenderer, CTime::GetDeltaTime());
 
 		m_pDebug->Render();
+		m_pConsoleScreen->Render(*m_pGUI);
 		m_pRenderer->EndFrame();
 
 		CDisplay::WaitForFrame();

@@ -49,6 +49,8 @@ class GenerateEnvironment:
             self._ibl_dir / "EnvironmentPrefilter.cpp",
             self._ibl_dir / "EnvironmentSerializer.cpp",
             self._texture_dir / "ColorSpace.cpp",
+            self._project_root / "src" / "engine" / "config" / "ConsoleLog.cpp",
+            self._project_root / "src" / "engine" / "debug" / "Dbg.cpp",
             *sorted(self._mathsfury_dir.glob("*.cpp")),
         ]
 

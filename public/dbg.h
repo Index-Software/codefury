@@ -15,13 +15,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define Msg(...) printf(__VA_ARGS__)
-
-#define Warning(...) \
-	do { printf("[WARNING] "); printf(__VA_ARGS__); } while (0)
-
-#define Error(...) \
-	do { printf("[ERROR] "); printf(__VA_ARGS__); } while (0)
+void Msg(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
+void Warning(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
+void Error(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 
 // Assert
 #ifndef NDEBUG

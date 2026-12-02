@@ -9,6 +9,7 @@
 #include "Console.h"
 #include "ConCommand.h"
 #include "ConfigVar.h"
+#include "ConsoleLog.h"
 #include "application/Application.h"
 #include "dbg.h"
 #include <stdlib.h>
@@ -154,6 +155,11 @@ static void ToggleCommand(const CCommand& args)
 	PrintConfigVar(*pConfigVar);
 }
 
+static void ClearCommand(const CCommand&)
+{
+	CConsoleLog::Clear();
+}
+
 static CConCommand s_quit("quit", QuitCommand, "Close the game");
 static CConCommand s_help("help", HelpCommand, "Describe a command or convar");
 static CConCommand s_cvarList(
@@ -164,6 +170,7 @@ static CConCommand s_toggle(
 	"toggle",
 	ToggleCommand,
 	"Flip a convar, or cycle it through the given values");
+static CConCommand s_clear("clear", ClearCommand, "Clear the console");
 
 void CConsole::Execute(const char* pLine)
 {
