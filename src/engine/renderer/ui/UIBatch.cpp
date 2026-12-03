@@ -134,11 +134,6 @@ void CUIBatch::BeginFrame(const CMatrix4& projection)
 		&modelData,
 		sizeof(CfModel_t),
 		0);
-	m_pRenderer->SetConstantBuffer(
-		m_hUnlitUniformBuffer,
-		m_hUnlitUniformLayout,
-		CF_BINDING_MODEL,
-		ShaderStageVertex);
 
 	DepthStencilState_t depthState;
 	depthState.m_IsDepthTest = false;

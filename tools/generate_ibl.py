@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 DFG_SIZE = 128
-ENVIRONMENT_FACE_SIZES = (256, 512)
+ENVIRONMENT_FACE_SIZES = (256, 512, 1024)
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 
@@ -138,23 +138,18 @@ class GenerateEnvironment:
             self._dfg_path,
         )
 
-    def _generate_environments(self) -> bool:
-        if not self._environment_dir.is_dir():
+    def generate_environments(self, src_dir: Path, dst_dir: Path) -> bool:
+        if not src_dir.is_dir():
             return True
 
         images = sorted(
-            path
-            for path in self._environment_dir.iterdir()
-            if path.suffix.lower() in IMAGE_SUFFIXES
+            path for path in src_dir.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES
         )
 
-        self._environment_output_dir.mkdir(parents=True, exist_ok=True)
+        dst_dir.mkdir(parents=True, exist_ok=True)
         for image in images:
             for face_size in ENVIRONMENT_FACE_SIZES:
-                output = (
-                    self._environment_output_dir
-                    / f"{image.stem}.{face_size}.ibl"
-                )
+                output = dst_dir / f"{image.stem}.{face_size}.ibl"
                 if not is_outdated([output], [image, self._generator_path]):
                     continue
 
@@ -176,7 +171,10 @@ class GenerateEnvironment:
             if not self._build_generator():
                 return False
 
-        if not self._generate_dfg() or not self._generate_environments():
+        if not self._generate_dfg() or not self.generate_environments(
+            self._environment_dir,
+            self._environment_output_dir,
+        ):
             return False
 
         print("Environment generation completed")

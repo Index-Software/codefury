@@ -25,7 +25,7 @@ void Error(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 	#define Assert(x) \
 		do { \
 			if (!(x)) { \
-				printf("[ASSERT] %s, line %d: %s\n", \
+				Error("[Assert] %s, line %d: %s\n", \
 					__FILE__, __LINE__, #x); \
 				fflush(stdout); \
 			} \
@@ -34,7 +34,7 @@ void Error(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 	#define AssertMsg(x, msg) \
 		do { \
 			if (!(x)) { \
-				printf("[ASSERT] %s, line %d: %s - %s\n", \
+				Error("[Assert] %s, line %d: %s - %s\n", \
 					__FILE__, __LINE__, #x, msg); \
 				fflush(stdout); \
 			} \
@@ -43,7 +43,7 @@ void Error(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 	#define AssertFatal(x) \
 		do { \
 			if (!(x)) { \
-				printf("[FATAL ASSERT] %s, line %d: %s\n", \
+				Error("[AssertFatal] %s, line %d: %s\n", \
 					__FILE__, __LINE__, #x); \
 				fflush(stdout); \
 				abort(); \
@@ -57,8 +57,7 @@ void Error(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 #endif // NDEBUG
 
 #ifndef NDEBUG
-	#define DebugMsg(...) \
-		do { printf("[DEBUG] "); printf(__VA_ARGS__); } while (0)
+	#define DebugMsg(...) Msg(__VA_ARGS__)
 #else // !NDEBUG
 	#define DebugMsg(...) do { } while (0)
 #endif // NDEBUG

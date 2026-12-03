@@ -20,11 +20,13 @@ class BuildContent:
         platform: str,
         output_dir: Path,
         extra_shader_dirs: list[Path],
+        extra_asset_dirs: list[Path],
     ) -> None:
         self._project_root: Path = project_root
         self._platform: str = platform
         self._output_dir: Path = output_dir
         self._extra_shader_dirs: list[Path] = extra_shader_dirs
+        self._extra_asset_dirs: list[Path] = extra_asset_dirs
         self._build_dir: Path = project_root / "build"
 
     def _compile_shaders(self) -> bool:
@@ -95,6 +97,18 @@ class BuildContent:
     def _bake_environment(self) -> bool:
         return GenerateEnvironment(self._project_root).run()
 
+    def _bake_extra_environments(self) -> bool:
+        environment_path = Path("textures") / "environment"
+        generate_environment = GenerateEnvironment(self._project_root)
+
+        return all(
+            generate_environment.generate_environments(
+                directory / environment_path,
+                self._output_dir / "assets" / environment_path,
+            )
+            for directory in self._extra_asset_dirs
+        )
+
     def _stage(self) -> None:
         print("Staging content...")
         shader_dir = PLATFORM_SHADER_DIRS[self._platform]
@@ -122,6 +136,9 @@ class BuildContent:
             return False
 
         self._stage()
+        if not self._bake_extra_environments():
+            return False
+
         print("Content build completed")
 
         return True
@@ -137,6 +154,7 @@ def main() -> int:
     )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--shaders", type=Path, action="append", default=[])
+    parser.add_argument("--assets", type=Path, action="append", default=[])
     args = parser.parse_args()
 
     default_output_dir = project_root / "build" / PLATFORM_OUTPUT_DIRS[args.platform]
@@ -146,6 +164,7 @@ def main() -> int:
         args.platform,
         output_dir.resolve(),
         [directory.resolve() for directory in args.shaders],
+        [directory.resolve() for directory in args.assets],
     )
 
     return 0 if build_content.run() else 1
