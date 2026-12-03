@@ -23,8 +23,8 @@ static CConfigVar s_rAntialiasing(
 	int32(-1),
 	ConfigVarArchive,
 	int32(-1),
-	int32(AntialiasingMode_t::FastApproximateAntialiasing),
-	"Anti-aliasing mode: -1 default, 0 off, 1 FXAA");
+	int32(AntialiasingMode_t::SubpixelMorphologicalAntialiasing),
+	"Anti-aliasing mode: -1 default, 0 off, 1 FXAA, 2 SMAA");
 
 static CConfigVar s_rMSAA(
 	"r_msaa",
@@ -66,6 +66,7 @@ void CRenderQueueManager::Init(IRenderer& renderer)
 	m_ShadowResources.Init(renderer);
 	m_ConstantBuffers.Init(renderer);
 	m_FXAAPass.Init(renderer);
+	m_SMAAPass.Init(renderer);
 
 	m_Passes.SetCount(RenderPassType_t::Count);
 
@@ -91,6 +92,7 @@ void CRenderQueueManager::Shutdown()
 	}
 	m_Passes.RemoveAll();
 
+	m_SMAAPass.Shutdown();
 	m_FXAAPass.Shutdown();
 	m_ShadowResources.Shutdown();
 	m_pGlobalEnvironmentMap.Reset();
@@ -232,14 +234,19 @@ void CRenderQueueManager::Render(
 		}
 	}
 
-	const bool isFXAA = pCamera &&
-		antialiasing == AntialiasingMode_t::FastApproximateAntialiasing &&
+	const bool isSMAA = pCamera &&
+		antialiasing == AntialiasingMode_t::SubpixelMorphologicalAntialiasing &&
+		m_SMAAPass.Prepare();
+	const bool isFXAA = pCamera && !isSMAA &&
+		(antialiasing == AntialiasingMode_t::FastApproximateAntialiasing ||
+			antialiasing ==
+				AntialiasingMode_t::SubpixelMorphologicalAntialiasing) &&
 		m_FXAAPass.IsReady();
 	const bool isMSAA = renderer.GetMSAASampleCount() > 1;
 	const bool isSRGBWrite = pointLightCount > 0 &&
 		renderer.IsSRGBWriteSupported();
 	const bool isIntermediate = pCamera &&
-		(isFXAA || isMSAA || isSRGBWrite) &&
+		(isSMAA || isFXAA || isMSAA || isSRGBWrite) &&
 		renderer.BeginIntermediateTarget();
 
 	if (pCamera)
@@ -286,7 +293,11 @@ void CRenderQueueManager::Render(
 	if (isIntermediate)
 	{
 		renderer.EndIntermediateTarget();
-		if (isFXAA)
+		if (isSMAA)
+		{
+			m_SMAAPass.Render(renderer.GetIntermediateColorTexture());
+		}
+		else if (isFXAA)
 		{
 			m_FXAAPass.Render(renderer.GetIntermediateColorTexture());
 		}

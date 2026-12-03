@@ -10,7 +10,7 @@ from generate_ibl import GenerateEnvironment, is_outdated
 
 PLATFORM_SHADER_DIRS = {"linux": "glsl", "ps3": "cg"}
 PLATFORM_OUTPUT_DIRS = {"linux": "bin/linux-x86_64", "ps3": "bin/ps3/USRDIR"}
-SHADER_SOURCE_SUFFIXES = (".slang", ".slangh", ".cginc", ".vcg", ".fcg", ".h", ".py")
+SHADER_SOURCE_SUFFIXES = (".slang", ".slangh", ".cginc", ".vcg", ".fcg", ".h", ".hlsl", ".py")
 
 
 class BuildContent:

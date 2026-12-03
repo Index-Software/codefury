@@ -60,6 +60,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/passes/ForwardBasePass.cpp
 	src/engine/renderer/passes/ForwardAddPass.cpp
 	src/engine/renderer/passes/FXAAPass.cpp
+	src/engine/renderer/passes/SMAAPass.cpp
 	src/engine/renderer/ui/UI.cpp
 	src/engine/renderer/ui/UIBatch.cpp
 	src/engine/renderer/BatchPool.cpp

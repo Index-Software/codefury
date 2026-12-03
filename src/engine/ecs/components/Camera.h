@@ -21,7 +21,8 @@ struct AntialiasingMode_t
 	enum Enum
 	{
 		None,
-		FastApproximateAntialiasing
+		FastApproximateAntialiasing,
+		SubpixelMorphologicalAntialiasing
 	};
 };
 

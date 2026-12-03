@@ -22,6 +22,7 @@
 #include "renderer/ConstantBuffers.h"
 #include "renderer/ShadowResources.h"
 #include "renderer/passes/FXAAPass.h"
+#include "renderer/passes/SMAAPass.h"
 
 class CMaterial;
 class CTexture;
@@ -178,6 +179,7 @@ private:
 	CShadowResources m_ShadowResources;
 	CConstantBuffers m_ConstantBuffers;
 	CFXAAPass m_FXAAPass;
+	CSMAAPass m_SMAAPass;
 
 	CUtlVector<RenderQueueEntry_t> m_Queues;
 	CUtlVector<IRenderPass*> m_Passes;

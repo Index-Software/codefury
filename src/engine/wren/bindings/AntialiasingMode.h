@@ -21,6 +21,8 @@ struct AntialiasingMode_t
 	static int32 GetNone() WREN_BIND_STATIC("None=None");
 	static int32 GetFastApproximateAntialiasing() WREN_BIND_STATIC(
 		"FastApproximateAntialiasing=FastApproximateAntialiasing");
+	static int32 GetSubpixelMorphologicalAntialiasing() WREN_BIND_STATIC(
+		"SubpixelMorphologicalAntialiasing=SubpixelMorphologicalAntialiasing");
 };
 
 #endif // WREN_BIND_CODEGEN

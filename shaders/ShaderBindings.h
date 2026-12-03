@@ -15,6 +15,7 @@
 
 #if defined(__cplusplus) || defined(__SLANG__)
 	#define CF_BINDING_FXAA 6
+	#define CF_BINDING_SMAA 6
 	#define CF_BINDING_IBL_SPECULAR 7
 	#define CF_BINDING_IBL_DFG 8
 	#define CF_BINDING_SCENE 9
@@ -26,6 +27,7 @@
 	#define CF_BINDING_POINT_SHADOW_MAP 15
 #else // defined(__cplusplus) || defined(__SLANG__)
 	#define CF_BINDING_FXAA register(c6)
+	#define CF_BINDING_SMAA register(c6)
 	#define CF_BINDING_COLOR_TARGET TEXUNIT6
 	#define CF_BINDING_IBL_SPECULAR TEXUNIT7
 	#define CF_BINDING_IBL_DFG TEXUNIT8

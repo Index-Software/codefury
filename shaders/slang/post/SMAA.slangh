@@ -1,0 +1,41 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef SMAA_SLANGH
+#define SMAA_SLANGH
+
+#define SMAA_HLSL_3
+#define SMAA_PRESET_HIGH
+#define SMAA_RT_METRICS g_SMAAMetrics
+#define SMAA_AREATEX_SELECT(sample) sample.rg
+
+[vk::binding(6, 0)] cbuffer SMAA
+{
+    float4 g_SMAAMetrics;
+};
+
+#define sampler2D Sampler2D
+
+float4 tex2D(Sampler2D tex, float2 coord)
+{
+    return tex.Sample(coord);
+}
+
+float4 tex2Dlod(Sampler2D tex, float4 coord)
+{
+    return tex.SampleLevel(coord.xy, coord.w);
+}
+
+#include "../../smaa/SMAA.hlsl"
+
+struct VertexInput_t
+{
+    [vk::location(0)] float2 position : POSITION;
+};
+
+#endif // SMAA_SLANGH

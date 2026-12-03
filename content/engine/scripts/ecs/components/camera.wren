@@ -1,6 +1,7 @@
 class AntialiasingMode_t {
   foreign static None
   foreign static FastApproximateAntialiasing
+  foreign static SubpixelMorphologicalAntialiasing
 }
 
 foreign class CCamera {
