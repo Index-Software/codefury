@@ -13,6 +13,17 @@
 
 #include "platform.h"
 
+struct SoundLoadState_t
+{
+	enum Enum
+	{
+		Unloaded,
+		Loading,
+		Loaded,
+		Failed
+	};
+};
+
 struct Sound_t
 {
 	int16* m_pSamples;

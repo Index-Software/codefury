@@ -14,6 +14,7 @@ SOURCES := src/app src/engine src/engine/config src/engine/ecs src/engine/ecs/co
             src/engine/scene \
             src/engine/input src/engine/input/ps3 src/engine/input/controllers \
             src/engine/audio src/engine/audio/ps3 \
+            src/engine/thread src/engine/thread/ps3 \
             src/engine/renderer src/engine/renderer/shader src/engine/renderer/material \
             src/engine/renderer/texture src/engine/renderer/text \
             src/engine/renderer/ibl \

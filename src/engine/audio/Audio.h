@@ -31,6 +31,10 @@ public:
 
 	virtual SoundHandle LoadSound(const char* pPath)
 		WREN_BIND_SINGLETON("loadSound(_)", s_pAudio) = 0;
+	virtual SoundHandle LoadSoundAsync(const char* pPath)
+		WREN_BIND_SINGLETON("loadSoundAsync(_)", s_pAudio) = 0;
+	virtual int32 GetSoundLoadState(SoundHandle hSound)
+		WREN_BIND_SINGLETON("getSoundLoadState(_)", s_pAudio) = 0;
 	virtual void UnloadSound(SoundHandle hSound)
 		WREN_BIND_SINGLETON("unloadSound(_)", s_pAudio) = 0;
 	virtual SoundInstanceHandle PlaySound(SoundHandle hSound)

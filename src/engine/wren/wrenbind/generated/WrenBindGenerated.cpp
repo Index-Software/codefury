@@ -46,6 +46,7 @@
 #include "application/Application.h"
 #include "wren/bindings/Platform.h"
 #include "wren/bindings/InputMods.h"
+#include "wren/bindings/SoundLoadState.h"
 #include "wren/bindings/Anchor.h"
 #include "wren/bindings/ShaderType.h"
 #include "wren/bindings/LightType.h"
@@ -800,6 +801,16 @@ static void WrenBindForward_CInputActions_getReleasedTime_1param(WrenVM* pVM)
 static void WrenBindForward_IAudio_loadSound_1param(WrenVM* pVM)
 {
 	CWrenBindArg<SoundHandle>::Set(pVM, CWrenBindSingleton<IAudio>::s_pInstance->LoadSound(wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_IAudio_loadSoundAsync_1param(WrenVM* pVM)
+{
+	CWrenBindArg<SoundHandle>::Set(pVM, CWrenBindSingleton<IAudio>::s_pInstance->LoadSoundAsync(wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_IAudio_getSoundLoadState_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IAudio>::s_pInstance->GetSoundLoadState(CWrenBindArg<SoundHandle>::Get(pVM, 1))));
 }
 
 static void WrenBindForward_IAudio_unloadSound_1param(WrenVM* pVM)
@@ -1814,6 +1825,26 @@ static void WrenBindForward_InputMods_t_Super_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(InputMods_t::Super));
 }
 
+static void WrenBindForward_SoundLoadState_t_Unloaded_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(SoundLoadState_t::Unloaded));
+}
+
+static void WrenBindForward_SoundLoadState_t_Loading_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(SoundLoadState_t::Loading));
+}
+
+static void WrenBindForward_SoundLoadState_t_Loaded_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(SoundLoadState_t::Loaded));
+}
+
+static void WrenBindForward_SoundLoadState_t_Failed_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(SoundLoadState_t::Failed));
+}
+
 static void WrenBindForward_Anchor_t_TopLeft_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(Anchor_t::TopLeft));
@@ -2053,6 +2084,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CInputActions", "getPressedTime(_)", WrenBindForward_CInputActions_getPressedTime_1param, true),
 	BIND("CInputActions", "getReleasedTime(_)", WrenBindForward_CInputActions_getReleasedTime_1param, true),
 	BIND("IAudio", "loadSound(_)", WrenBindForward_IAudio_loadSound_1param, true),
+	BIND("IAudio", "loadSoundAsync(_)", WrenBindForward_IAudio_loadSoundAsync_1param, true),
+	BIND("IAudio", "getSoundLoadState(_)", WrenBindForward_IAudio_getSoundLoadState_1param, true),
 	BIND("IAudio", "unloadSound(_)", WrenBindForward_IAudio_unloadSound_1param, true),
 	BIND("IAudio", "playSound(_)", WrenBindForward_IAudio_playSound_1param, true),
 	BIND("IAudio", "playSoundAt(_,_)", WrenBindForward_IAudio_playSoundAt_2param, true),
@@ -2247,6 +2280,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("InputMods_t", "Control", WrenBindForward_InputMods_t_Control_0param, true),
 	BIND("InputMods_t", "Alt", WrenBindForward_InputMods_t_Alt_0param, true),
 	BIND("InputMods_t", "Super", WrenBindForward_InputMods_t_Super_0param, true),
+	BIND("SoundLoadState_t", "Unloaded", WrenBindForward_SoundLoadState_t_Unloaded_0param, true),
+	BIND("SoundLoadState_t", "Loading", WrenBindForward_SoundLoadState_t_Loading_0param, true),
+	BIND("SoundLoadState_t", "Loaded", WrenBindForward_SoundLoadState_t_Loaded_0param, true),
+	BIND("SoundLoadState_t", "Failed", WrenBindForward_SoundLoadState_t_Failed_0param, true),
 	BIND("Anchor_t", "TopLeft", WrenBindForward_Anchor_t_TopLeft_0param, true),
 	BIND("Anchor_t", "Top", WrenBindForward_Anchor_t_Top_0param, true),
 	BIND("Anchor_t", "TopRight", WrenBindForward_Anchor_t_TopRight_0param, true),
@@ -2730,6 +2767,17 @@ static void s_Fini_ShaderType_t(void* pData)
 	(void)pHandle;
 }
 
+static void s_Alloc_SoundLoadState_t(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_SoundLoadState_t(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
+}
+
 static void s_Alloc_TextureWrapMode_t(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -3053,6 +3101,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_ShaderType_t;
 		methods.finalize = s_Fini_ShaderType_t;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "SoundLoadState_t") == 0)
+	{
+		methods.allocate = s_Alloc_SoundLoadState_t;
+		methods.finalize = s_Fini_SoundLoadState_t;
 
 		return methods;
 	}

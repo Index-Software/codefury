@@ -40,7 +40,7 @@ if ! command -v cmake >/dev/null 2>&1; then
 	exit 1
 fi
 
-cmake -DAPP="$APP" -DBUILD_PS3=OFF -B "$CMAKE_DIR" -S "$ROOT_DIR"
+cmake -DAPP="$APP" -DBUILD_PS3=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -B "$CMAKE_DIR" -S "$ROOT_DIR"
 
 echo "Compiling..."
 

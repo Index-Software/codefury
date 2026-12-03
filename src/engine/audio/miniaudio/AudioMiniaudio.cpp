@@ -23,6 +23,8 @@ CAudioMiniaudio::~CAudioMiniaudio()
 
 int32 CAudioMiniaudio::Init()
 {
+	m_Mixer.Init();
+
 	ma_device_config config = ma_device_config_init(ma_device_type_playback);
 	config.playback.format = ma_format_f32;
 	config.playback.channels = s_AudioOutputChannelCount;
@@ -70,6 +72,16 @@ void CAudioMiniaudio::Update()
 SoundHandle CAudioMiniaudio::LoadSound(const char* pPath)
 {
 	return m_Mixer.LoadSound(pPath);
+}
+
+SoundHandle CAudioMiniaudio::LoadSoundAsync(const char* pPath)
+{
+	return m_Mixer.LoadSoundAsync(pPath);
+}
+
+int32 CAudioMiniaudio::GetSoundLoadState(SoundHandle hSound)
+{
+	return m_Mixer.GetSoundLoadState(hSound);
 }
 
 void CAudioMiniaudio::UnloadSound(SoundHandle hSound)

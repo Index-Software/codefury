@@ -12,12 +12,16 @@
 #pragma once
 
 #include "audio/Audio.h"
+#include "audio/AudioLoader.h"
+#include "audio/AudioQueue.h"
 #include "audio/Sound.h"
+#include <string.h>
 
 static const uint32 s_AudioSampleRate = 48000;
 static const uint32 s_AudioOutputChannelCount = 2;
 static const uint32 s_AudioMaxSounds = 128;
 static const uint32 s_AudioMaxChannels = 32;
+static const uint32 s_AudioMaxPath = 256;
 static const uint32 s_AudioCommandCount = 256;
 static const uint32 s_AudioEventCount = 256;
 static const uint32 s_AudioDecodeChunk = 4096;
@@ -26,52 +30,6 @@ static const uint32 s_AudioStreamThreshold = 10;
 static const uint32 s_AudioStreamBuffer = 4;
 
 struct stb_vorbis;
-
-template<typename T, uint32 Size>
-class CAudioQueue
-{
-public:
-	CAudioQueue() :
-		m_Read(0),
-		m_Write(0)
-	{
-	}
-
-	bool Push(const T& item)
-	{
-		const uint32 write = m_Write;
-		if (write - m_Read == Size)
-		{
-			return false;
-		}
-
-		m_Items[write & (Size - 1)] = item;
-		__sync_synchronize();
-		m_Write = write + 1;
-
-		return true;
-	}
-
-	bool Pop(T& outItem)
-	{
-		const uint32 read = m_Read;
-		if (read == m_Write)
-		{
-			return false;
-		}
-
-		__sync_synchronize();
-		outItem = m_Items[read & (Size - 1)];
-		__sync_synchronize();
-		m_Read = read + 1;
-
-		return true;
-	}
-private:
-	T m_Items[Size];
-	volatile uint32 m_Read;
-	volatile uint32 m_Write;
-};
 
 struct AudioCommandType_t
 {
@@ -116,22 +74,26 @@ struct SoundState_t
 	enum Enum
 	{
 		Free,
+		Loading,
 		Loaded,
+		Failed,
 		Unloading
 	};
 };
 
 struct SoundSlot_t
 {
+	char m_Path[s_AudioMaxPath];
 	Sound_t m_Sound;
 	stb_vorbis* m_pDecoder;
 	uint8* m_pData;
-	uint32 m_RingFrameCount; // Zero when the sound is fully decoded
+	uint32 m_RingFrameCount;
 	uint32 m_DecodeStart;
 	volatile uint32 m_DecodedEnd;
 	uint16 m_Generation;
-	uint8 m_State;
+	volatile uint8 m_State;
 	uint8 m_ZeroDecodes;
+	volatile bool m_IsUnloadRequested;
 
 	SoundSlot_t() :
 		m_pDecoder(CF_NULL),
@@ -141,18 +103,22 @@ struct SoundSlot_t
 		m_DecodedEnd(0),
 		m_Generation(0),
 		m_State(SoundState_t::Free),
-		m_ZeroDecodes(0)
+		m_ZeroDecodes(0),
+		m_IsUnloadRequested(false)
 	{
+		memset(m_Path, 0, sizeof(m_Path));
 	}
 };
 
 struct ChannelSlot_t
 {
+	float64 m_StartSeconds;
 	uint32 m_SampleRate;
 	uint32 m_SoundIndex;
 	uint16 m_Generation;
 	bool m_IsActive;
-	bool m_IsPending; // Play command not yet sent to the mixer
+	bool m_IsPending;
+	bool m_IsAwaitingLoad;
 };
 
 struct MixerChannel_t
@@ -173,9 +139,12 @@ public:
 	CAudioMixer();
 	~CAudioMixer();
 
+	void Init();
 	void Shutdown();
 
 	SoundHandle LoadSound(const char* pPath);
+	SoundHandle LoadSoundAsync(const char* pPath);
+	SoundLoadState_t::Enum GetSoundLoadState(SoundHandle hSound);
 	void UnloadSound(SoundHandle hSound);
 	SoundInstanceHandle PlaySound(SoundHandle hSound, float64 seconds);
 	void StopSound(SoundInstanceHandle hInstance);
@@ -190,13 +159,19 @@ private:
 	CAudioMixer(const CAudioMixer&);
 	CAudioMixer& operator=(const CAudioMixer&);
 
-	SoundSlot_t* GetSoundSlot(SoundHandle hSound);
+	SoundSlot_t* FindSoundSlot(SoundHandle hSound);
 	const ChannelSlot_t* GetChannelSlot(SoundInstanceHandle hInstance) const;
+	uint32 ReserveSound(const char* pPath);
 	void DecodeSound(SoundSlot_t& slot, uint32 frameCount);
 	void ReleaseSound(SoundSlot_t& slot);
+	void FreeSound(SoundSlot_t& slot);
+	bool LoadSlot(SoundSlot_t& slot);
+	static void LoadJob(void* pContext, uint32 soundIndex);
+	void CancelPendingChannels(uint32 soundIndex);
 	bool PushStop(uint32 channelIndex);
 	bool StopStream(uint32 soundIndex, bool& outIsStopping);
 	bool StartChannel(uint32 channelIndex);
+	void UpdatePendingChannels();
 	bool MixChannel(
 		MixerChannel_t& channel,
 		uint32 decodedEnd,
@@ -214,6 +189,7 @@ private:
 	volatile uint32 m_ChannelFrames[s_AudioMaxChannels];
 	volatile bool m_ChannelPaused[s_AudioMaxChannels];
 	volatile float32 m_ChannelVolume[s_AudioMaxChannels];
+	CAudioLoader m_Loader;
 };
 
 #endif // AUDIO_MIXER_H

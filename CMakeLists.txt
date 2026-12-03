@@ -36,6 +36,7 @@ set(ENGINE_SRCS
 	src/engine/input/controllers/FreeCamera.cpp
 	src/engine/audio/AudioManager.cpp
 	src/engine/audio/AudioMixer.cpp
+	src/engine/audio/AudioLoader.cpp
 	src/engine/audio/Vorbis.cpp
 	src/engine/audio/STBVorbis.c
 	src/engine/renderer/material/Material.cpp
@@ -134,6 +135,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/application/Application.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Platform.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/InputMods.h
+	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/SoundLoadState.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Anchor.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/ShaderType.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/LightType.h

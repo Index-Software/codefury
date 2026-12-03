@@ -33,6 +33,8 @@ CAudioPS3::~CAudioPS3()
 
 int32 CAudioPS3::Init()
 {
+	m_Mixer.Init();
+
 	if (audioInit() != 0)
 	{
 		Error("[CAudioPS3] Failed to initialize audio\n");
@@ -174,6 +176,16 @@ void CAudioPS3::Update()
 SoundHandle CAudioPS3::LoadSound(const char* pPath)
 {
 	return m_Mixer.LoadSound(pPath);
+}
+
+SoundHandle CAudioPS3::LoadSoundAsync(const char* pPath)
+{
+	return m_Mixer.LoadSoundAsync(pPath);
+}
+
+int32 CAudioPS3::GetSoundLoadState(SoundHandle hSound)
+{
+	return m_Mixer.GetSoundLoadState(hSound);
 }
 
 void CAudioPS3::UnloadSound(SoundHandle hSound)

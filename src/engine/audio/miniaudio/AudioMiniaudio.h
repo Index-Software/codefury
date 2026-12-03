@@ -26,6 +26,8 @@ public:
 	void Update() CF_OVERRIDE;
 
 	SoundHandle LoadSound(const char* pPath) CF_OVERRIDE;
+	SoundHandle LoadSoundAsync(const char* pPath) CF_OVERRIDE;
+	int32 GetSoundLoadState(SoundHandle hSound) CF_OVERRIDE;
 	void UnloadSound(SoundHandle hSound) CF_OVERRIDE;
 	SoundInstanceHandle PlaySound(SoundHandle hSound) CF_OVERRIDE;
 	SoundInstanceHandle PlaySoundAt(
