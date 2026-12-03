@@ -43,6 +43,8 @@ private:
 	void RenderOverlay(CUI& ui) const;
 	void RenderPanel(CUI& ui);
 
+	char m_History[s_MaxHistory][s_MaxInputLength];
+	char m_Input[s_MaxInputLength];
 	const char* m_pMatches[s_MaxMatches];
 	int32 m_InputLength;
 	int32 m_Cursor;
@@ -51,8 +53,6 @@ private:
 	int32 m_MatchCount;
 	int32 m_MatchIndex;
 	int32 m_Scroll;
-	char m_Input[s_MaxInputLength];
-	char m_History[s_MaxHistory][s_MaxInputLength];
 	bool m_IsOpen;
 };
 

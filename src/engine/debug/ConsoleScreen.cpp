@@ -410,6 +410,7 @@ void CConsoleScreen::RenderPanel(CUI& ui)
 
 	const int32 pageRows =
 		int32((float32(height / 2) - s_Margin) / s_RowHeight) - 1;
+
 	const float32 inputY = s_Margin + float32(pageRows) * s_RowHeight;
 	const int32 matchRows = m_MatchCount;
 	const float32 panelHeight = inputY

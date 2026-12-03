@@ -47,6 +47,33 @@ static uint32 GetStartFrame(const Sound_t& sound, float64 seconds)
 	return startFrame;
 }
 
+static bool IsSeekNeeded(const SoundSlot_t& slot, uint32 startFrame)
+{
+	return slot.m_RingFrameCount > 0
+		&& (startFrame != slot.m_DecodeStart
+			|| slot.m_DecodedEnd - startFrame > slot.m_RingFrameCount);
+}
+
+static uint32 GetPrefillEnd(
+	const Sound_t& sound,
+	uint32 startFrame,
+	uint32 frameCount)
+{
+	const uint32 remaining = sound.m_FrameCount - startFrame;
+
+	return startFrame + (frameCount < remaining ? frameCount : remaining);
+}
+
+static bool IsPrefilled(
+	const SoundSlot_t& slot,
+	uint32 startFrame,
+	uint32 frameCount)
+{
+	return !IsSeekNeeded(slot, startFrame)
+		&& slot.m_DecodedEnd
+			>= GetPrefillEnd(slot.m_Sound, startFrame, frameCount);
+}
+
 static void DeactivateChannel(ChannelSlot_t& channel)
 {
 	channel.m_IsActive = false;
@@ -101,7 +128,7 @@ CAudioMixer::~CAudioMixer()
 
 void CAudioMixer::Init()
 {
-	if (!m_Loader.Start(LoadJob, this))
+	if (!m_Loader.Start(RunJob, this))
 	{
 		Warning("[CAudioMixer] Sounds will load on the calling thread\n");
 	}
@@ -156,7 +183,7 @@ SoundHandle CAudioMixer::LoadSoundAsync(const char* pPath)
 
 	if (!m_Loader.Push(slotIndex))
 	{
-		LoadJob(this, slotIndex);
+		RunJob(this, slotIndex);
 	}
 
 	return MakeHandle(slotIndex, m_Sounds[slotIndex].m_Generation);
@@ -170,17 +197,18 @@ SoundLoadState_t::Enum CAudioMixer::GetSoundLoadState(SoundHandle hSound)
 		return SoundLoadState_t::Unloaded;
 	}
 
-	if (pSlot->m_State == SoundState_t::Loading)
+	const uint8 state = pSlot->m_State;
+	if (state == SoundState_t::Loading)
 	{
 		return SoundLoadState_t::Loading;
 	}
 
-	if (pSlot->m_State == SoundState_t::Loaded)
+	if (state == SoundState_t::Loaded || state == SoundState_t::Prefilling)
 	{
 		return SoundLoadState_t::Loaded;
 	}
 
-	if (pSlot->m_State == SoundState_t::Failed)
+	if (state == SoundState_t::Failed)
 	{
 		return SoundLoadState_t::Failed;
 	}
@@ -191,13 +219,19 @@ SoundLoadState_t::Enum CAudioMixer::GetSoundLoadState(SoundHandle hSound)
 void CAudioMixer::UnloadSound(SoundHandle hSound)
 {
 	SoundSlot_t* pSlot = FindSoundSlot(hSound);
-	if (!pSlot || pSlot->m_State == SoundState_t::Unloading)
+	if (!pSlot)
+	{
+		return;
+	}
+
+	const uint8 state = pSlot->m_State;
+	if (state == SoundState_t::Unloading)
 	{
 		return;
 	}
 
 	const uint32 soundIndex = GetHandleIndex(hSound);
-	if (pSlot->m_State == SoundState_t::Loaded)
+	if (state == SoundState_t::Loaded)
 	{
 		AudioCommand_t command;
 		memset(&command, 0, sizeof(command));
@@ -212,7 +246,8 @@ void CAudioMixer::UnloadSound(SoundHandle hSound)
 
 		pSlot->m_State = SoundState_t::Unloading;
 	}
-	else if (pSlot->m_State == SoundState_t::Loading)
+	else if (state == SoundState_t::Loading
+		|| state == SoundState_t::Prefilling)
 	{
 		pSlot->m_IsUnloadRequested = true;
 	}
@@ -227,14 +262,23 @@ void CAudioMixer::UnloadSound(SoundHandle hSound)
 SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 {
 	SoundSlot_t* pSlot = FindSoundSlot(hSound);
-	const bool isLoading = pSlot && pSlot->m_State == SoundState_t::Loading;
-	if (!pSlot || (!isLoading && pSlot->m_State != SoundState_t::Loaded))
+	if (!pSlot)
 	{
 		return s_InvalidSoundInstanceHandle;
 	}
 
+	const uint8 state = pSlot->m_State;
+	const bool isLoading = state == SoundState_t::Loading;
+	const bool isPrefilling = state == SoundState_t::Prefilling;
+	if (!isLoading && !isPrefilling && state != SoundState_t::Loaded)
+	{
+		return s_InvalidSoundInstanceHandle;
+	}
+
+	__sync_synchronize();
+
 	const uint32 soundIndex = GetHandleIndex(hSound);
-	bool isPending = isLoading;
+	bool isPending = isLoading || isPrefilling;
 	if ((isLoading || pSlot->m_RingFrameCount > 0)
 		&& !StopStream(soundIndex, isPending))
 	{
@@ -276,11 +320,18 @@ SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 	m_ChannelFrames[channelIndex] = startFrame;
 	m_ChannelPaused[channelIndex] = false;
 	m_ChannelVolume[channelIndex] = 1.0f;
-	if (!isPending && !StartChannel(channelIndex))
+	if (!isPending)
 	{
-		Warning("[CAudioMixer] Command queue full, sound not played\n");
+		if (!PrepareChannel(channelIndex))
+		{
+			isPending = true;
+		}
+		else if (!StartChannel(channelIndex))
+		{
+			Warning("[CAudioMixer] Command queue full, sound not played\n");
 
-		return s_InvalidSoundInstanceHandle;
+			return s_InvalidSoundInstanceHandle;
+		}
 	}
 
 	channel.m_Generation++;
@@ -395,38 +446,19 @@ void CAudioMixer::Update()
 
 		uint32 target = slot.m_DecodedEnd + s_AudioDecodeChunk;
 		uint32 consumed = slot.m_DecodeStart;
-		uint32 pendingIndex = s_AudioMaxChannels;
-		bool isMixing = false;
 		for (uint32 j = 0; j < s_AudioMaxChannels; ++j)
 		{
-			if (!m_Channels[j].m_IsActive || m_Channels[j].m_SoundIndex != i)
+			if (!m_Channels[j].m_IsActive || m_Channels[j].m_IsPending
+				|| m_Channels[j].m_SoundIndex != i)
 			{
-				continue;
-			}
-
-			if (m_Channels[j].m_IsPending)
-			{
-				pendingIndex = j;
-
 				continue;
 			}
 
 			consumed = m_ChannelFrames[j];
-			isMixing = true;
 
 			const uint32 lead = consumed
 				+ slot.m_Sound.m_SampleRate * s_AudioDecodeLead;
 			target = lead > target ? lead : target;
-		}
-
-		if (pendingIndex != s_AudioMaxChannels)
-		{
-			if (!isMixing && StartChannel(pendingIndex))
-			{
-				m_Channels[pendingIndex].m_IsPending = false;
-			}
-
-			continue;
 		}
 
 		if (slot.m_RingFrameCount > 0)
@@ -609,13 +641,47 @@ void CAudioMixer::DecodeSound(SoundSlot_t& slot, uint32 frameCount)
 	__sync_synchronize();
 	slot.m_DecodedEnd = end;
 
-	if (end == sound.m_FrameCount && slot.m_DecodeStart == 0
-		&& slot.m_RingFrameCount == 0)
+	if (end == sound.m_FrameCount && slot.m_RingFrameCount == 0)
 	{
 		CloseVorbis(slot.m_pDecoder);
 		slot.m_pDecoder = CF_NULL;
 		CUtlMemory::Free(slot.m_pData);
 		slot.m_pData = CF_NULL;
+	}
+}
+
+void CAudioMixer::PrefillSound(
+	SoundSlot_t& slot,
+	uint32 startFrame,
+	uint32 frameCount)
+{
+	if (!slot.m_pDecoder)
+	{
+		return;
+	}
+
+	uint32 frame = startFrame;
+	if (IsSeekNeeded(slot, frame))
+	{
+		if (!SeekVorbis(slot.m_pDecoder, frame))
+		{
+			Warning(
+				"[CAudioMixer] Vorbis seek failed, "
+				"starting from the beginning\n");
+			SeekVorbis(slot.m_pDecoder, 0);
+			slot.m_UnseekableFrame = frame;
+			frame = 0;
+		}
+
+		slot.m_DecodeStart = frame;
+		slot.m_DecodedEnd = frame;
+	}
+
+	const uint32 end = GetPrefillEnd(slot.m_Sound, frame, frameCount);
+	slot.m_ZeroDecodes = 0;
+	while (slot.m_DecodedEnd < end)
+	{
+		DecodeSound(slot, end - slot.m_DecodedEnd);
 	}
 }
 
@@ -634,6 +700,7 @@ void CAudioMixer::ReleaseSound(SoundSlot_t& slot)
 	slot.m_RingFrameCount = 0;
 	slot.m_DecodeStart = 0;
 	slot.m_DecodedEnd = 0;
+	slot.m_UnseekableFrame = 0;
 }
 
 void CAudioMixer::FreeSound(SoundSlot_t& slot)
@@ -704,14 +771,36 @@ bool CAudioMixer::LoadSlot(SoundSlot_t& slot)
 	return true;
 }
 
-void CAudioMixer::LoadJob(void* pContext, uint32 soundIndex)
+void CAudioMixer::RunJob(void* pContext, uint32 soundIndex)
 {
 	CAudioMixer* pMixer = static_cast<CAudioMixer*>(pContext);
 	SoundSlot_t& slot = pMixer->m_Sounds[soundIndex];
-	const bool isLoaded = !slot.m_IsUnloadRequested && pMixer->LoadSlot(slot);
+
+	const bool isPrefill = slot.m_State == SoundState_t::Prefilling;
+	const bool isLoaded = isPrefill
+		|| (!slot.m_IsUnloadRequested && pMixer->LoadSlot(slot));
+	if (isLoaded && !slot.m_IsUnloadRequested)
+	{
+		const uint32 startFrame = isPrefill ? slot.m_PrefillFrame : 0;
+		pMixer->PrefillSound(
+			slot,
+			startFrame,
+			slot.m_Sound.m_SampleRate * s_AudioDecodeLead);
+	}
 
 	__sync_synchronize();
 	slot.m_State = isLoaded ? SoundState_t::Loaded : SoundState_t::Failed;
+}
+
+void CAudioMixer::PushPrefill(uint32 soundIndex, uint32 startFrame)
+{
+	SoundSlot_t& slot = m_Sounds[soundIndex];
+	slot.m_PrefillFrame = startFrame;
+	slot.m_State = SoundState_t::Prefilling;
+	if (!m_Loader.Push(soundIndex))
+	{
+		RunJob(this, soundIndex);
+	}
 }
 
 void CAudioMixer::CancelPendingChannels(uint32 soundIndex)
@@ -764,52 +853,67 @@ bool CAudioMixer::StopStream(uint32 soundIndex, bool& outIsStopping)
 	return true;
 }
 
-bool CAudioMixer::StartChannel(uint32 channelIndex)
+bool CAudioMixer::IsSoundMixing(uint32 soundIndex) const
+{
+	for (uint32 i = 0; i < s_AudioMaxChannels; ++i)
+	{
+		const ChannelSlot_t& channel = m_Channels[i];
+		if (channel.m_IsActive && !channel.m_IsPending
+			&& channel.m_SoundIndex == soundIndex)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool CAudioMixer::PrepareChannel(uint32 channelIndex)
 {
 	const uint32 soundIndex = m_Channels[channelIndex].m_SoundIndex;
 	SoundSlot_t& slot = m_Sounds[soundIndex];
-	const Sound_t& sound = slot.m_Sound;
-	uint32 startFrame = m_ChannelFrames[channelIndex];
-	if (slot.m_pDecoder)
+	const uint32 sampleRate = slot.m_Sound.m_SampleRate;
+
+	if (slot.m_RingFrameCount == 0)
 	{
-		const bool needsSeek = slot.m_RingFrameCount > 0
-			? startFrame != slot.m_DecodeStart
-				|| slot.m_DecodedEnd - startFrame > slot.m_RingFrameCount
-			: startFrame < slot.m_DecodeStart
-				|| startFrame > slot.m_DecodedEnd;
-		if (needsSeek)
-		{
-			if (!SeekVorbis(slot.m_pDecoder, startFrame))
-			{
-				Warning(
-					"[CAudioMixer] Vorbis seek failed, "
-					"starting from the beginning\n");
-				SeekVorbis(slot.m_pDecoder, 0);
-				startFrame = 0;
-				m_ChannelFrames[channelIndex] = 0;
-			}
+		PrefillSound(slot, m_ChannelFrames[channelIndex], sampleRate / 2);
 
-			slot.m_DecodeStart = startFrame;
-			slot.m_DecodedEnd = startFrame;
-		}
-
-		uint32 prefill = sound.m_SampleRate / 2;
-		if (slot.m_RingFrameCount > 0)
-		{
-			const uint32 buffered = slot.m_DecodedEnd - startFrame;
-			prefill = buffered < prefill ? prefill - buffered : 0;
-		}
-
-		slot.m_ZeroDecodes = 0;
-		DecodeSound(slot, prefill);
+		return true;
 	}
+
+	if (IsSoundMixing(soundIndex))
+	{
+		return false;
+	}
+
+	if (m_ChannelFrames[channelIndex] == slot.m_UnseekableFrame)
+	{
+		m_ChannelFrames[channelIndex] = 0;
+	}
+
+	const uint32 startFrame = m_ChannelFrames[channelIndex];
+	if (IsPrefilled(slot, startFrame, sampleRate * s_AudioDecodeLead))
+	{
+		return true;
+	}
+
+	PushPrefill(soundIndex, startFrame);
+
+	return false;
+}
+
+bool CAudioMixer::StartChannel(uint32 channelIndex)
+{
+	const uint32 soundIndex = m_Channels[channelIndex].m_SoundIndex;
+	const SoundSlot_t& slot = m_Sounds[soundIndex];
+	const Sound_t& sound = slot.m_Sound;
 
 	AudioCommand_t command;
 	command.m_pSamples = sound.m_pSamples;
 	command.m_Step = (uint64(sound.m_SampleRate) << 32) / s_AudioSampleRate;
 	command.m_FrameCount = sound.m_FrameCount;
 	command.m_BufferMask = slot.m_RingFrameCount - 1;
-	command.m_StartFrame = startFrame;
+	command.m_StartFrame = m_ChannelFrames[channelIndex];
 	command.m_SoundIndex = soundIndex;
 	command.m_ChannelIndex = channelIndex;
 	command.m_ChannelCount = sound.m_ChannelCount;
@@ -828,15 +932,15 @@ void CAudioMixer::UpdatePendingChannels()
 			continue;
 		}
 
-		SoundSlot_t& slot = m_Sounds[channel.m_SoundIndex];
+		const SoundSlot_t& slot = m_Sounds[channel.m_SoundIndex];
 		const uint8 state = slot.m_State;
-		if (state == SoundState_t::Loading)
+		if (state == SoundState_t::Loading
+			|| state == SoundState_t::Prefilling)
 		{
 			continue;
 		}
 
-		if (state == SoundState_t::Free || state == SoundState_t::Unloading
-			|| (channel.m_IsAwaitingLoad && state != SoundState_t::Loaded))
+		if (state != SoundState_t::Loaded)
 		{
 			DeactivateChannel(channel);
 
@@ -852,8 +956,7 @@ void CAudioMixer::UpdatePendingChannels()
 				GetStartFrame(slot.m_Sound, channel.m_StartSeconds);
 		}
 
-		if (state == SoundState_t::Loaded && !slot.m_pDecoder
-			&& StartChannel(i))
+		if (PrepareChannel(i) && StartChannel(i))
 		{
 			channel.m_IsPending = false;
 		}

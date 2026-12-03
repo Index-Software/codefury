@@ -40,7 +40,21 @@ if ! command -v cmake >/dev/null 2>&1; then
 	exit 1
 fi
 
-cmake -DAPP="$APP" -DBUILD_PS3=OFF -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -B "$CMAKE_DIR" -S "$ROOT_DIR"
+COMPILER_LAUNCHER=""
+if command -v ccache >/dev/null 2>&1; then
+	COMPILER_LAUNCHER="ccache"
+else
+	echo "[WARNING] ccache not found"
+fi
+
+LINKER_FLAGS=""
+if command -v ld.lld >/dev/null 2>&1; then
+	LINKER_FLAGS="-fuse-ld=lld"
+else
+	echo "[WARNING] lld not found"
+fi
+
+cmake -DAPP="$APP" -DBUILD_PS3=OFF -DCMAKE_CXX_COMPILER_LAUNCHER="$COMPILER_LAUNCHER" -DCMAKE_EXE_LINKER_FLAGS="$LINKER_FLAGS" -B "$CMAKE_DIR" -S "$ROOT_DIR"
 
 echo "Compiling..."
 

@@ -27,8 +27,8 @@ struct ConsoleLine_t
 {
 	static const int32 s_MaxLength = 128;
 
-	ConsoleLevel_t::Enum m_Level;
 	char m_Text[s_MaxLength];
+	ConsoleLevel_t::Enum m_Level;
 };
 
 class CConsoleLog

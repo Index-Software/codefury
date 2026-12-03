@@ -76,6 +76,7 @@ struct SoundState_t
 		Free,
 		Loading,
 		Loaded,
+		Prefilling,
 		Failed,
 		Unloading
 	};
@@ -90,6 +91,8 @@ struct SoundSlot_t
 	uint32 m_RingFrameCount;
 	uint32 m_DecodeStart;
 	volatile uint32 m_DecodedEnd;
+	uint32 m_PrefillFrame;
+	uint32 m_UnseekableFrame;
 	uint16 m_Generation;
 	volatile uint8 m_State;
 	uint8 m_ZeroDecodes;
@@ -101,6 +104,8 @@ struct SoundSlot_t
 		m_RingFrameCount(0),
 		m_DecodeStart(0),
 		m_DecodedEnd(0),
+		m_PrefillFrame(0),
+		m_UnseekableFrame(0),
 		m_Generation(0),
 		m_State(SoundState_t::Free),
 		m_ZeroDecodes(0),
@@ -163,13 +168,17 @@ private:
 	const ChannelSlot_t* GetChannelSlot(SoundInstanceHandle hInstance) const;
 	uint32 ReserveSound(const char* pPath);
 	void DecodeSound(SoundSlot_t& slot, uint32 frameCount);
+	void PrefillSound(SoundSlot_t& slot, uint32 startFrame, uint32 frameCount);
 	void ReleaseSound(SoundSlot_t& slot);
 	void FreeSound(SoundSlot_t& slot);
 	bool LoadSlot(SoundSlot_t& slot);
-	static void LoadJob(void* pContext, uint32 soundIndex);
+	static void RunJob(void* pContext, uint32 soundIndex);
+	void PushPrefill(uint32 soundIndex, uint32 startFrame);
 	void CancelPendingChannels(uint32 soundIndex);
 	bool PushStop(uint32 channelIndex);
 	bool StopStream(uint32 soundIndex, bool& outIsStopping);
+	bool IsSoundMixing(uint32 soundIndex) const;
+	bool PrepareChannel(uint32 channelIndex);
 	bool StartChannel(uint32 channelIndex);
 	void UpdatePendingChannels();
 	bool MixChannel(
