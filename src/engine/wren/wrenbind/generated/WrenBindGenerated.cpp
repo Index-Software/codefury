@@ -1920,6 +1920,11 @@ static void WrenBindForward_AntialiasingMode_t_FastApproximateAntialiasing_0para
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AntialiasingMode_t::FastApproximateAntialiasing));
 }
 
+static void WrenBindForward_AntialiasingMode_t_SubpixelMorphologicalAntialiasing_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AntialiasingMode_t::SubpixelMorphologicalAntialiasing));
+}
+
 static void WrenBindForward_FaceOrientation_t_Inwards_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(FaceOrientation_t::Inwards));
@@ -2299,6 +2304,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("LightType_t", "Directional", WrenBindForward_LightType_t_Directional_0param, true),
 	BIND("AntialiasingMode_t", "None", WrenBindForward_AntialiasingMode_t_None_0param, true),
 	BIND("AntialiasingMode_t", "FastApproximateAntialiasing", WrenBindForward_AntialiasingMode_t_FastApproximateAntialiasing_0param, true),
+	BIND("AntialiasingMode_t", "SubpixelMorphologicalAntialiasing", WrenBindForward_AntialiasingMode_t_SubpixelMorphologicalAntialiasing_0param, true),
 	BIND("FaceOrientation_t", "Inwards", WrenBindForward_FaceOrientation_t_Inwards_0param, true),
 	BIND("FaceOrientation_t", "Outwards", WrenBindForward_FaceOrientation_t_Outwards_0param, true),
 	BIND("TextureWrapMode_t", "Repeat", WrenBindForward_TextureWrapMode_t_Repeat_0param, true),
