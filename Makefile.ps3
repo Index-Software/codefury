@@ -17,7 +17,7 @@ SOURCES := src/app src/engine src/engine/config src/engine/ecs src/engine/ecs/co
             src/engine/thread src/engine/thread/ps3 \
             src/engine/renderer src/engine/renderer/shader src/engine/renderer/material \
             src/engine/renderer/texture src/engine/renderer/text \
-            src/engine/renderer/ibl \
+            src/engine/renderer/ibl src/engine/renderer/model \
             src/engine/renderer/ui src/engine/renderer/passes \
             src/engine/utils src/engine/debug src/engine/wren src/engine/wren/wrenbind \
             src/engine/display src/engine/application \

@@ -1,0 +1,1001 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#include "ModelImporter.h"
+#include <float.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+#define CGLTF_IMPLEMENTATION
+#include "cgltf/cgltf.h"
+#include "meshoptimizer/src/meshoptimizer.h"
+
+static const uint32 s_InvalidVertex = 0xffffffff;
+static const uint32 s_MaxChunkVertices = 65536;
+static const float32 s_MaxHalfFloat = 65504.0f;
+
+struct ImportedVertex_t
+{
+	float32 m_Position[3];
+	int16 m_Normal[4];
+	uint16 m_UV[2];
+	uint8 m_Color[4];
+};
+
+static_assert(sizeof(ImportedVertex_t) == s_ModelStaticStride, "Vertex stride");
+static_assert(offsetof(ImportedVertex_t, m_Normal) == 12, "Normal offset");
+static_assert(offsetof(ImportedVertex_t, m_UV) == 20, "UV offset");
+static_assert(offsetof(ImportedVertex_t, m_Color) == 24, "Color offset");
+
+struct ImportContext_t
+{
+	ModelData_t m_Model;
+	CFixedString m_Error;
+};
+
+struct Chunk_t
+{
+	CUtlVector<uint32> m_Remap;
+	CUtlVector<uint32> m_OldVertices;
+	CUtlVector<uint16> m_Indices;
+};
+
+struct CgltfDataGuard_t
+{
+	cgltf_data* m_pData;
+
+	CgltfDataGuard_t() :
+		m_pData(CF_NULL)
+	{
+	}
+
+	~CgltfDataGuard_t()
+	{
+		if (m_pData)
+		{
+			cgltf_free(m_pData);
+		}
+	}
+};
+
+static bool Fail(ImportContext_t& context, const char* pReason)
+{
+	context.m_Error = pReason;
+
+	return false;
+}
+
+static bool FailNode(
+	ImportContext_t& context,
+	const cgltf_node* pNode,
+	const char* pReason)
+{
+	char buffer[384];
+	snprintf(
+		buffer,
+		sizeof(buffer),
+		"node %s: %s",
+		pNode && pNode->name && pNode->name[0] ? pNode->name : "<unnamed>",
+		pReason);
+	context.m_Error = buffer;
+
+	return false;
+}
+
+static bool FailResult(
+	ImportContext_t& context,
+	const char* pOperation,
+	cgltf_result result)
+{
+	char buffer[128];
+	snprintf(buffer, sizeof(buffer), "%s (%d)", pOperation, int(result));
+	context.m_Error = buffer;
+
+	return false;
+}
+
+static bool ReturnError(ImportContext_t& context, CFixedString& outError)
+{
+	outError = context.m_Error;
+
+	return false;
+}
+
+static bool ReadFloats(
+	const cgltf_accessor* pAccessor,
+	int32 components,
+	CUtlVector<float32>& outValues)
+{
+	if (!pAccessor ||
+		cgltf_num_components(pAccessor->type) != size_t(components) ||
+		pAccessor->count > size_t(0x7fffffff / components))
+	{
+		return false;
+	}
+
+	outValues.SetCount(int32(pAccessor->count) * components);
+
+	return cgltf_accessor_unpack_floats(
+		pAccessor,
+		outValues.Base(),
+		size_t(outValues.Count())) == size_t(outValues.Count());
+}
+
+static bool BuildNormalMatrix(
+	const float32* pMatrix,
+	float32* pOutNormalMatrix,
+	bool& outIsMirrored)
+{
+	const float32 a00 = pMatrix[0];
+	const float32 a01 = pMatrix[4];
+	const float32 a02 = pMatrix[8];
+	const float32 a10 = pMatrix[1];
+	const float32 a11 = pMatrix[5];
+	const float32 a12 = pMatrix[9];
+	const float32 a20 = pMatrix[2];
+	const float32 a21 = pMatrix[6];
+	const float32 a22 = pMatrix[10];
+
+	const float32 c00 = a11 * a22 - a12 * a21;
+	const float32 c01 = a02 * a21 - a01 * a22;
+	const float32 c02 = a01 * a12 - a02 * a11;
+	const float32 determinant = a00 * c00 + a10 * c01 + a20 * c02;
+	if (!IsFinite(determinant) || fabsf(determinant) <= 1e-20f)
+	{
+		return false;
+	}
+
+	outIsMirrored = determinant < 0.0f;
+
+	const float32 inverseDeterminant = 1.0f / determinant;
+	pOutNormalMatrix[0] = c00 * inverseDeterminant;
+	pOutNormalMatrix[1] = c01 * inverseDeterminant;
+	pOutNormalMatrix[2] = c02 * inverseDeterminant;
+	pOutNormalMatrix[3] = (a12 * a20 - a10 * a22) * inverseDeterminant;
+	pOutNormalMatrix[4] = (a00 * a22 - a02 * a20) * inverseDeterminant;
+	pOutNormalMatrix[5] = (a02 * a10 - a00 * a12) * inverseDeterminant;
+	pOutNormalMatrix[6] = (a10 * a21 - a11 * a20) * inverseDeterminant;
+	pOutNormalMatrix[7] = (a01 * a20 - a00 * a21) * inverseDeterminant;
+	pOutNormalMatrix[8] = (a00 * a11 - a01 * a10) * inverseDeterminant;
+
+	return true;
+}
+
+static void TransformPosition(
+	const float32* pMatrix,
+	const float32* pPosition,
+	float32* pOutPosition)
+{
+	pOutPosition[0] = pMatrix[0] * pPosition[0] +
+		pMatrix[4] * pPosition[1] + pMatrix[8] * pPosition[2] + pMatrix[12];
+	pOutPosition[1] = pMatrix[1] * pPosition[0] +
+		pMatrix[5] * pPosition[1] + pMatrix[9] * pPosition[2] + pMatrix[13];
+	pOutPosition[2] = pMatrix[2] * pPosition[0] +
+		pMatrix[6] * pPosition[1] + pMatrix[10] * pPosition[2] + pMatrix[14];
+}
+
+static void TransformNormal(
+	const float32* pMatrix,
+	const float32* pNormal,
+	float32* pOutNormal)
+{
+	const float32 x = pMatrix[0] * pNormal[0] +
+		pMatrix[3] * pNormal[1] + pMatrix[6] * pNormal[2];
+	const float32 y = pMatrix[1] * pNormal[0] +
+		pMatrix[4] * pNormal[1] + pMatrix[7] * pNormal[2];
+	const float32 z = pMatrix[2] * pNormal[0] +
+		pMatrix[5] * pNormal[1] + pMatrix[8] * pNormal[2];
+	const float32 lengthSq = x * x + y * y + z * z;
+	if (lengthSq > 0.0f && IsFinite(lengthSq))
+	{
+		const float32 inverseLength = 1.0f / sqrtf(lengthSq);
+		pOutNormal[0] = x * inverseLength;
+		pOutNormal[1] = y * inverseLength;
+		pOutNormal[2] = z * inverseLength;
+	}
+	else
+	{
+		pOutNormal[0] = 0.0f;
+		pOutNormal[1] = 1.0f;
+		pOutNormal[2] = 0.0f;
+	}
+}
+
+static uint8 PackColor(float32 value)
+{
+	value = value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
+
+	return uint8(value * 255.0f + 0.5f);
+}
+
+static uint8 PackColorSRGB(float32 value)
+{
+	value = value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
+	value = value <= 0.0031308f
+		? value * 12.92f
+		: 1.055f * powf(value, 1.0f / 2.4f) - 0.055f;
+
+	return PackColor(value);
+}
+
+static int16 PackNormal(float32 value)
+{
+	value = value < -1.0f ? -1.0f : (value > 1.0f ? 1.0f : value);
+
+	return int16(meshopt_quantizeSnorm(value, 16));
+}
+
+static void GetBaseColor(
+	const cgltf_material* pMaterial,
+	float32* pOutColor)
+{
+	for (int32 i = 0; i < 4; i++)
+	{
+		pOutColor[i] = 1.0f;
+	}
+
+	if (!pMaterial)
+	{
+		return;
+	}
+
+	if (pMaterial->has_pbr_metallic_roughness)
+	{
+		for (int32 i = 0; i < 4; i++)
+		{
+			pOutColor[i] =
+				pMaterial->pbr_metallic_roughness.base_color_factor[i];
+		}
+	}
+	else if (pMaterial->has_pbr_specular_glossiness)
+	{
+		for (int32 i = 0; i < 4; i++)
+		{
+			pOutColor[i] = pMaterial->pbr_specular_glossiness.diffuse_factor[i];
+		}
+	}
+}
+
+static bool GetMaterialSlot(
+	ImportContext_t& context,
+	const cgltf_material* pMaterial,
+	uint16& outSlot)
+{
+	const char* pName = pMaterial && pMaterial->name ? pMaterial->name : "";
+	for (int32 i = 0; i < context.m_Model.m_Materials.Count(); i++)
+	{
+		if (context.m_Model.m_Materials[i] == pName)
+		{
+			outSlot = uint16(i);
+
+			return true;
+		}
+	}
+
+	if (context.m_Model.m_Materials.Count() >= 65535)
+	{
+		return Fail(context, "too many materials");
+	}
+
+	outSlot = uint16(context.m_Model.m_Materials.Count());
+	context.m_Model.m_Materials.AddToTail(CFixedString(pName));
+
+	return true;
+}
+
+static void OptimizePrimitive(
+	CUtlVector<ImportedVertex_t>& vertices,
+	CUtlVector<uint32>& indices)
+{
+	CUtlVector<uint32> remap;
+	remap.SetCount(vertices.Count());
+	const size_t uniqueCount = meshopt_generateVertexRemap(
+		remap.Base(),
+		indices.Base(),
+		size_t(indices.Count()),
+		vertices.Base(),
+		size_t(vertices.Count()),
+		sizeof(ImportedVertex_t));
+
+	CUtlVector<ImportedVertex_t> welded;
+	welded.SetCount(int32(uniqueCount));
+	meshopt_remapVertexBuffer(
+		welded.Base(),
+		vertices.Base(),
+		size_t(vertices.Count()),
+		sizeof(ImportedVertex_t),
+		remap.Base());
+
+	CUtlVector<uint32> remappedIndices;
+	remappedIndices.SetCount(indices.Count());
+	meshopt_remapIndexBuffer(
+		remappedIndices.Base(),
+		indices.Base(),
+		size_t(indices.Count()),
+		remap.Base());
+
+	CUtlVector<uint32> cacheIndices;
+	cacheIndices.SetCount(indices.Count());
+	meshopt_optimizeVertexCache(
+		cacheIndices.Base(),
+		remappedIndices.Base(),
+		size_t(remappedIndices.Count()),
+		uniqueCount);
+
+	CUtlVector<uint32> overdrawIndices;
+	overdrawIndices.SetCount(indices.Count());
+	meshopt_optimizeOverdraw(
+		overdrawIndices.Base(),
+		cacheIndices.Base(),
+		size_t(cacheIndices.Count()),
+		&welded[0].m_Position[0],
+		uniqueCount,
+		sizeof(ImportedVertex_t),
+		1.05f);
+
+	CUtlVector<ImportedVertex_t> fetched;
+	fetched.SetCount(int32(uniqueCount));
+	const size_t fetchedCount = meshopt_optimizeVertexFetch(
+		fetched.Base(),
+		overdrawIndices.Base(),
+		size_t(overdrawIndices.Count()),
+		welded.Base(),
+		uniqueCount,
+		sizeof(ImportedVertex_t));
+	fetched.SetCount(int32(fetchedCount));
+
+	vertices = fetched;
+	indices = overdrawIndices;
+}
+
+static void WriteUint16(uint8* pData, uint16 value)
+{
+	pData[0] = uint8(value);
+	pData[1] = uint8(value >> 8);
+}
+
+static void WriteUint32(uint8* pData, uint32 value)
+{
+	pData[0] = uint8(value);
+	pData[1] = uint8(value >> 8);
+	pData[2] = uint8(value >> 16);
+	pData[3] = uint8(value >> 24);
+}
+
+static uint16 ReadUint16(const uint8* pData)
+{
+	return uint16(pData[0]) | uint16(uint16(pData[1]) << 8);
+}
+
+static uint32 ReadUint32(const uint8* pData)
+{
+	return uint32(pData[0]) |
+		(uint32(pData[1]) << 8) |
+		(uint32(pData[2]) << 16) |
+		(uint32(pData[3]) << 24);
+}
+
+static void AppendVertex(ModelData_t& model, const ImportedVertex_t& vertex)
+{
+	const int32 offset = model.m_Vertices.Count();
+	model.m_Vertices.SetCount(offset + s_ModelStaticStride);
+	uint8* pData = model.m_Vertices.Base() + offset;
+	for (int32 i = 0; i < 3; i++)
+	{
+		uint32 bits;
+		memcpy(&bits, &vertex.m_Position[i], sizeof(bits));
+		WriteUint32(pData + i * 4, bits);
+	}
+	for (int32 i = 0; i < 4; i++)
+	{
+		WriteUint16(pData + 12 + i * 2, uint16(vertex.m_Normal[i]));
+	}
+	WriteUint16(pData + 20, vertex.m_UV[0]);
+	WriteUint16(pData + 22, vertex.m_UV[1]);
+	for (int32 i = 0; i < 4; i++)
+	{
+		pData[24 + i] = vertex.m_Color[i];
+	}
+}
+
+static void AppendIndex(ModelData_t& model, uint16 index)
+{
+	const int32 offset = model.m_Indices.Count();
+	model.m_Indices.SetCount(offset + 2);
+	WriteUint16(model.m_Indices.Base() + offset, index);
+}
+
+static void ReadPosition(
+	const ModelData_t& model,
+	uint32 vertex,
+	float32* pOutPosition)
+{
+	const uint8* pData = model.m_Vertices.Base() + vertex * s_ModelStaticStride;
+	for (int32 i = 0; i < 3; i++)
+	{
+		const uint32 bits = ReadUint32(pData + i * 4);
+		memcpy(&pOutPosition[i], &bits, sizeof(bits));
+	}
+}
+
+static void UpdateBounds(
+	const ImportedVertex_t& vertex,
+	CVector3& outMinPosition,
+	CVector3& outMaxPosition)
+{
+	const float32* pPosition = vertex.m_Position;
+	for (int32 i = 0; i < 3; i++)
+	{
+		float32& minComponent = outMinPosition[i];
+		float32& maxComponent = outMaxPosition[i];
+		if (pPosition[i] < minComponent)
+		{
+			minComponent = pPosition[i];
+		}
+		if (pPosition[i] > maxComponent)
+		{
+			maxComponent = pPosition[i];
+		}
+	}
+}
+
+static void ResetChunk(Chunk_t& chunk)
+{
+	chunk.m_OldVertices.RemoveAll();
+	chunk.m_Indices.RemoveAll();
+	for (int32 i = 0; i < chunk.m_Remap.Count(); i++)
+	{
+		chunk.m_Remap[i] = s_InvalidVertex;
+	}
+}
+
+static bool EmitChunk(
+	ImportContext_t& context,
+	const CUtlVector<ImportedVertex_t>& vertices,
+	Chunk_t& chunk,
+	uint16 materialSlot)
+{
+	if (chunk.m_Indices.IsEmpty())
+	{
+		return true;
+	}
+
+	ModelData_t& model = context.m_Model;
+	if (model.m_SubMeshes.Count() >= 65535)
+	{
+		return Fail(context, "too many submeshes");
+	}
+	if (model.m_Vertices.Count() >
+		0x7fffffff - chunk.m_OldVertices.Count() * s_ModelStaticStride)
+	{
+		return Fail(context, "vertex data is too large");
+	}
+	if (model.m_Indices.Count() > 0x7fffffff - chunk.m_Indices.Count() * 2)
+	{
+		return Fail(context, "index data is too large");
+	}
+
+	ModelSubMeshData_t subMesh;
+	subMesh.m_FirstIndex = model.GetIndexCount();
+	subMesh.m_IndexCount = uint32(chunk.m_Indices.Count());
+	subMesh.m_BaseVertex = model.GetVertexCount();
+	subMesh.m_VertexCount = uint32(chunk.m_OldVertices.Count());
+	subMesh.m_Material = materialSlot;
+
+	const ImportedVertex_t& first = vertices[chunk.m_OldVertices[0]];
+	for (int32 i = 0; i < 3; i++)
+	{
+		subMesh.m_Center[i] = first.m_Position[i];
+		subMesh.m_Extent[i] = first.m_Position[i];
+	}
+	for (int32 i = 0; i < chunk.m_OldVertices.Count(); i++)
+	{
+		const ImportedVertex_t& vertex = vertices[chunk.m_OldVertices[i]];
+		UpdateBounds(vertex, subMesh.m_Center, subMesh.m_Extent);
+		AppendVertex(model, vertex);
+	}
+	for (int32 i = 0; i < chunk.m_Indices.Count(); i++)
+	{
+		AppendIndex(model, chunk.m_Indices[i]);
+	}
+	for (int32 i = 0; i < 3; i++)
+	{
+		const float32 minPosition = subMesh.m_Center[i];
+		const float32 maxPosition = subMesh.m_Extent[i];
+		subMesh.m_Center[i] = (minPosition + maxPosition) * 0.5f;
+		subMesh.m_Extent[i] = (maxPosition - minPosition) * 0.5f;
+	}
+	model.m_SubMeshes.AddToTail(subMesh);
+	ResetChunk(chunk);
+
+	return true;
+}
+
+static bool EmitPrimitive(
+	ImportContext_t& context,
+	const CUtlVector<ImportedVertex_t>& vertices,
+	const CUtlVector<uint32>& indices,
+	uint16 materialSlot)
+{
+	Chunk_t chunk;
+	chunk.m_Remap.SetCount(vertices.Count());
+	ResetChunk(chunk);
+
+	for (int32 i = 0; i < indices.Count(); i += 3)
+	{
+		int32 newCount = 0;
+		for (int32 j = 0; j < 3; j++)
+		{
+			const uint32 vertex = indices[i + j];
+			if (chunk.m_Remap[vertex] != s_InvalidVertex)
+			{
+				continue;
+			}
+
+			bool isEarlier = false;
+			for (int32 k = 0; k < j; k++)
+			{
+				isEarlier = isEarlier || indices[i + k] == vertex;
+			}
+			if (!isEarlier)
+			{
+				newCount++;
+			}
+		}
+
+		const int32 maxVertices = int32(s_MaxChunkVertices);
+		if (chunk.m_OldVertices.Count() + newCount > maxVertices &&
+			!EmitChunk(context, vertices, chunk, materialSlot))
+		{
+			return false;
+		}
+
+		for (int32 j = 0; j < 3; j++)
+		{
+			const uint32 oldVertex = indices[i + j];
+			if (chunk.m_Remap[oldVertex] == s_InvalidVertex)
+			{
+				chunk.m_Remap[oldVertex] = uint32(chunk.m_OldVertices.Count());
+				chunk.m_OldVertices.AddToTail(oldVertex);
+			}
+			chunk.m_Indices.AddToTail(uint16(chunk.m_Remap[oldVertex]));
+		}
+	}
+
+	return EmitChunk(context, vertices, chunk, materialSlot);
+}
+
+static bool ImportPrimitive(
+	ImportContext_t& context,
+	const cgltf_node* pNode,
+	const cgltf_primitive& primitive,
+	const float32* pWorldMatrix,
+	const float32* pNormalMatrix,
+	bool isMirrored)
+{
+	if (primitive.type != cgltf_primitive_type_triangles)
+	{
+		return FailNode(
+			context,
+			pNode,
+			"only triangle primitives are supported");
+	}
+	if (primitive.targets_count != 0)
+	{
+		return FailNode(context, pNode, "morph targets are not supported");
+	}
+	if (primitive.has_draco_mesh_compression)
+	{
+		return FailNode(context, pNode, "Draco compression is not supported");
+	}
+
+	const cgltf_accessor* pPositions = cgltf_find_accessor(
+		&primitive,
+		cgltf_attribute_type_position,
+		0);
+	if (!pPositions || pPositions->count == 0)
+	{
+		return FailNode(context, pNode, "primitive has no positions");
+	}
+
+	CUtlVector<float32> positions;
+	if (!ReadFloats(pPositions, 3, positions))
+	{
+		return FailNode(context, pNode, "positions must be VEC3");
+	}
+
+	const cgltf_accessor* pNormals = cgltf_find_accessor(
+		&primitive,
+		cgltf_attribute_type_normal,
+		0);
+	CUtlVector<float32> normals;
+	if (pNormals &&
+		(!ReadFloats(pNormals, 3, normals) ||
+			normals.Count() != positions.Count()))
+	{
+		return FailNode(context, pNode, "normals must match position count");
+	}
+
+	const cgltf_accessor* pUVs = cgltf_find_accessor(
+		&primitive,
+		cgltf_attribute_type_texcoord,
+		0);
+	CUtlVector<float32> uvs;
+	if (pUVs &&
+		(!ReadFloats(pUVs, 2, uvs) ||
+		uvs.Count() != int32(pPositions->count) * 2))
+	{
+		return FailNode(context, pNode, "UVs must be VEC2 and match positions");
+	}
+
+	const cgltf_accessor* pColors = cgltf_find_accessor(
+		&primitive,
+		cgltf_attribute_type_color,
+		0);
+	CUtlVector<float32> colors;
+	int32 colorComponents = 4;
+	if (pColors)
+	{
+		colorComponents = int32(cgltf_num_components(pColors->type));
+		if ((colorComponents != 3 && colorComponents != 4) ||
+			!ReadFloats(pColors, colorComponents, colors) ||
+			colors.Count() != int32(pPositions->count) * colorComponents)
+		{
+			return FailNode(context, pNode, "colors must be VEC3 or VEC4");
+		}
+	}
+
+	float32 baseColor[4];
+	GetBaseColor(primitive.material, baseColor);
+	for (int32 i = 0; i < 4; i++)
+	{
+		if (!IsFinite(baseColor[i]))
+		{
+			return FailNode(context, pNode, "material color is not finite");
+		}
+	}
+
+	CUtlVector<ImportedVertex_t> vertices;
+	vertices.SetCount(int32(pPositions->count));
+	for (int32 i = 0; i < vertices.Count(); i++)
+	{
+		ImportedVertex_t& vertex = vertices[i];
+		TransformPosition(pWorldMatrix, &positions[i * 3], vertex.m_Position);
+		for (int32 j = 0; j < 3; j++)
+		{
+			if (!IsFinite(vertex.m_Position[j]))
+			{
+				return FailNode(context, pNode, "position is not finite");
+			}
+		}
+
+		float32 sourceNormal[3] = { 0.0f, 1.0f, 0.0f };
+		if (pNormals)
+		{
+			for (int32 j = 0; j < 3; j++)
+			{
+				sourceNormal[j] = normals[i * 3 + j];
+				if (!IsFinite(sourceNormal[j]))
+				{
+					return FailNode(context, pNode, "normal is not finite");
+				}
+			}
+		}
+
+		float32 normal[3];
+		TransformNormal(pNormalMatrix, sourceNormal, normal);
+		for (int32 j = 0; j < 3; j++)
+		{
+			vertex.m_Normal[j] = PackNormal(normal[j]);
+		}
+		vertex.m_Normal[3] = 0;
+
+		for (int32 j = 0; j < 2; j++)
+		{
+			const float32 uv = pUVs ? uvs[i * 2 + j] : 0.0f;
+			if (!IsFinite(uv) || fabsf(uv) > s_MaxHalfFloat)
+			{
+				return FailNode(
+					context,
+					pNode,
+					"UV is outside half-float range");
+			}
+			vertex.m_UV[j] = meshopt_quantizeHalf(uv);
+		}
+
+		for (int32 j = 0; j < 4; j++)
+		{
+			const float32 vertexColor = pColors && j < colorComponents
+				? colors[i * colorComponents + j]
+				: 1.0f;
+			const float32 color = vertexColor * baseColor[j];
+			if (!IsFinite(vertexColor) || !IsFinite(color))
+			{
+				return FailNode(context, pNode, "vertex color is not finite");
+			}
+			vertex.m_Color[j] = j < 3
+				? PackColorSRGB(color)
+				: PackColor(color);
+		}
+	}
+
+	CUtlVector<uint32> indices;
+	if (primitive.indices)
+	{
+		const cgltf_size indexCount = primitive.indices->count;
+		if (indexCount == 0 || indexCount % 3 != 0 || indexCount > 0x7fffffff)
+		{
+			return FailNode(context, pNode, "invalid index count");
+		}
+		indices.SetCount(int32(primitive.indices->count));
+		if (cgltf_accessor_unpack_indices(
+			primitive.indices,
+			indices.Base(),
+			sizeof(uint32),
+			size_t(indices.Count())) != size_t(indices.Count()))
+		{
+			return FailNode(context, pNode, "failed to read indices");
+		}
+	}
+	else
+	{
+		if (vertices.Count() % 3 != 0)
+		{
+			return FailNode(
+				context,
+				pNode,
+				"non-indexed vertex count is not triangular");
+		}
+		indices.SetCount(vertices.Count());
+		for (int32 i = 0; i < indices.Count(); i++)
+		{
+			indices[i] = uint32(i);
+		}
+	}
+
+	CUtlVector<uint32> filtered;
+	for (int32 i = 0; i < indices.Count(); i += 3)
+	{
+		const uint32 i0 = indices[i];
+		const uint32 i1 = indices[i + 1];
+		const uint32 i2 = indices[i + 2];
+		if (i0 >= uint32(vertices.Count()) || i1 >= uint32(vertices.Count()) ||
+			i2 >= uint32(vertices.Count()))
+		{
+			return FailNode(
+				context,
+				pNode,
+				"index is outside the vertex buffer");
+		}
+		if (i0 == i1 || i0 == i2 || i1 == i2)
+		{
+			continue;
+		}
+
+		filtered.AddToTail(i0);
+		filtered.AddToTail(isMirrored ? i2 : i1);
+		filtered.AddToTail(isMirrored ? i1 : i2);
+	}
+
+	if (filtered.IsEmpty())
+	{
+		return true;
+	}
+
+	uint16 materialSlot;
+	if (!GetMaterialSlot(context, primitive.material, materialSlot))
+	{
+		return false;
+	}
+
+	OptimizePrimitive(vertices, filtered);
+
+	return EmitPrimitive(context, vertices, filtered, materialSlot);
+}
+
+static bool ImportNode(
+	ImportContext_t& context,
+	const cgltf_node* pNode,
+	int32 depth)
+{
+	if (!pNode)
+	{
+		return true;
+	}
+	if (depth > 256)
+	{
+		return Fail(context, "node hierarchy is too deep");
+	}
+	if (pNode->skin || pNode->weights_count != 0)
+	{
+		return FailNode(
+			context,
+			pNode,
+			"skinning and morph weights are not supported");
+	}
+	if (pNode->has_mesh_gpu_instancing)
+	{
+		return FailNode(context, pNode, "GPU instancing is not supported");
+	}
+
+	if (pNode->mesh)
+	{
+		float32 worldMatrix[16];
+		cgltf_node_transform_world(pNode, worldMatrix);
+		float32 normalMatrix[9];
+		bool isMirrored;
+		if (!BuildNormalMatrix(worldMatrix, normalMatrix, isMirrored))
+		{
+			return FailNode(context, pNode, "node transform is singular");
+		}
+
+		for (cgltf_size i = 0; i < pNode->mesh->primitives_count; i++)
+		{
+			if (!ImportPrimitive(
+				context,
+				pNode,
+				pNode->mesh->primitives[i],
+				worldMatrix,
+				normalMatrix,
+				isMirrored))
+			{
+				return false;
+			}
+		}
+	}
+
+	for (cgltf_size i = 0; i < pNode->children_count; i++)
+	{
+		if (!ImportNode(context, pNode->children[i], depth + 1))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+static bool FinalizeBounds(ImportContext_t& context)
+{
+	ModelData_t& model = context.m_Model;
+	const uint32 vertexCount = model.GetVertexCount();
+	if (vertexCount == 0 || model.m_SubMeshes.IsEmpty())
+	{
+		return Fail(context, "no triangles were imported");
+	}
+
+	float32 position[3];
+	ReadPosition(model, 0, position);
+	CVector3 minPosition(position[0], position[1], position[2]);
+	CVector3 maxPosition = minPosition;
+	for (uint32 i = 1; i < vertexCount; i++)
+	{
+		ReadPosition(model, i, position);
+		for (int32 j = 0; j < 3; j++)
+		{
+			if (position[j] < minPosition[j])
+			{
+				minPosition[j] = position[j];
+			}
+			if (position[j] > maxPosition[j])
+			{
+				maxPosition[j] = position[j];
+			}
+		}
+	}
+
+	model.m_Center = (minPosition + maxPosition) * 0.5f;
+	model.m_Extent = (maxPosition - minPosition) * 0.5f;
+	float32 radiusSq = 0.0f;
+	for (uint32 i = 0; i < vertexCount; i++)
+	{
+		ReadPosition(model, i, position);
+		const float32 x = position[0] - model.m_Center.m_X;
+		const float32 y = position[1] - model.m_Center.m_Y;
+		const float32 z = position[2] - model.m_Center.m_Z;
+		const float32 distanceSq = x * x + y * y + z * z;
+		if (distanceSq > radiusSq)
+		{
+			radiusSq = distanceSq;
+		}
+	}
+	model.m_Radius = sqrtf(radiusSq);
+
+	return true;
+}
+
+bool CModelImporter::Import(
+	const char* pPath,
+	ModelData_t& outData,
+	CFixedString& outError)
+{
+	ImportContext_t context;
+	if (!pPath || !pPath[0])
+	{
+		outError = "missing input path";
+
+		return false;
+	}
+
+	cgltf_options options = {};
+	CgltfDataGuard_t data;
+	cgltf_result result = cgltf_parse_file(&options, pPath, &data.m_pData);
+	if (result != cgltf_result_success)
+	{
+		FailResult(context, "glTF parse failed", result);
+
+		return ReturnError(context, outError);
+	}
+
+	result = cgltf_load_buffers(&options, data.m_pData, pPath);
+	if (result != cgltf_result_success)
+	{
+		FailResult(context, "glTF buffer load failed", result);
+
+		return ReturnError(context, outError);
+	}
+
+	result = cgltf_validate(data.m_pData);
+	if (result != cgltf_result_success)
+	{
+		FailResult(context, "glTF validation failed", result);
+
+		return ReturnError(context, outError);
+	}
+
+	if (data.m_pData->skins_count != 0)
+	{
+		Fail(context, "skinning is not supported");
+
+		return ReturnError(context, outError);
+	}
+
+	const cgltf_scene* pScene = data.m_pData->scene;
+	if (!pScene && data.m_pData->scenes_count > 0)
+	{
+		pScene = &data.m_pData->scenes[0];
+	}
+	if (pScene)
+	{
+		for (cgltf_size i = 0; i < pScene->nodes_count; i++)
+		{
+			if (!ImportNode(context, pScene->nodes[i], 0))
+			{
+				outError = context.m_Error;
+
+				return false;
+			}
+		}
+	}
+	else
+	{
+		for (cgltf_size i = 0; i < data.m_pData->nodes_count; i++)
+		{
+			const cgltf_node* pNode = &data.m_pData->nodes[i];
+			if (!pNode->parent && !ImportNode(context, pNode, 0))
+			{
+				outError = context.m_Error;
+
+				return false;
+			}
+		}
+	}
+
+	if (!FinalizeBounds(context))
+	{
+		outError = context.m_Error;
+
+		return false;
+	}
+
+	outData = context.m_Model;
+
+	return true;
+}

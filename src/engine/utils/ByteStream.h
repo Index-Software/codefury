@@ -20,9 +20,41 @@ struct ByteReader_t
 	int32 m_Size;
 	int32 m_Offset;
 
+	bool CanRead(int32 size) const
+	{
+		return size >= 0 && m_Offset >= 0 && m_Offset <= m_Size &&
+			size <= m_Size - m_Offset;
+	}
+
+	bool Seek(int32 offset)
+	{
+		if (offset < 0 || offset > m_Size)
+		{
+			return false;
+		}
+
+		m_Offset = offset;
+
+		return true;
+	}
+
+	bool ReadUint16(uint16& outValue)
+	{
+		if (!CanRead(2))
+		{
+			return false;
+		}
+
+		const uint8* pSrc = m_pData + m_Offset;
+		outValue = uint16(pSrc[0]) | uint16(uint16(pSrc[1]) << 8);
+		m_Offset += 2;
+
+		return true;
+	}
+
 	bool ReadUint32(uint32& outValue)
 	{
-		if (m_Offset + 4 > m_Size)
+		if (!CanRead(4))
 		{
 			return false;
 		}
@@ -49,12 +81,47 @@ struct ByteReader_t
 
 		return true;
 	}
+
+	bool ReadBytes(void* pOutData, int32 size)
+	{
+		if (!CanRead(size))
+		{
+			return false;
+		}
+
+		if (size > 0)
+		{
+			memcpy(pOutData, m_pData + m_Offset, size_t(size));
+			m_Offset += size;
+		}
+
+		return true;
+	}
 };
 
 struct ByteWriter_t
 {
 	uint8* m_pData;
 	int32 m_Offset;
+
+	bool Seek(int32 offset)
+	{
+		if (offset < 0)
+		{
+			return false;
+		}
+
+		m_Offset = offset;
+
+		return true;
+	}
+
+	void WriteUint16(uint16 value)
+	{
+		m_pData[m_Offset] = uint8(value);
+		m_pData[m_Offset + 1] = uint8(value >> 8);
+		m_Offset += 2;
+	}
 
 	void WriteUint32(uint32 value)
 	{
@@ -70,6 +137,28 @@ struct ByteWriter_t
 		uint32 bits;
 		memcpy(&bits, &value, sizeof(bits));
 		WriteUint32(bits);
+	}
+
+	void WriteBytes(const void* pData, int32 size)
+	{
+		if (size <= 0)
+		{
+			return;
+		}
+
+		memcpy(m_pData + m_Offset, pData, size_t(size));
+		m_Offset += size;
+	}
+
+	void WriteZeros(int32 size)
+	{
+		if (size <= 0)
+		{
+			return;
+		}
+
+		memset(m_pData + m_Offset, 0, size_t(size));
+		m_Offset += size;
 	}
 };
 

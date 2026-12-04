@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 
+from generate_assets import GenerateAssets
 from generate_font_atlas import find_generator, generate
 from generate_ibl import GenerateEnvironment, is_outdated
 
@@ -109,21 +110,45 @@ class BuildContent:
             for directory in self._extra_asset_dirs
         )
 
+    def _import_extra_assets(self, generate_assets: GenerateAssets) -> bool:
+        return all(
+            generate_assets.import_directory(
+                directory,
+                self._output_dir / "assets",
+            )
+            for directory in self._extra_asset_dirs
+        )
+
     def _stage(self) -> None:
         print("Staging content...")
         shader_dir = PLATFORM_SHADER_DIRS[self._platform]
         content_dir = self._project_root / "content"
+        ignore_sources = shutil.ignore_patterns("*.glb", "*.gltf", "*.bin")
         copies = [
-            (self._build_dir / "shaders" / shader_dir, Path("shaders") / shader_dir),
-            (content_dir / "engine" / "assets", Path("assets")),
-            (self._build_dir / "assets", Path("assets")),
-            (content_dir / "engine" / "scripts", Path("scripts") / "engine"),
-            (content_dir / "scripts", Path("scripts")),
+            (
+                self._build_dir / "shaders" / shader_dir,
+                Path("shaders") / shader_dir,
+                None,
+            ),
+            (content_dir / "engine" / "assets", Path("assets"), ignore_sources),
+            (self._build_dir / "assets", Path("assets"), ignore_sources),
+            (self._build_dir / "imported", Path("assets"), ignore_sources),
+            (
+                content_dir / "engine" / "scripts",
+                Path("scripts") / "engine",
+                None,
+            ),
+            (content_dir / "scripts", Path("scripts"), None),
         ]
 
-        for src, dst in copies:
+        for src, dst, ignore in copies:
             if src.is_dir():
-                shutil.copytree(src, self._output_dir / dst, dirs_exist_ok=True)
+                shutil.copytree(
+                    src,
+                    self._output_dir / dst,
+                    dirs_exist_ok=True,
+                    ignore=ignore,
+                )
 
     def run(self) -> bool:
         if not self._compile_shaders():
@@ -135,8 +160,14 @@ class BuildContent:
         if not self._bake_environment():
             return False
 
+        generate_assets = GenerateAssets(self._project_root)
+        if not generate_assets.run():
+            return False
+
         self._stage()
         if not self._bake_extra_environments():
+            return False
+        if not self._import_extra_assets(generate_assets):
             return False
 
         print("Content build completed")

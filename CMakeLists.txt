@@ -56,6 +56,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/Skybox.cpp
 	src/engine/renderer/MeshBuilder.cpp
 	src/engine/renderer/MeshData.cpp
+	src/engine/renderer/model/ModelSerializer.cpp
 	src/engine/renderer/passes/MainLightShadowPass.cpp
 	src/engine/renderer/passes/PointLightShadowPass.cpp
 	src/engine/renderer/passes/ForwardBasePass.cpp
