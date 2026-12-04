@@ -9,6 +9,7 @@
 #include "renderer/ibl/EnvironmentSerializer.h"
 #include "renderer/ibl/EnvironmentData.h"
 #include "mathsfury/Maths.h"
+#include "utils/ByteStream.h"
 #include <string.h>
 
 static const uint32 s_FileMagic =
@@ -18,65 +19,6 @@ static const uint32 s_FileMagic =
 	(uint32('B') << 24);
 static const uint32 s_FileVersion = 1;
 static const int32 s_FileHeaderSize = 4 * 4 + CF_IBL_SH_COUNT * 3 * 4;
-
-struct ByteReader_t
-{
-	const uint8* m_pData;
-	int32 m_Size;
-	int32 m_Offset;
-
-	bool ReadUint32(uint32& outValue)
-	{
-		if (m_Offset + 4 > m_Size)
-		{
-			return false;
-		}
-
-		const uint8* pSrc = m_pData + m_Offset;
-		outValue = uint32(pSrc[0]) |
-			(uint32(pSrc[1]) << 8) |
-			(uint32(pSrc[2]) << 16) |
-			(uint32(pSrc[3]) << 24);
-		m_Offset += 4;
-
-		return true;
-	}
-
-	bool ReadFloat32(float32& outValue)
-	{
-		uint32 bits;
-		if (!ReadUint32(bits))
-		{
-			return false;
-		}
-
-		memcpy(&outValue, &bits, sizeof(outValue));
-
-		return true;
-	}
-};
-
-struct ByteWriter_t
-{
-	uint8* m_pData;
-	int32 m_Offset;
-
-	void WriteUint32(uint32 value)
-	{
-		m_pData[m_Offset] = uint8(value);
-		m_pData[m_Offset + 1] = uint8(value >> 8);
-		m_pData[m_Offset + 2] = uint8(value >> 16);
-		m_pData[m_Offset + 3] = uint8(value >> 24);
-		m_Offset += 4;
-	}
-
-	void WriteFloat32(float32 value)
-	{
-		uint32 bits;
-		memcpy(&bits, &value, sizeof(bits));
-		WriteUint32(bits);
-	}
-};
 
 static bool IsSerializable(const EnvironmentData_t& data)
 {

@@ -58,22 +58,19 @@ CMaterial* GetMaterialForRenderItem(
 {
 	CMaterial* pMaterial = CF_NULL;
 
-	if (renderItem.m_SubMeshIndex >= 0 && renderItem.m_pMesh->HasSubMeshes())
+	if (renderItem.m_SubMeshIndex >= 0 &&
+		renderItem.m_pMesh->HasSubMeshes())
 	{
 		const CUtlVector<SubMesh_t>& subMeshes =
 			renderItem.m_pMesh->GetSubMeshes();
 		if (renderItem.m_SubMeshIndex < subMeshes.Count())
 		{
-			pMaterial = subMeshes[renderItem.m_SubMeshIndex].m_pMaterial;
-			if (!pMaterial)
-			{
-				const CUtlVector<CMaterial*>& materials =
-					renderItem.m_pMesh->GetMaterials();
-				pMaterial = materials.IsEmpty() ? CF_NULL : materials[0];
-			}
+			pMaterial = renderItem.m_pMesh->GetMaterial(
+				int32(subMeshes[renderItem.m_SubMeshIndex].m_MaterialSlot));
 		}
 	}
-	else
+
+	if (!pMaterial)
 	{
 		const CUtlVector<CMaterial*>& materials =
 			renderItem.m_pMesh->GetMaterials();
@@ -170,15 +167,18 @@ void DrawRenderItem(
 			}
 
 			renderer.SetVertexBuffer(
-				renderItem.m_pMesh->m_hVertexBuffer,
+				renderItem.m_pMesh->GetVertexBuffer(),
 				0,
 				stride,
 				0,
 				&renderItem.m_pMesh->GetLayout());
 
-			if (subMesh.m_IndexCount > 0 && renderItem.m_pMesh->m_hIndexBuffer)
+			if (subMesh.m_IndexCount > 0 &&
+				renderItem.m_pMesh->GetIndexBuffer())
 			{
-				renderer.SetIndexBuffer(renderItem.m_pMesh->m_hIndexBuffer, 0);
+				renderer.SetIndexBuffer(
+					renderItem.m_pMesh->GetIndexBuffer(),
+					0);
 
 				renderer.DrawIndexed(
 					subMesh.m_IndexCount,

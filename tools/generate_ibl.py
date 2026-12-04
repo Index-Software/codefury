@@ -65,6 +65,7 @@ class GenerateEnvironment:
             *self._get_generator_sources(),
             *sorted(self._ibl_dir.glob("*.h")),
             self._texture_dir / "ColorSpace.h",
+            self._project_root / "src" / "engine" / "utils" / "ByteStream.h",
             *sorted(self._mathsfury_dir.glob("*.h")),
             self._project_root / "shaders" / "ShaderConstants.h",
         ]

@@ -13,55 +13,26 @@
 
 #include "../EntityComponent.h"
 #include "WrenBind.h"
-#include "renderer/Renderer.h"
+#include "renderer/MeshData.h"
 #include "renderer/material/Material.h"
 #include "utils/UtlVector.h"
 #include "mathsfury/Vector3.h"
 
-struct SubMesh_t
-{
-	uint32 m_VertexOffset;
-	uint32 m_VertexCount;
-	uint32 m_IndexOffset;
-	uint32 m_IndexCount;
-	CMaterial* m_pMaterial;
-
-	SubMesh_t() :
-		m_VertexOffset(0),
-		m_VertexCount(0),
-		m_IndexOffset(0),
-		m_IndexCount(0),
-		m_pMaterial(CF_NULL)
-	{
-	}
-
-	SubMesh_t(
-		uint32 vOffset,
-		uint32 vCount,
-		uint32 iOffset,
-		uint32 iCount,
-		CMaterial* pMat = CF_NULL) :
-		m_VertexOffset(vOffset),
-		m_VertexCount(vCount),
-		m_IndexOffset(iOffset),
-		m_IndexCount(iCount),
-		m_pMaterial(pMat)
-	{
-	}
-};
-
 class CMesh : public CEntityComponent
 {
 public:
-	CMesh() : m_hVertexBuffer(0), m_hIndexBuffer(0)
+	CMesh()
 	{
 	}
 
-	CMesh(const CVertexLayout& layout) :
-		m_hVertexBuffer(0),
-		m_hIndexBuffer(0),
-		m_Layout(layout)
+	CMesh(const CVertexLayout& layout)
 	{
+		SetData(CRef<CMeshData>::Create(layout).Get());
+	}
+
+	CMesh(CMeshData* pData)
+	{
+		SetData(pData);
 	}
 
 	CMesh(const CMesh&);
@@ -72,19 +43,19 @@ public:
 		return "CMesh";
 	}
 
-	void SetVertices(const CUtlVector<float32>& verts)
+	void SetData(CMeshData* pData);
+
+	CMeshData* GetData() const
 	{
-		m_Vertices = verts;
+		return m_pData.Get();
 	}
 
-	void SetIndices(const CUtlVector<uint32>& indices)
-	{
-		m_Indices = indices;
-	}
+	void SetVertices(const CUtlVector<float32>& verts);
+	void SetIndices(const CUtlVector<uint32>& indices);
 
 	const CVertexLayout& GetLayout() const
 	{
-		return m_Layout;
+		return m_pData.IsValid() ? m_pData->GetLayout() : s_EmptyLayout;
 	}
 
 	void AddSubMesh(
@@ -92,34 +63,24 @@ public:
 		uint32 vertexCount,
 		uint32 indexOffset,
 		uint32 indexCount,
-		CMaterial* pMaterial = CF_NULL)
-	{
-		m_SubMeshes.AddToTail(
-			SubMesh_t(
-				vertexOffset,
-				vertexCount,
-				indexOffset,
-				indexCount,
-				pMaterial));
-		if (pMaterial)
-		{
-			m_Materials.Add(pMaterial);
-		}
-	}
+		CMaterial* pMaterial = CF_NULL);
 
 	const CUtlVector<SubMesh_t>& GetSubMeshes() const
 	{
-		return m_SubMeshes;
+		return m_pData.IsValid() ? m_pData->GetSubMeshes() : s_EmptySubMeshes;
 	}
 
 	bool HasSubMeshes() const
 	{
-		return m_SubMeshes.Count() > 0;
+		return m_pData.IsValid() && m_pData->HasSubMeshes();
 	}
 
-	void SetMaterial(CMaterial* pMaterial)
+	void SetMaterial(CMaterial* pMaterial);
+	void SetMaterial(int32 index, CMaterial* pMaterial);
+	CMaterial* GetMaterial(int32 index) const;
+	int32 GetMaterialCount() const
 	{
-		m_Materials.Assign(pMaterial);
+		return m_Materials.Count();
 	}
 
 	const CUtlVector<CMaterial*>& GetMaterials() const
@@ -130,26 +91,32 @@ public:
 	bool Upload(IRenderer& renderer);
 	void Draw(IRenderer& renderer) const;
 
+	BufferHandle GetVertexBuffer() const
+	{
+		return m_pData.IsValid() ? m_pData->GetVertexBuffer() : 0;
+	}
+
+	BufferHandle GetIndexBuffer() const
+	{
+		return m_pData.IsValid() ? m_pData->GetIndexBuffer() : 0;
+	}
+
 	const CVector3& GetAABBCenter() const WREN_BIND("getAABBCenter")
 	{
-		return m_AABBCenter;
+		return m_pData.IsValid() ? m_pData->GetAABBCenter() : s_ZeroVector;
 	}
+
 	const CVector3& GetAABBExtent() const WREN_BIND("getAABBExtent")
 	{
-		return m_AABBExtent;
+		return m_pData.IsValid() ? m_pData->GetAABBExtent() : s_ZeroVector;
 	}
-
-	BufferHandle m_hVertexBuffer;
-	BufferHandle m_hIndexBuffer;
 private:
-	CVertexLayout m_Layout;
-	CUtlVector<float32> m_Vertices;
-	CUtlVector<uint32> m_Indices;
-	CUtlVector<SubMesh_t> m_SubMeshes;
-	CRefList<CMaterial> m_Materials;
+	static const CVertexLayout s_EmptyLayout;
+	static const CUtlVector<SubMesh_t> s_EmptySubMeshes;
+	static const CVector3 s_ZeroVector;
 
-	CVector3 m_AABBCenter;
-	CVector3 m_AABBExtent;
+	CRef<CMeshData> m_pData;
+	CRefList<CMaterial> m_Materials;
 };
 
 #endif // MESH_H

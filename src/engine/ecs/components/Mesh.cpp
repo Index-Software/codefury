@@ -7,211 +7,129 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mesh.h"
-#include "mathsfury/Vector3.h"
-#include <stdio.h>
-#include <string.h>
 
-bool CMesh::Upload(IRenderer& renderer)
+const CVertexLayout CMesh::s_EmptyLayout;
+const CUtlVector<SubMesh_t> CMesh::s_EmptySubMeshes;
+const CVector3 CMesh::s_ZeroVector(0.0f, 0.0f, 0.0f);
+
+CMesh::CMesh(const CMesh& other) :
+	CEntityComponent(other),
+	m_pData(other.m_pData),
+	m_Materials(other.m_Materials)
 {
-	if (m_hVertexBuffer)
-	{
-		renderer.DestroyBuffer(m_hVertexBuffer);
-		m_hVertexBuffer = 0;
-	}
-
-	if (m_hIndexBuffer)
-	{
-		renderer.DestroyBuffer(m_hIndexBuffer);
-		m_hIndexBuffer = 0;
-	}
-
-	if (m_Vertices.Count() > 0)
-	{
-		uint32 bytes = m_Vertices.Count() * sizeof(float32);
-		m_hVertexBuffer = renderer.CreateVertexBuffer(
-			m_Vertices.Base(),
-			bytes,
-			BufferUsage_t::Static);
-		if (!m_hVertexBuffer)
-		{
-			return false;
-		}
-	}
-
-	if (m_Indices.Count() > 0)
-	{
-		uint32 bytes = m_Indices.Count() * sizeof(uint32);
-		m_hIndexBuffer = renderer.CreateIndexBuffer(
-			m_Indices.Base(),
-			bytes,
-			IndexFormat_t::UInt32,
-			BufferUsage_t::Static);
-		if (!m_hIndexBuffer)
-		{
-			return false;
-		}
-	}
-
-	uint32 stride = m_Layout.GetStride();
-	uint32 floatsPerVertex = (stride > 0) ? (stride / sizeof(float32)) : 3;
-	int32 vertexCount = (floatsPerVertex > 0)
-		? (m_Vertices.Count() / static_cast<int32>(floatsPerVertex))
-		: 0;
-
-	uint32 positionOffset = 0;
-	uint32 positionComponents = 3;
-	const CUtlVector<VertexAttribute_t>& attributes = m_Layout.GetAttributes();
-	for (int32 i = 0; i < attributes.Count(); i++)
-	{
-		const VertexAttribute_t& attribute = attributes[i];
-		if (attribute.m_VertexSemantic != VertexSemantic_t::Position)
-		{
-			continue;
-		}
-
-		positionOffset = attribute.m_Offset / sizeof(float32);
-		switch (attribute.m_Format)
-		{
-			case VertexFormat_t::Float:
-				positionComponents = 1;
-
-				break;
-			case VertexFormat_t::Float2:
-				positionComponents = 2;
-
-				break;
-			case VertexFormat_t::Float3:
-				positionComponents = 3;
-
-				break;
-			case VertexFormat_t::Float4:
-				positionComponents = 4;
-
-				break;
-			default:
-				positionComponents = 0;
-
-				break;
-		}
-
-		break;
-	}
-
-	if (vertexCount > 0 && positionComponents > 0 &&
-		positionOffset + positionComponents <= floatsPerVertex)
-	{
-		CVector3 minPos(
-			m_Vertices[positionOffset],
-			positionComponents > 1 ? m_Vertices[positionOffset + 1] : 0.0f,
-			positionComponents > 2 ? m_Vertices[positionOffset + 2] : 0.0f);
-		CVector3 maxPos = minPos;
-
-		for (int32 i = 1; i < vertexCount; i++)
-		{
-			int32 base = i * static_cast<int32>(floatsPerVertex)
-				+ static_cast<int32>(positionOffset);
-			float32 x = m_Vertices[base];
-			float32 y = positionComponents > 1 ? m_Vertices[base + 1] : 0.0f;
-			float32 z = positionComponents > 2 ? m_Vertices[base + 2] : 0.0f;
-
-			if (x < minPos.m_X)
-			{
-				minPos.m_X = x;
-			}
-			if (y < minPos.m_Y)
-			{
-				minPos.m_Y = y;
-			}
-			if (z < minPos.m_Z)
-			{
-				minPos.m_Z = z;
-			}
-			if (x > maxPos.m_X)
-			{
-				maxPos.m_X = x;
-			}
-			if (y > maxPos.m_Y)
-			{
-				maxPos.m_Y = y;
-			}
-			if (z > maxPos.m_Z)
-			{
-				maxPos.m_Z = z;
-			}
-		}
-
-		m_AABBCenter = CVector3(
-			(minPos.m_X + maxPos.m_X) * 0.5f,
-			(minPos.m_Y + maxPos.m_Y) * 0.5f,
-			(minPos.m_Z + maxPos.m_Z) * 0.5f);
-		m_AABBExtent = CVector3(
-			(maxPos.m_X - minPos.m_X) * 0.5f,
-			(maxPos.m_Y - minPos.m_Y) * 0.5f,
-			(maxPos.m_Z - minPos.m_Z) * 0.5f);
-	}
-
-	return true;
 }
 
-void CMesh::Draw(IRenderer& renderer) const
+CMesh& CMesh::operator=(const CMesh& other)
 {
-	if (!m_hVertexBuffer)
+	m_pData = other.m_pData;
+	m_Materials = other.m_Materials;
+
+	return *this;
+}
+
+void CMesh::SetData(CMeshData* pData)
+{
+	m_pData.Reset(pData);
+	m_Materials.RemoveAll();
+
+	if (!m_pData.IsValid())
 	{
 		return;
 	}
 
-	uint32 stride = m_Layout.GetStride();
-	if (stride == 0)
+	const CUtlVector<SubMesh_t>& subMeshes = m_pData->GetSubMeshes();
+	for (int32 i = 0; i < subMeshes.Count(); i++)
 	{
-		stride = 3 * sizeof(float32);
+		m_Materials.Set(i, CF_NULL);
+	}
+}
+
+void CMesh::SetVertices(const CUtlVector<float32>& verts)
+{
+	if (!m_pData.IsValid())
+	{
+		m_pData = CRef<CMeshData>::Create();
 	}
 
-	renderer.SetVertexBuffer(m_hVertexBuffer, 0, stride, 0, &m_Layout);
+	if (m_pData.IsValid())
+	{
+		m_pData->SetVertices(verts);
+	}
+}
 
+void CMesh::SetIndices(const CUtlVector<uint32>& indices)
+{
+	if (!m_pData.IsValid())
+	{
+		m_pData = CRef<CMeshData>::Create();
+	}
+
+	if (m_pData.IsValid())
+	{
+		m_pData->SetIndices(indices);
+	}
+}
+
+void CMesh::AddSubMesh(
+	uint32 vertexOffset,
+	uint32 vertexCount,
+	uint32 indexOffset,
+	uint32 indexCount,
+	CMaterial* pMaterial)
+{
+	if (!m_pData.IsValid())
+	{
+		m_pData = CRef<CMeshData>::Create();
+		if (!m_pData.IsValid())
+		{
+			return;
+		}
+	}
+
+	const int32 materialSlot = m_pData->GetSubMeshes().Count();
+	m_pData->AddSubMesh(
+		vertexOffset,
+		vertexCount,
+		indexOffset,
+		indexCount,
+		uint32(materialSlot));
+	m_Materials.Set(materialSlot, pMaterial);
+}
+
+void CMesh::SetMaterial(CMaterial* pMaterial)
+{
 	if (HasSubMeshes())
 	{
-		if (m_hIndexBuffer)
+		for (int32 i = 0; i < m_Materials.Count(); i++)
 		{
-			renderer.SetIndexBuffer(m_hIndexBuffer, 0);
-			for (int32 i = 0; i < m_SubMeshes.Count(); i++)
-			{
-				const SubMesh_t& subMesh = m_SubMeshes[i];
-				renderer.DrawIndexed(
-					subMesh.m_IndexCount,
-					subMesh.m_IndexOffset,
-					subMesh.m_VertexOffset);
-			}
-		}
-		else
-		{
-			for (int32 i = 0; i < m_SubMeshes.Count(); i++)
-			{
-				const SubMesh_t& subMesh = m_SubMeshes[i];
-				renderer.Draw(subMesh.m_VertexCount, subMesh.m_VertexOffset);
-			}
+			m_Materials.Set(i, pMaterial);
 		}
 	}
 	else
 	{
-		if (m_hIndexBuffer)
-		{
-			renderer.SetIndexBuffer(m_hIndexBuffer, 0);
-			renderer.DrawIndexed(m_Indices.Count(), 0, 0);
-		}
-		else
-		{
-			uint32 vertexCount = 0;
-			if (stride > 0)
-			{
-				vertexCount = (m_Vertices.Count() * sizeof(float32)) / stride;
-			}
+		m_Materials.Assign(pMaterial);
+	}
+}
 
-			if (vertexCount == 0)
-			{
-				return;
-			}
+void CMesh::SetMaterial(int32 index, CMaterial* pMaterial)
+{
+	m_Materials.Set(index, pMaterial);
+}
 
-			renderer.Draw(vertexCount, 0);
-		}
+CMaterial* CMesh::GetMaterial(int32 index) const
+{
+	return m_Materials.Get(index);
+}
+
+bool CMesh::Upload(IRenderer& renderer)
+{
+	return m_pData.IsValid() && m_pData->Upload(renderer);
+}
+
+void CMesh::Draw(IRenderer& renderer) const
+{
+	if (m_pData.IsValid())
+	{
+		m_pData->Draw(renderer);
 	}
 }

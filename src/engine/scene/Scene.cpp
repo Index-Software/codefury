@@ -154,42 +154,24 @@ void CScene::Update(
 			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
 			for (int32 i = 0; i < subMeshes.Count(); i++)
 			{
-				const SubMesh_t& subMesh = subMeshes[i];
-
-				int32 queue = subMesh.m_pMaterial
-					? subMesh.m_pMaterial->GetRenderQueue()
-					: 0;
 				RenderItem_t item(
 					hID,
 					pMesh,
 					pTransform,
 					sortKey,
 					static_cast<int32>(i));
+				CMaterial* pMaterial = GetMaterialForRenderItem(
+					item,
+					renderer);
+				int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
 				renderQueueManager.AddItem(queue, item);
 			}
 		}
 		else
 		{
-			int32 queue = 0;
-			const CUtlVector<CMaterial*>& materials = pMesh->GetMaterials();
-			CMaterial* pMaterial = materials.IsEmpty() ? CF_NULL : materials[0];
-			if (!pMaterial)
-			{
-				pMesh->SetMaterial(GetDefaultMaterial(&renderer));
-
-				const CUtlVector<CMaterial*>& updatedMaterials =
-					pMesh->GetMaterials();
-				pMaterial = updatedMaterials.IsEmpty()
-					? CF_NULL
-					: updatedMaterials[0];
-			}
-
-			if (pMaterial)
-			{
-				queue = pMaterial->GetRenderQueue();
-			}
-
 			RenderItem_t item(hID, pMesh, pTransform, sortKey, -1);
+			CMaterial* pMaterial = GetMaterialForRenderItem(item, renderer);
+			int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
 			renderQueueManager.AddItem(queue, item);
 		}
 	}
