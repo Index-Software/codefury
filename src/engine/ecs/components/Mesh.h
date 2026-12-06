@@ -117,8 +117,8 @@ private:
 	static const CUtlVector<SubMesh_t> s_EmptySubMeshes;
 	static const CVector3 s_ZeroVector;
 
-	CRef<CModel> m_pData;
 	CRefList<CMaterial> m_Materials;
+	CRef<CModel> m_pData;
 };
 
 #endif // MESH_H

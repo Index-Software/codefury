@@ -11,7 +11,8 @@
 
 #pragma once
 
-#include "renderer/model/ModelData.h"
+struct ModelData_t;
+class CFixedString;
 
 class CModelImporter
 {

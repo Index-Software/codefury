@@ -160,9 +160,7 @@ void CScene::Update(
 					pTransform,
 					sortKey,
 					static_cast<int32>(i));
-				CMaterial* pMaterial = GetMaterialForRenderItem(
-					item,
-					renderer);
+				CMaterial* pMaterial = GetMaterialForRenderItem(item, renderer);
 				int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
 				renderQueueManager.AddItem(queue, item);
 			}

@@ -16,7 +16,7 @@
 
 #if !defined(__BYTE_ORDER__) || !defined(__ORDER_BIG_ENDIAN__)
 #error "The compiler does not define __BYTE_ORDER__"
-#endif
+#endif // !defined(__BYTE_ORDER__) || !defined(__ORDER_BIG_ENDIAN__)
 
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 static const bool s_IsBigEndianHost = true;

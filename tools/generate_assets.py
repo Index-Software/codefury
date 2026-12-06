@@ -91,6 +91,7 @@ class GenerateAssets:
             "-lm",
             "-lpthread",
         ]
+
         self._tool_path.parent.mkdir(parents=True, exist_ok=True)
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0:
@@ -119,6 +120,7 @@ class GenerateAssets:
             parsed = urlparse(uri)
             if parsed.scheme or parsed.netloc:
                 continue
+
             inputs.append(source.parent / unquote(parsed.path))
 
         return inputs

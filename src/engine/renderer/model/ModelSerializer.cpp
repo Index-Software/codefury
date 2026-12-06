@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/model/ModelSerializer.h"
+#include "renderer/model/ModelData.h"
 #include "utils/ByteStream.h"
 #include <string.h>
 
