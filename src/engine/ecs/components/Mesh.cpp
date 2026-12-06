@@ -27,7 +27,7 @@ CMesh& CMesh::operator=(const CMesh& other)
 	return *this;
 }
 
-void CMesh::SetData(CMeshData* pData)
+void CMesh::SetData(CModel* pData)
 {
 	m_pData.Reset(pData);
 	m_Materials.RemoveAll();
@@ -37,10 +37,21 @@ void CMesh::SetData(CMeshData* pData)
 		return;
 	}
 
-	const CUtlVector<SubMesh_t>& subMeshes = m_pData->GetSubMeshes();
-	for (int32 i = 0; i < subMeshes.Count(); i++)
+	int32 slotCount = m_pData->GetSubMeshes().Count();
+	if (m_pData->GetMaterialCount() > slotCount)
 	{
-		m_Materials.Set(i, CF_NULL);
+		slotCount = m_pData->GetMaterialCount();
+	}
+
+	CMaterial* pDefaultMaterial = CF_NULL;
+	if (m_pData->GetMaterialCount() > 0 && m_pData->GetRenderer())
+	{
+		pDefaultMaterial = GetDefaultLitMaterial(m_pData->GetRenderer());
+	}
+
+	for (int32 i = 0; i < slotCount; i++)
+	{
+		m_Materials.Set(i, pDefaultMaterial);
 	}
 }
 
@@ -48,7 +59,7 @@ void CMesh::SetVertices(const CUtlVector<float32>& verts)
 {
 	if (!m_pData.IsValid())
 	{
-		m_pData = CRef<CMeshData>::Create();
+		m_pData = CRef<CModel>::Create();
 	}
 
 	if (m_pData.IsValid())
@@ -61,7 +72,7 @@ void CMesh::SetIndices(const CUtlVector<uint32>& indices)
 {
 	if (!m_pData.IsValid())
 	{
-		m_pData = CRef<CMeshData>::Create();
+		m_pData = CRef<CModel>::Create();
 	}
 
 	if (m_pData.IsValid())
@@ -79,7 +90,7 @@ void CMesh::AddSubMesh(
 {
 	if (!m_pData.IsValid())
 	{
-		m_pData = CRef<CMeshData>::Create();
+		m_pData = CRef<CModel>::Create();
 		if (!m_pData.IsValid())
 		{
 			return;

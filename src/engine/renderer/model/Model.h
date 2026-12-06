@@ -6,15 +6,19 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MESH_DATA_H
-#define MESH_DATA_H
+#ifndef MODEL_H
+#define MODEL_H
 
 #pragma once
 
 #include "renderer/Renderer.h"
+#include "utils/FixedString.h"
 #include "utils/RefCounted.h"
 #include "utils/UtlVector.h"
+#include "WrenBind.h"
 #include "mathsfury/Vector3.h"
+
+struct ModelData_t;
 
 struct SubMesh_t
 {
@@ -48,12 +52,15 @@ struct SubMesh_t
 	}
 };
 
-class CMeshData : public CRefCounted
+class CModel : public CRefCounted
 {
 public:
-	CMeshData();
-	CMeshData(const CVertexLayout& layout);
-	virtual ~CMeshData() CF_OVERRIDE;
+	CModel();
+	CModel(const CVertexLayout& layout);
+	virtual ~CModel() CF_OVERRIDE;
+
+	static CRef<CModel> LoadFromFile(IRenderer* pRenderer, const char* pPath)
+		WREN_BIND_STATIC("loadFromFile(_)");
 
 	void SetVertices(const CUtlVector<float32>& verts);
 	void SetIndices(const CUtlVector<uint32>& indices);
@@ -79,14 +86,27 @@ public:
 		return m_SubMeshes.Count() > 0;
 	}
 
-	const CVector3& GetAABBCenter() const
+	int32 GetMaterialCount() const WREN_BIND("getMaterialCount")
+	{
+		return m_MaterialNames.Count();
+	}
+
+	const char* GetMaterialName(int32 index) const
+		WREN_BIND("getMaterialName(_)");
+
+	const CVector3& GetAABBCenter() const WREN_BIND("getAABBCenter")
 	{
 		return m_AABBCenter;
 	}
 
-	const CVector3& GetAABBExtent() const
+	const CVector3& GetAABBExtent() const WREN_BIND("getAABBExtent")
 	{
 		return m_AABBExtent;
+	}
+
+	IRenderer* GetRenderer() const
+	{
+		return m_pRenderer;
 	}
 
 	BufferHandle GetVertexBuffer() const
@@ -100,17 +120,20 @@ public:
 	}
 
 	bool Upload(IRenderer& renderer);
+	bool UploadModel(IRenderer& renderer, const ModelData_t& model);
 	void Draw(IRenderer& renderer) const;
 private:
+	void ReleaseBuffers();
 	void CalculateBounds();
 
-	CMeshData(const CMeshData&);
-	CMeshData& operator=(const CMeshData&);
+	CModel(const CModel&);
+	CModel& operator=(const CModel&);
 
 	CVertexLayout m_Layout;
 	CUtlVector<float32> m_Vertices;
 	CUtlVector<uint32> m_Indices;
 	CUtlVector<SubMesh_t> m_SubMeshes;
+	CUtlVector<CFixedString> m_MaterialNames;
 	CVector3 m_AABBCenter;
 	CVector3 m_AABBExtent;
 	IRenderer* m_pRenderer;
@@ -118,4 +141,4 @@ private:
 	BufferHandle m_hIndexBuffer;
 };
 
-#endif // MESH_DATA_H
+#endif // MODEL_H

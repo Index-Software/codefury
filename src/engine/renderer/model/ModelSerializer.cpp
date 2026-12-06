@@ -350,7 +350,7 @@ bool CModelSerializer::Serialize(
 	return true;
 }
 
-bool CModelSerializer::Deserialize(
+static bool ParseModel(
 	const CUtlVector<uint8>& bytes,
 	ModelData_t& outData)
 {
@@ -388,16 +388,15 @@ bool CModelSerializer::Deserialize(
 		return false;
 	}
 
-	ModelData_t parsed;
-	parsed.m_Flags = header.m_Flags;
-	parsed.m_VertexLayout = header.m_VertexLayout;
-	parsed.m_VertexStride = header.m_VertexStride;
-	parsed.m_LodCount = header.m_LodCount;
-	parsed.m_Center = header.m_Center;
-	parsed.m_Extent = header.m_Extent;
-	parsed.m_Radius = header.m_Radius;
-	parsed.m_SubMeshes.SetCount(header.m_SubMeshCount);
-	parsed.m_Materials.SetCount(header.m_MaterialCount);
+	outData.m_Flags = header.m_Flags;
+	outData.m_VertexLayout = header.m_VertexLayout;
+	outData.m_VertexStride = header.m_VertexStride;
+	outData.m_LodCount = header.m_LodCount;
+	outData.m_Center = header.m_Center;
+	outData.m_Extent = header.m_Extent;
+	outData.m_Radius = header.m_Radius;
+	outData.m_SubMeshes.SetCount(header.m_SubMeshCount);
+	outData.m_Materials.SetCount(header.m_MaterialCount);
 
 	ByteReader_t reader = { bytes.Base(), bytes.Count(), 0 };
 	if (!reader.Seek(int32(header.m_SubMeshOffset)))
@@ -405,9 +404,9 @@ bool CModelSerializer::Deserialize(
 		return false;
 	}
 
-	for (int32 i = 0; i < parsed.m_SubMeshes.Count(); i++)
+	for (int32 i = 0; i < outData.m_SubMeshes.Count(); i++)
 	{
-		ModelSubMeshData_t& subMesh = parsed.m_SubMeshes[i];
+		ModelSubMeshData_t& subMesh = outData.m_SubMeshes[i];
 		uint16 reserved16;
 		uint32 reserved32;
 		if (!reader.ReadUint32(subMesh.m_FirstIndex) ||
@@ -471,32 +470,49 @@ bool CModelSerializer::Deserialize(
 			return false;
 		}
 
-		parsed.m_Materials[i] = reinterpret_cast<const char*>(
+		outData.m_Materials[i] = reinterpret_cast<const char*>(
 			strings.Base() + relative);
 	}
 
-	parsed.m_Vertices.SetCount(int32(vertexBytes));
+	outData.m_Vertices.SetCount(int32(vertexBytes));
 	if (!reader.Seek(int32(header.m_VertexOffset)) ||
-		!reader.ReadBytes(parsed.m_Vertices.Base(), parsed.m_Vertices.Count()))
+		!reader.ReadBytes(
+			outData.m_Vertices.Base(),
+			outData.m_Vertices.Count()))
 	{
 		return false;
 	}
 
-	parsed.m_Indices.SetCount(int32(indexBytes));
+	outData.m_Indices.SetCount(int32(indexBytes));
 	if (!reader.Seek(int32(header.m_IndexOffset)) ||
-		!reader.ReadBytes(parsed.m_Indices.Base(), parsed.m_Indices.Count()))
+		!reader.ReadBytes(
+			outData.m_Indices.Base(),
+			outData.m_Indices.Count()))
 	{
 		return false;
 	}
 
 	ModelFileLayout_t layout;
-	if (!BuildLayout(parsed, layout) || !MatchesLayout(header, layout) ||
-		!IsValidModel(parsed))
+	if (!BuildLayout(outData, layout) || !MatchesLayout(header, layout) ||
+		!IsValidModel(outData))
 	{
 		return false;
 	}
 
-	outData = parsed;
+	return true;
+}
+
+bool CModelSerializer::Deserialize(
+	const CUtlVector<uint8>& bytes,
+	ModelData_t& outData)
+{
+	outData = ModelData_t();
+	if (!ParseModel(bytes, outData))
+	{
+		outData = ModelData_t();
+
+		return false;
+	}
 
 	return true;
 }

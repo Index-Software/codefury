@@ -13,7 +13,7 @@
 
 #include "../EntityComponent.h"
 #include "WrenBind.h"
-#include "renderer/MeshData.h"
+#include "renderer/model/Model.h"
 #include "renderer/material/Material.h"
 #include "utils/UtlVector.h"
 #include "mathsfury/Vector3.h"
@@ -27,10 +27,10 @@ public:
 
 	CMesh(const CVertexLayout& layout)
 	{
-		SetData(CRef<CMeshData>::Create(layout).Get());
+		SetData(CRef<CModel>::Create(layout).Get());
 	}
 
-	CMesh(CMeshData* pData)
+	CMesh(CModel* pData) WREN_CONSTRUCTOR("init new(_)")
 	{
 		SetData(pData);
 	}
@@ -43,9 +43,9 @@ public:
 		return "CMesh";
 	}
 
-	void SetData(CMeshData* pData);
+	void SetData(CModel* pData);
 
-	CMeshData* GetData() const
+	CModel* GetData() const
 	{
 		return m_pData.Get();
 	}
@@ -75,10 +75,12 @@ public:
 		return m_pData.IsValid() && m_pData->HasSubMeshes();
 	}
 
-	void SetMaterial(CMaterial* pMaterial);
-	void SetMaterial(int32 index, CMaterial* pMaterial);
+	void SetMaterial(CMaterial* pMaterial) WREN_BIND("setMaterial(_)");
+	void SetMaterial(
+		int32 index,
+		CMaterial* pMaterial) WREN_BIND("setMaterial(_,_)");
 	CMaterial* GetMaterial(int32 index) const;
-	int32 GetMaterialCount() const
+	int32 GetMaterialCount() const WREN_BIND("getMaterialCount")
 	{
 		return m_Materials.Count();
 	}
@@ -115,7 +117,7 @@ private:
 	static const CUtlVector<SubMesh_t> s_EmptySubMeshes;
 	static const CVector3 s_ZeroVector;
 
-	CRef<CMeshData> m_pData;
+	CRef<CModel> m_pData;
 	CRefList<CMaterial> m_Materials;
 };
 

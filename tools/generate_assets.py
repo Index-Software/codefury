@@ -167,10 +167,15 @@ class GenerateAssets:
             if not self._build_tool():
                 return False
 
-        return self.import_directory(
+        if not self.import_directory(
             self._project_root / "content" / "engine" / "assets",
             self._project_root / "build" / "imported",
-        )
+        ):
+            return False
+
+        print("Asset import completed")
+
+        return True
 
 
 def main() -> int:

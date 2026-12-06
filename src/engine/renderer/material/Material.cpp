@@ -262,7 +262,33 @@ CMaterial* GetDefaultMaterial(IRenderer* pRenderer)
 	return s_pDefaultMaterial.Get();
 }
 
+static CRef<CMaterial> s_pDefaultLitMaterial;
+
+CMaterial* GetDefaultLitMaterial(IRenderer* pRenderer)
+{
+	if (!s_pDefaultLitMaterial.IsValid())
+	{
+		CRef<CMaterial> material = CRef<CMaterial>::Create(pRenderer);
+		if (!material.IsValid())
+		{
+			return CF_NULL;
+		}
+
+		material->SetShader("lighting/Lit");
+		if (material->GetShader().IsValid())
+		{
+			material->SetFloat("Smoothness", 0.5f);
+			material->SetFloat("Metallic", 0.0f);
+		}
+
+		s_pDefaultLitMaterial = material;
+	}
+
+	return s_pDefaultLitMaterial.Get();
+}
+
 void ReleaseDefaultMaterial()
 {
 	s_pDefaultMaterial.Reset();
+	s_pDefaultLitMaterial.Reset();
 }

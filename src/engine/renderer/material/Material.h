@@ -87,6 +87,7 @@ private:
 };
 
 CMaterial* GetDefaultMaterial(IRenderer* pRenderer);
+CMaterial* GetDefaultLitMaterial(IRenderer* pRenderer);
 void ReleaseDefaultMaterial();
 
 #endif // MATERIAL_H

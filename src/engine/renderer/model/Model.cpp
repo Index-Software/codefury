@@ -6,16 +6,46 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "renderer/MeshData.h"
+#include "renderer/model/Model.h"
+#include "renderer/model/ModelCache.h"
+#include "renderer/model/ModelData.h"
 
-CMeshData::CMeshData() :
+static CVertexLayout BuildStaticModelLayout()
+{
+	CVertexLayout layout;
+	layout.AddAttribute(
+		"position",
+		uint32(VertexFormat_t::Float3),
+		0,
+		VertexSemantic_t::Position);
+	layout.AddAttribute(
+		"texCoord",
+		uint32(VertexFormat_t::Half2),
+		20,
+		VertexSemantic_t::TexCoord0);
+	layout.AddAttribute(
+		"normal",
+		uint32(VertexFormat_t::Short4_Norm),
+		12,
+		VertexSemantic_t::Normal);
+	layout.AddAttribute(
+		"color",
+		uint32(VertexFormat_t::UByte4_Norm),
+		24,
+		VertexSemantic_t::Color0);
+	layout.SetStride(s_ModelStaticStride);
+
+	return layout;
+}
+
+CModel::CModel() :
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
 	m_hIndexBuffer(0)
 {
 }
 
-CMeshData::CMeshData(const CVertexLayout& layout) :
+CModel::CModel(const CVertexLayout& layout) :
 	m_Layout(layout),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
@@ -23,33 +53,29 @@ CMeshData::CMeshData(const CVertexLayout& layout) :
 {
 }
 
-CMeshData::~CMeshData()
+CModel::~CModel()
 {
-	if (m_pRenderer)
-	{
-		if (m_hVertexBuffer)
-		{
-			m_pRenderer->DestroyBuffer(m_hVertexBuffer);
-		}
-
-		if (m_hIndexBuffer)
-		{
-			m_pRenderer->DestroyBuffer(m_hIndexBuffer);
-		}
-	}
+	ReleaseBuffers();
 }
 
-void CMeshData::SetVertices(const CUtlVector<float32>& verts)
+CRef<CModel> CModel::LoadFromFile(
+	IRenderer* pRenderer,
+	const char* pPath)
+{
+	return CModelCache::LoadFromFile(pRenderer, pPath);
+}
+
+void CModel::SetVertices(const CUtlVector<float32>& verts)
 {
 	m_Vertices = verts;
 }
 
-void CMeshData::SetIndices(const CUtlVector<uint32>& indices)
+void CModel::SetIndices(const CUtlVector<uint32>& indices)
 {
 	m_Indices = indices;
 }
 
-void CMeshData::AddSubMesh(
+void CModel::AddSubMesh(
 	uint32 vertexOffset,
 	uint32 vertexCount,
 	uint32 indexOffset,
@@ -65,19 +91,19 @@ void CMeshData::AddSubMesh(
 			materialSlot));
 }
 
-bool CMeshData::Upload(IRenderer& renderer)
+const char* CModel::GetMaterialName(int32 index) const
 {
-	if (m_pRenderer && m_hVertexBuffer)
+	if (index < 0 || index >= m_MaterialNames.Count())
 	{
-		m_pRenderer->DestroyBuffer(m_hVertexBuffer);
-		m_hVertexBuffer = 0;
+		return "";
 	}
 
-	if (m_pRenderer && m_hIndexBuffer)
-	{
-		m_pRenderer->DestroyBuffer(m_hIndexBuffer);
-		m_hIndexBuffer = 0;
-	}
+	return m_MaterialNames[index].c_str();
+}
+
+bool CModel::Upload(IRenderer& renderer)
+{
+	ReleaseBuffers();
 
 	m_pRenderer = &renderer;
 
@@ -113,7 +139,54 @@ bool CMeshData::Upload(IRenderer& renderer)
 	return true;
 }
 
-void CMeshData::Draw(IRenderer& renderer) const
+bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
+{
+	ReleaseBuffers();
+
+	m_pRenderer = &renderer;
+
+	m_hVertexBuffer = renderer.CreateVertexBuffer(
+		model.m_Vertices.Base(),
+		uint32(model.m_Vertices.Count()),
+		BufferUsage_t::Static);
+	if (!m_hVertexBuffer)
+	{
+		return false;
+	}
+
+	m_hIndexBuffer = renderer.CreateIndexBuffer(
+		model.m_Indices.Base(),
+		uint32(model.m_Indices.Count()),
+		IndexFormat_t::UInt16,
+		BufferUsage_t::Static);
+	if (!m_hIndexBuffer)
+	{
+		ReleaseBuffers();
+
+		return false;
+	}
+
+	m_Layout = BuildStaticModelLayout();
+	m_AABBCenter = model.m_Center;
+	m_AABBExtent = model.m_Extent;
+	m_MaterialNames = model.m_Materials;
+
+	m_SubMeshes.RemoveAll();
+	for (int32 i = 0; i < model.m_SubMeshes.Count(); i++)
+	{
+		const ModelSubMeshData_t& subMesh = model.m_SubMeshes[i];
+		AddSubMesh(
+			subMesh.m_BaseVertex,
+			subMesh.m_VertexCount,
+			subMesh.m_FirstIndex,
+			subMesh.m_IndexCount,
+			subMesh.m_Material);
+	}
+
+	return true;
+}
+
+void CModel::Draw(IRenderer& renderer) const
 {
 	if (!m_hVertexBuffer)
 	{
@@ -176,7 +249,27 @@ void CMeshData::Draw(IRenderer& renderer) const
 	}
 }
 
-void CMeshData::CalculateBounds()
+void CModel::ReleaseBuffers()
+{
+	if (!m_pRenderer)
+	{
+		return;
+	}
+
+	if (m_hVertexBuffer)
+	{
+		m_pRenderer->DestroyBuffer(m_hVertexBuffer);
+		m_hVertexBuffer = 0;
+	}
+
+	if (m_hIndexBuffer)
+	{
+		m_pRenderer->DestroyBuffer(m_hIndexBuffer);
+		m_hIndexBuffer = 0;
+	}
+}
+
+void CModel::CalculateBounds()
 {
 	uint32 stride = m_Layout.GetStride();
 	uint32 floatsPerVertex = (stride > 0) ? (stride / sizeof(float32)) : 3;

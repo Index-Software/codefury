@@ -141,6 +141,11 @@ class BuildContent:
             (content_dir / "scripts", Path("scripts"), None),
         ]
 
+        copies.extend(
+            (directory, Path("assets"), ignore_sources)
+            for directory in self._extra_asset_dirs
+        )
+
         for src, dst, ignore in copies:
             if src.is_dir():
                 shutil.copytree(

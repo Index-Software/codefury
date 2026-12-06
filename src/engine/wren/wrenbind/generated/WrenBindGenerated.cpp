@@ -35,6 +35,8 @@
 #include "config/ConfigVar.h"
 #include "config/Console.h"
 #include "renderer/MeshBuilder.h"
+#include "renderer/model/Model.h"
+#include "renderer/model/ModelCache.h"
 #include "wren/bindings/CColor.h"
 #include "wren/bindings/CVector2.h"
 #include "wren/bindings/CVector3.h"
@@ -502,6 +504,55 @@ static void WrenBindForward_CMaterial_flushProperties_0param(WrenVM* pVM)
 static void WrenBindForward_CMaterial_getProperties_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CUtlMap<CFixedString, MaterialProperty_t> >::Set(pVM, static_cast<CMaterial*>(HandleToPtr(GetForeign(pVM, 0)))->GetProperties());
+}
+
+static void WrenBindForward_CModel_loadFromFile_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CRef<CModel> >::Set(pVM, CModel::LoadFromFile(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_CModel_getMaterialCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaterialCount()));
+}
+
+static void WrenBindForward_CModel_getMaterialName_1param(WrenVM* pVM)
+{
+	wrenSetSlotString(pVM, 0, static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaterialName(static_cast<int32>(wrenGetSlotDouble(pVM, 1))));
+}
+
+static void WrenBindForward_CModel_getAABBCenter_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetAABBCenter());
+}
+
+static void WrenBindForward_CModel_getAABBExtent_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetAABBExtent());
+}
+
+static void WrenBindForward_CMesh_init_new_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	void* pMem = CWrenBindAllocator<CMesh>::Alloc(sizeof(CMesh));
+	*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0)) = PtrToHandle(new(pMem) CMesh(static_cast<CModel*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
+static void WrenBindForward_CMesh_setMaterial_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CMesh*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+}
+
+static void WrenBindForward_CMesh_setMaterial_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CMesh*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<int32>(wrenGetSlotDouble(pVM, 1)), static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2)))));
+}
+
+static void WrenBindForward_CMesh_getMaterialCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CMesh*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaterialCount()));
 }
 
 static void WrenBindForward_CMesh_getAABBCenter_0param(WrenVM* pVM)
@@ -1286,6 +1337,18 @@ static void WrenBindForward_CMeshBuilder_createPlane_5param(WrenVM* pVM)
 	CWrenBindArg<CRef<CMesh> >::Set(pVM, CMeshBuilder::CreatePlane(CWrenBindSingleton<IRenderer>::s_pInstance, static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), ( *static_cast<CColor*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3))))), static_cast<FaceOrientation_t::Enum>(static_cast<int32>(wrenGetSlotDouble(pVM, 4))), static_cast<int32>(wrenGetSlotDouble(pVM, 5))));
 }
 
+static void WrenBindForward_CModelCache_release_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CModelCache::Release(static_cast<CModel*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+}
+
+static void WrenBindForward_CModelCache_releaseUnused_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	CModelCache::ReleaseUnused();
+}
+
 static void WrenBindForward_CColor_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2032,6 +2095,15 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMaterial", "setVector(_,_)", WrenBindForward_CMaterial_setVector_2param, false),
 	BIND("CMaterial", "flushProperties()", WrenBindForward_CMaterial_flushProperties_0param, false),
 	BIND("CMaterial", "getProperties", WrenBindForward_CMaterial_getProperties_0param, false),
+	BIND("CModel", "loadFromFile(_)", WrenBindForward_CModel_loadFromFile_1param, true),
+	BIND("CModel", "getMaterialCount", WrenBindForward_CModel_getMaterialCount_0param, false),
+	BIND("CModel", "getMaterialName(_)", WrenBindForward_CModel_getMaterialName_1param, false),
+	BIND("CModel", "getAABBCenter", WrenBindForward_CModel_getAABBCenter_0param, false),
+	BIND("CModel", "getAABBExtent", WrenBindForward_CModel_getAABBExtent_0param, false),
+	BIND("CMesh", "init new(_)", WrenBindForward_CMesh_init_new_1param, false),
+	BIND("CMesh", "setMaterial(_)", WrenBindForward_CMesh_setMaterial_1param, false),
+	BIND("CMesh", "setMaterial(_,_)", WrenBindForward_CMesh_setMaterial_2param, false),
+	BIND("CMesh", "getMaterialCount", WrenBindForward_CMesh_getMaterialCount_0param, false),
 	BIND("CMesh", "getAABBCenter", WrenBindForward_CMesh_getAABBCenter_0param, false),
 	BIND("CMesh", "getAABBExtent", WrenBindForward_CMesh_getAABBExtent_0param, false),
 	BIND("CTransform", "init new()", WrenBindForward_CTransform_init_new_0param, false),
@@ -2180,6 +2252,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMeshBuilder", "createCube(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createCube_5param, true),
 	BIND("CMeshBuilder", "createSphere(_,_,_,_,_,_)", WrenBindForward_CMeshBuilder_createSphere_6param, true),
 	BIND("CMeshBuilder", "createPlane(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createPlane_5param, true),
+	BIND("CModelCache", "release(_)", WrenBindForward_CModelCache_release_1param, true),
+	BIND("CModelCache", "releaseUnused()", WrenBindForward_CModelCache_releaseUnused_0param, true),
 	BIND("CColor", "init new()", WrenBindForward_CColor_init_new_0param, false),
 	BIND("CColor", "init new(_,_,_,_)", WrenBindForward_CColor_init_new_4param, false),
 	BIND("CColor", "r", WrenBindForward_CColor_r_0param, false),
@@ -2551,6 +2625,32 @@ static void s_Fini_CMeshBuilder(void* pData)
 	(void)pHandle;
 }
 
+static void s_Alloc_CModel(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CModel(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	if (*pHandle)
+	{
+		CModel* p = static_cast<CModel*>(HandleToPtr(*pHandle));
+		CWrenBindAllocator<CModel>::Free(p);
+	}
+}
+
+static void s_Alloc_CModelCache(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CModelCache(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
+}
+
 static void s_Alloc_CRenderQueueManager(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -2802,6 +2902,7 @@ static CWrenBindClass s_Class_CLight("engine/ecs/components/light", "CLight");
 static CWrenBindClass s_Class_CMaterial("engine/renderer/material", "CMaterial");
 static CWrenBindClass s_Class_CMatrix4("engine/maths/matrix4", "CMatrix4");
 static CWrenBindClass s_Class_CMesh("engine/ecs/components/mesh", "CMesh");
+static CWrenBindClass s_Class_CModel("engine/renderer/model/model", "CModel");
 static CWrenBindClass s_Class_CShader("engine/renderer/shader", "CShader");
 static CWrenBindClass s_Class_CSkybox("engine/renderer/skybox", "CSkybox");
 static CWrenBindClass s_Class_CTexture("engine/renderer/texture", "CTexture");
@@ -2818,6 +2919,7 @@ CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
 	&s_Class_CMaterial,
 	&s_Class_CMatrix4,
 	&s_Class_CMesh,
+	&s_Class_CModel,
 	&s_Class_CShader,
 	&s_Class_CSkybox,
 	&s_Class_CTexture,
@@ -2838,6 +2940,7 @@ void CWrenBind::RegisterClasses()
 	CWrenBindClassOf<CMaterial>::s_pClass = &s_Class_CMaterial;
 	CWrenBindClassOf<CMatrix4>::s_pClass = &s_Class_CMatrix4;
 	CWrenBindClassOf<CMesh>::s_pClass = &s_Class_CMesh;
+	CWrenBindClassOf<CModel>::s_pClass = &s_Class_CModel;
 	CWrenBindClassOf<CShader>::s_pClass = &s_Class_CShader;
 	CWrenBindClassOf<CSkybox>::s_pClass = &s_Class_CSkybox;
 	CWrenBindClassOf<CTexture>::s_pClass = &s_Class_CTexture;
@@ -2981,6 +3084,20 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CMeshBuilder;
 		methods.finalize = s_Fini_CMeshBuilder;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CModel") == 0)
+	{
+		methods.allocate = s_Alloc_CModel;
+		methods.finalize = s_Fini_CModel;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CModelCache") == 0)
+	{
+		methods.allocate = s_Alloc_CModelCache;
+		methods.finalize = s_Fini_CModelCache;
 
 		return methods;
 	}

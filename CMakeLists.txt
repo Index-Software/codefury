@@ -55,7 +55,8 @@ set(ENGINE_SRCS
 	src/engine/renderer/shader/Shader.cpp
 	src/engine/renderer/Skybox.cpp
 	src/engine/renderer/MeshBuilder.cpp
-	src/engine/renderer/MeshData.cpp
+	src/engine/renderer/model/Model.cpp
+	src/engine/renderer/model/ModelCache.cpp
 	src/engine/renderer/model/ModelSerializer.cpp
 	src/engine/renderer/passes/MainLightShadowPass.cpp
 	src/engine/renderer/passes/PointLightShadowPass.cpp
@@ -126,6 +127,8 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/config/ConfigVar.h
 	${CMAKE_SOURCE_DIR}/src/engine/config/Console.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/MeshBuilder.h
+	${CMAKE_SOURCE_DIR}/src/engine/renderer/model/Model.h
+	${CMAKE_SOURCE_DIR}/src/engine/renderer/model/ModelCache.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CColor.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector2.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector3.h

@@ -43,6 +43,11 @@ public:
 		m_Refs++;
 	}
 
+	uint32 GetRefCount() const
+	{
+		return m_Refs;
+	}
+
 	void Release()
 	{
 		m_Refs--;
