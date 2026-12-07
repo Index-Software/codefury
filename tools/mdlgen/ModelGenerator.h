@@ -6,21 +6,21 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef MODEL_IMPORTER_H
-#define MODEL_IMPORTER_H
+#ifndef MODEL_GENERATOR_H
+#define MODEL_GENERATOR_H
 
 #pragma once
 
 struct ModelData_t;
 class CFixedString;
 
-class CModelImporter
+class CModelGenerator
 {
 public:
-	static bool Import(
+	static bool Generate(
 		const char* pPath,
 		ModelData_t& outData,
 		CFixedString& outError);
 };
 
-#endif // MODEL_IMPORTER_H
+#endif // MODEL_GENERATOR_H

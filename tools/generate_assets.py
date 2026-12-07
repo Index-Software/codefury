@@ -15,7 +15,7 @@ MODEL_SUFFIXES = (".glb", ".gltf")
 class GenerateAssets:
     def __init__(self, project_root: Path) -> None:
         self._project_root: Path = project_root
-        self._tool_dir: Path = project_root / "tools" / "assetimport"
+        self._tool_dir: Path = project_root / "tools" / "mdlgen"
         self._model_dir: Path = (
             project_root / "src" / "engine" / "renderer" / "model"
         )
@@ -25,7 +25,7 @@ class GenerateAssets:
         self._gcmgl_utils_dir: Path = (
             project_root / "thirdparty" / "gcmgl" / "src" / "utils"
         )
-        self._tool_path: Path = project_root / "build" / "tools" / "assetimport"
+        self._tool_path: Path = project_root / "build" / "tools" / "mdlgen"
 
     def _get_tool_sources(self) -> list[Path]:
         return [
@@ -95,7 +95,7 @@ class GenerateAssets:
         self._tool_path.parent.mkdir(parents=True, exist_ok=True)
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode != 0:
-            print("[ERROR] Failed to build assetimport")
+            print("[ERROR] Failed to build mdlgen")
             print(result.stdout + result.stderr)
 
             return False
@@ -125,7 +125,7 @@ class GenerateAssets:
 
         return inputs
 
-    def import_directory(self, src_dir: Path, dst_dir: Path) -> bool:
+    def generate_directory(self, src_dir: Path, dst_dir: Path) -> bool:
         if not src_dir.is_dir():
             return True
 
@@ -147,13 +147,13 @@ class GenerateAssets:
             temporary = output.with_suffix(".mdl.tmp")
             temporary.unlink(missing_ok=True)
             result = subprocess.run(
-                [str(self._tool_path), "model", str(source), str(temporary)],
+                [str(self._tool_path), str(source), str(temporary)],
                 capture_output=True,
                 text=True,
             )
             if result.returncode != 0:
                 temporary.unlink(missing_ok=True)
-                print(f"[ERROR] Failed to import {source}")
+                print(f"[ERROR] Failed to generate {source}")
                 print(result.stdout + result.stderr)
 
                 return False
@@ -165,17 +165,17 @@ class GenerateAssets:
 
     def run(self) -> bool:
         if is_outdated([self._tool_path], self._get_tool_inputs()):
-            print("Building assetimport...")
+            print("Building mdlgen...")
             if not self._build_tool():
                 return False
 
-        if not self.import_directory(
+        if not self.generate_directory(
             self._project_root / "content" / "engine" / "assets",
             self._project_root / "build" / "imported",
         ):
             return False
 
-        print("Asset import completed")
+        print("Asset generation completed")
 
         return True
 

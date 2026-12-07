@@ -6,8 +6,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "ModelImporter.h"
+#include "ModelGenerator.h"
 #include "renderer/model/ModelData.h"
+#include "renderer/model/ModelSerializer.h"
+#include <filesystem>
 #include <float.h>
 #include <math.h>
 #include <stddef.h>
@@ -22,7 +24,7 @@ static const uint32 s_InvalidVertex = 0xffffffff;
 static const uint32 s_MaxChunkVertices = 65536;
 static const float32 s_MaxHalfFloat = 65504.0f;
 
-struct ImportedVertex_t
+struct GeneratedVertex_t
 {
 	float32 m_Position[3];
 	int16 m_Normal[4];
@@ -30,12 +32,14 @@ struct ImportedVertex_t
 	uint8 m_Color[4];
 };
 
-static_assert(sizeof(ImportedVertex_t) == s_ModelStaticStride, "Vertex stride");
-static_assert(offsetof(ImportedVertex_t, m_Normal) == 12, "Normal offset");
-static_assert(offsetof(ImportedVertex_t, m_UV) == 20, "UV offset");
-static_assert(offsetof(ImportedVertex_t, m_Color) == 24, "Color offset");
+static_assert(
+	sizeof(GeneratedVertex_t) == s_ModelStaticStride,
+	"Vertex stride");
+static_assert(offsetof(GeneratedVertex_t, m_Normal) == 12, "Normal offset");
+static_assert(offsetof(GeneratedVertex_t, m_UV) == 20, "UV offset");
+static_assert(offsetof(GeneratedVertex_t, m_Color) == 24, "Color offset");
 
-struct ImportContext_t
+struct GenerateContext_t
 {
 	ModelData_t m_Model;
 	CFixedString m_Error;
@@ -66,7 +70,7 @@ struct CgltfDataGuard_t
 	}
 };
 
-static bool Fail(ImportContext_t& context, const char* pReason)
+static bool Fail(GenerateContext_t& context, const char* pReason)
 {
 	context.m_Error = pReason;
 
@@ -74,7 +78,7 @@ static bool Fail(ImportContext_t& context, const char* pReason)
 }
 
 static bool FailNode(
-	ImportContext_t& context,
+	GenerateContext_t& context,
 	const cgltf_node* pNode,
 	const char* pReason)
 {
@@ -91,7 +95,7 @@ static bool FailNode(
 }
 
 static bool FailResult(
-	ImportContext_t& context,
+	GenerateContext_t& context,
 	const char* pOperation,
 	cgltf_result result)
 {
@@ -102,7 +106,7 @@ static bool FailResult(
 	return false;
 }
 
-static bool ReturnError(ImportContext_t& context, CFixedString& outError)
+static bool ReturnError(GenerateContext_t& context, CFixedString& outError)
 {
 	outError = context.m_Error;
 
@@ -265,7 +269,7 @@ static void GetBaseColor(
 }
 
 static bool GetMaterialSlot(
-	ImportContext_t& context,
+	GenerateContext_t& context,
 	const cgltf_material* pMaterial,
 	uint16& outSlot)
 {
@@ -292,7 +296,7 @@ static bool GetMaterialSlot(
 }
 
 static void OptimizePrimitive(
-	CUtlVector<ImportedVertex_t>& vertices,
+	CUtlVector<GeneratedVertex_t>& vertices,
 	CUtlVector<uint32>& indices)
 {
 	CUtlVector<uint32> remap;
@@ -303,15 +307,15 @@ static void OptimizePrimitive(
 		size_t(indices.Count()),
 		vertices.Base(),
 		size_t(vertices.Count()),
-		sizeof(ImportedVertex_t));
+		sizeof(GeneratedVertex_t));
 
-	CUtlVector<ImportedVertex_t> welded;
+	CUtlVector<GeneratedVertex_t> welded;
 	welded.SetCount(int32(uniqueCount));
 	meshopt_remapVertexBuffer(
 		welded.Base(),
 		vertices.Base(),
 		size_t(vertices.Count()),
-		sizeof(ImportedVertex_t),
+		sizeof(GeneratedVertex_t),
 		remap.Base());
 
 	CUtlVector<uint32> remappedIndices;
@@ -338,10 +342,10 @@ static void OptimizePrimitive(
 		size_t(cacheIndices.Count()),
 		&welded[0].m_Position[0],
 		uniqueCount,
-		sizeof(ImportedVertex_t),
+		sizeof(GeneratedVertex_t),
 		1.05f);
 
-	CUtlVector<ImportedVertex_t> fetched;
+	CUtlVector<GeneratedVertex_t> fetched;
 	fetched.SetCount(int32(uniqueCount));
 	const size_t fetchedCount = meshopt_optimizeVertexFetch(
 		fetched.Base(),
@@ -349,7 +353,7 @@ static void OptimizePrimitive(
 		size_t(overdrawIndices.Count()),
 		welded.Base(),
 		uniqueCount,
-		sizeof(ImportedVertex_t));
+		sizeof(GeneratedVertex_t));
 	fetched.SetCount(int32(fetchedCount));
 
 	vertices = fetched;
@@ -378,7 +382,7 @@ static uint32 ReadUint32(const uint8* pData)
 		(uint32(pData[3]) << 24);
 }
 
-static void AppendVertex(ModelData_t& model, const ImportedVertex_t& vertex)
+static void AppendVertex(ModelData_t& model, const GeneratedVertex_t& vertex)
 {
 	const int32 offset = model.m_Vertices.Count();
 	model.m_Vertices.SetCount(offset + s_ModelStaticStride);
@@ -425,7 +429,7 @@ static void ReadPosition(
 }
 
 static void UpdateBounds(
-	const ImportedVertex_t& vertex,
+	const GeneratedVertex_t& vertex,
 	CVector3& outMinPosition,
 	CVector3& outMaxPosition)
 {
@@ -456,8 +460,8 @@ static void ResetChunk(Chunk_t& chunk)
 }
 
 static bool EmitChunk(
-	ImportContext_t& context,
-	const CUtlVector<ImportedVertex_t>& vertices,
+	GenerateContext_t& context,
+	const CUtlVector<GeneratedVertex_t>& vertices,
 	Chunk_t& chunk,
 	uint16 materialSlot)
 {
@@ -488,7 +492,7 @@ static bool EmitChunk(
 	subMesh.m_VertexCount = uint32(chunk.m_OldVertices.Count());
 	subMesh.m_Material = materialSlot;
 
-	const ImportedVertex_t& first = vertices[chunk.m_OldVertices[0]];
+	const GeneratedVertex_t& first = vertices[chunk.m_OldVertices[0]];
 	for (int32 i = 0; i < 3; i++)
 	{
 		subMesh.m_Center[i] = first.m_Position[i];
@@ -497,7 +501,7 @@ static bool EmitChunk(
 
 	for (int32 i = 0; i < chunk.m_OldVertices.Count(); i++)
 	{
-		const ImportedVertex_t& vertex = vertices[chunk.m_OldVertices[i]];
+		const GeneratedVertex_t& vertex = vertices[chunk.m_OldVertices[i]];
 		UpdateBounds(vertex, subMesh.m_Center, subMesh.m_Extent);
 		AppendVertex(model, vertex);
 	}
@@ -522,8 +526,8 @@ static bool EmitChunk(
 }
 
 static bool EmitPrimitive(
-	ImportContext_t& context,
-	const CUtlVector<ImportedVertex_t>& vertices,
+	GenerateContext_t& context,
+	const CUtlVector<GeneratedVertex_t>& vertices,
 	const CUtlVector<uint32>& indices,
 	uint16 materialSlot)
 {
@@ -575,8 +579,8 @@ static bool EmitPrimitive(
 	return EmitChunk(context, vertices, chunk, materialSlot);
 }
 
-static bool ImportPrimitive(
-	ImportContext_t& context,
+static bool GeneratePrimitive(
+	GenerateContext_t& context,
 	const cgltf_node* pNode,
 	const cgltf_primitive& primitive,
 	const float32* pWorldMatrix,
@@ -665,11 +669,11 @@ static bool ImportPrimitive(
 		}
 	}
 
-	CUtlVector<ImportedVertex_t> vertices;
+	CUtlVector<GeneratedVertex_t> vertices;
 	vertices.SetCount(int32(pPositions->count));
 	for (int32 i = 0; i < vertices.Count(); i++)
 	{
-		ImportedVertex_t& vertex = vertices[i];
+		GeneratedVertex_t& vertex = vertices[i];
 		TransformPosition(pWorldMatrix, &positions[i * 3], vertex.m_Position);
 		for (int32 j = 0; j < 3; j++)
 		{
@@ -803,8 +807,8 @@ static bool ImportPrimitive(
 	return EmitPrimitive(context, vertices, filtered, materialSlot);
 }
 
-static bool ImportNode(
-	ImportContext_t& context,
+static bool GenerateNode(
+	GenerateContext_t& context,
 	const cgltf_node* pNode,
 	int32 depth)
 {
@@ -841,7 +845,7 @@ static bool ImportNode(
 
 		for (cgltf_size i = 0; i < pNode->mesh->primitives_count; i++)
 		{
-			if (!ImportPrimitive(
+			if (!GeneratePrimitive(
 				context,
 				pNode,
 				pNode->mesh->primitives[i],
@@ -856,7 +860,7 @@ static bool ImportNode(
 
 	for (cgltf_size i = 0; i < pNode->children_count; i++)
 	{
-		if (!ImportNode(context, pNode->children[i], depth + 1))
+		if (!GenerateNode(context, pNode->children[i], depth + 1))
 		{
 			return false;
 		}
@@ -865,13 +869,13 @@ static bool ImportNode(
 	return true;
 }
 
-static bool FinalizeBounds(ImportContext_t& context)
+static bool FinalizeBounds(GenerateContext_t& context)
 {
 	ModelData_t& model = context.m_Model;
 	const uint32 vertexCount = model.GetVertexCount();
 	if (vertexCount == 0 || model.m_SubMeshes.IsEmpty())
 	{
-		return Fail(context, "no triangles were imported");
+		return Fail(context, "no triangles were generated");
 	}
 
 	float32 position[3];
@@ -915,12 +919,12 @@ static bool FinalizeBounds(ImportContext_t& context)
 	return true;
 }
 
-bool CModelImporter::Import(
+bool CModelGenerator::Generate(
 	const char* pPath,
 	ModelData_t& outData,
 	CFixedString& outError)
 {
-	ImportContext_t context;
+	GenerateContext_t context;
 	if (!pPath || !pPath[0])
 	{
 		outError = "missing input path";
@@ -970,7 +974,7 @@ bool CModelImporter::Import(
 	{
 		for (cgltf_size i = 0; i < pScene->nodes_count; i++)
 		{
-			if (!ImportNode(context, pScene->nodes[i], 0))
+			if (!GenerateNode(context, pScene->nodes[i], 0))
 			{
 				outError = context.m_Error;
 
@@ -983,7 +987,7 @@ bool CModelImporter::Import(
 		for (cgltf_size i = 0; i < data.m_pData->nodes_count; i++)
 		{
 			const cgltf_node* pNode = &data.m_pData->nodes[i];
-			if (!pNode->parent && !ImportNode(context, pNode, 0))
+			if (!pNode->parent && !GenerateNode(context, pNode, 0))
 			{
 				outError = context.m_Error;
 
@@ -1002,4 +1006,203 @@ bool CModelImporter::Import(
 	outData = context.m_Model;
 
 	return true;
+}
+
+static bool ReadFile(const char* pPath, CUtlVector<uint8>& outBytes)
+{
+	FILE* pFile = fopen(pPath, "rb");
+	if (!pFile)
+	{
+		return false;
+	}
+
+	if (fseek(pFile, 0, SEEK_END) != 0)
+	{
+		fclose(pFile);
+
+		return false;
+	}
+
+	const long size = ftell(pFile);
+	if (size <= 0 || size > 0x7fffffff || fseek(pFile, 0, SEEK_SET) != 0)
+	{
+		fclose(pFile);
+
+		return false;
+	}
+
+	outBytes.SetCount(int32(size));
+	const bool isRead = fread(
+		outBytes.Base(),
+		1,
+		size_t(size),
+		pFile) == size_t(size);
+	fclose(pFile);
+
+	return isRead;
+}
+
+static bool WriteFile(const char* pPath, const CUtlVector<uint8>& bytes)
+{
+	std::filesystem::path outputPath(pPath);
+	std::error_code error;
+	if (outputPath.has_parent_path())
+	{
+		std::filesystem::create_directories(outputPath.parent_path(), error);
+		if (error)
+		{
+			return false;
+		}
+	}
+
+	FILE* pFile = fopen(pPath, "wb");
+	if (!pFile)
+	{
+		return false;
+	}
+
+	const bool isWritten = fwrite(
+		bytes.Base(),
+		1,
+		size_t(bytes.Count()),
+		pFile) == size_t(bytes.Count());
+	const bool isClosed = fclose(pFile) == 0;
+
+	return isWritten && isClosed;
+}
+
+static int Fail(const char* pPath, const char* pReason)
+{
+	fprintf(stderr, "error: %s: %s\n", pPath, pReason);
+
+	return 1;
+}
+
+static int DumpModel(const char* pPath)
+{
+	CUtlVector<uint8> bytes;
+	if (!ReadFile(pPath, bytes))
+	{
+		return Fail(pPath, "failed to read file");
+	}
+	if (bytes.Count() < 4 || memcmp(bytes.Base(), "MODL", 4) != 0)
+	{
+		return Fail(pPath, "unsupported asset format");
+	}
+
+	ModelData_t model;
+	if (!CModelSerializer::Deserialize(bytes, model))
+	{
+		return Fail(pPath, "invalid model");
+	}
+
+	printf("MODL version %u\n", unsigned(s_ModelVersion));
+	printf(
+		"layout %u, stride %u, vertices %u, indices %u\n",
+		unsigned(model.m_VertexLayout),
+		unsigned(model.m_VertexStride),
+		unsigned(model.GetVertexCount()),
+		unsigned(model.GetIndexCount()));
+	printf(
+		"submeshes %d, materials %d, lod count %u\n",
+		model.m_SubMeshes.Count(),
+		model.m_Materials.Count(),
+		unsigned(model.m_LodCount));
+	printf(
+		"center %.6g %.6g %.6g, extent %.6g %.6g %.6g, radius %.6g\n",
+		model.m_Center.m_X,
+		model.m_Center.m_Y,
+		model.m_Center.m_Z,
+		model.m_Extent.m_X,
+		model.m_Extent.m_Y,
+		model.m_Extent.m_Z,
+		model.m_Radius);
+
+	for (int32 i = 0; i < model.m_Materials.Count(); i++)
+	{
+		const char* pName = model.m_Materials[i].c_str();
+		printf("material %d: %s\n", i, pName[0] ? pName : "<unnamed>");
+	}
+
+	for (int32 i = 0; i < model.m_SubMeshes.Count(); i++)
+	{
+		const ModelSubMeshData_t& subMesh = model.m_SubMeshes[i];
+		printf(
+			"submesh %d: first index %u, indices %u, base vertex %u, "
+			"vertices %u, material %u\n",
+			i,
+			unsigned(subMesh.m_FirstIndex),
+			unsigned(subMesh.m_IndexCount),
+			unsigned(subMesh.m_BaseVertex),
+			unsigned(subMesh.m_VertexCount),
+			unsigned(subMesh.m_Material));
+	}
+
+	return 0;
+}
+
+static int GenerateModel(const char* pInputPath, const char* pOutputPath)
+{
+	ModelData_t model;
+	CFixedString error;
+	if (!CModelGenerator::Generate(pInputPath, model, error))
+	{
+		return Fail(
+			pInputPath,
+			error.IsEmpty() ? "generation failed" : error.c_str());
+	}
+
+	CUtlVector<uint8> bytes;
+	if (!CModelSerializer::Serialize(model, bytes))
+	{
+		return Fail(pOutputPath, "generated model validation failed");
+	}
+	if (!WriteFile(pOutputPath, bytes))
+	{
+		remove(pOutputPath);
+
+		return Fail(pOutputPath, "failed to write file");
+	}
+
+	printf(
+		"%s: %u vertices, %u indices, %d submeshes, %d materials\n",
+		pOutputPath,
+		unsigned(model.GetVertexCount()),
+		unsigned(model.GetIndexCount()),
+		model.m_SubMeshes.Count(),
+		model.m_Materials.Count());
+
+	return 0;
+}
+
+static void PrintUsage()
+{
+	fprintf(
+		stderr,
+		"usage: mdlgen <input.glb|gltf> <output.mdl>\n"
+		"       mdlgen --dump <file.mdl>\n"
+		"       mdlgen --version\n");
+}
+
+int main(int argc, char* argv[])
+{
+	if (argc == 2 && strcmp(argv[1], "--version") == 0)
+	{
+		printf("mdlgen 1\nmodel %u\n", unsigned(s_ModelVersion));
+
+		return 0;
+	}
+
+	if (argc == 3 && strcmp(argv[1], "--dump") == 0)
+	{
+		return DumpModel(argv[2]);
+	}
+	if (argc == 3)
+	{
+		return GenerateModel(argv[1], argv[2]);
+	}
+
+	PrintUsage();
+
+	return 2;
 }
