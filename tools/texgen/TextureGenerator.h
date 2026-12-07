@@ -1,0 +1,47 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef TEXTURE_GENERATOR_H
+#define TEXTURE_GENERATOR_H
+
+#pragma once
+
+#include "platform.h"
+#include "utils/FixedString.h"
+
+struct TextureData_t;
+
+struct TextureOptions_t
+{
+	int m_Format;
+	uint32 m_ReducedSkip;
+	int m_WrapMode;
+	bool m_IsSRGB;
+	bool m_IsMipsFull;
+
+	TextureOptions_t() :
+		m_Format(0),
+		m_ReducedSkip(0),
+		m_WrapMode(0),
+		m_IsSRGB(true),
+		m_IsMipsFull(true)
+	{
+	}
+};
+
+class CTextureGenerator
+{
+public:
+	static bool Generate(
+		const char* pPath,
+		const TextureOptions_t& options,
+		TextureData_t& outData,
+		CFixedString& outError);
+};
+
+#endif // TEXTURE_GENERATOR_H

@@ -42,6 +42,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/material/Material.cpp
 	src/engine/renderer/texture/ColorSpace.cpp
 	src/engine/renderer/texture/Texture.cpp
+	src/engine/renderer/texture/TextureSerializer.cpp
 	src/engine/renderer/ibl/Cubemap.cpp
 	src/engine/renderer/ibl/EnvironmentFaces.cpp
 	src/engine/renderer/ibl/CubemapUtils.cpp
