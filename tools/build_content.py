@@ -110,9 +110,9 @@ class BuildContent:
             for directory in self._extra_asset_dirs
         )
 
-    def _import_extra_assets(self, generate_assets: GenerateAssets) -> bool:
+    def _generate_extra_assets(self, generate_assets: GenerateAssets) -> bool:
         return all(
-            generate_assets.import_directory(
+            generate_assets.generate_directory(
                 directory,
                 self._output_dir / "assets",
             )
@@ -173,7 +173,7 @@ class BuildContent:
         if not self._bake_extra_environments():
             return False
 
-        if not self._import_extra_assets(generate_assets):
+        if not self._generate_extra_assets(generate_assets):
             return False
 
         print("Content build completed")
