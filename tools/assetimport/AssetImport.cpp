@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "ModelImporter.h"
+#include "renderer/model/ModelData.h"
 #include "renderer/model/ModelSerializer.h"
 #include <filesystem>
 #include <stdio.h>
@@ -121,11 +122,13 @@ static int DumpModel(const char* pPath)
 		model.m_Extent.m_Y,
 		model.m_Extent.m_Z,
 		model.m_Radius);
+
 	for (int32 i = 0; i < model.m_Materials.Count(); i++)
 	{
 		const char* pName = model.m_Materials[i].c_str();
 		printf("material %d: %s\n", i, pName[0] ? pName : "<unnamed>");
 	}
+
 	for (int32 i = 0; i < model.m_SubMeshes.Count(); i++)
 	{
 		const ModelSubMeshData_t& subMesh = model.m_SubMeshes[i];

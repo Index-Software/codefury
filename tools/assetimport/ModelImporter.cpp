@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "ModelImporter.h"
+#include "renderer/model/ModelData.h"
 #include <float.h>
 #include <math.h>
 #include <stddef.h>
@@ -369,11 +370,6 @@ static void WriteUint32(uint8* pData, uint32 value)
 	pData[3] = uint8(value >> 24);
 }
 
-static uint16 ReadUint16(const uint8* pData)
-{
-	return uint16(pData[0]) | uint16(uint16(pData[1]) << 8);
-}
-
 static uint32 ReadUint32(const uint8* pData)
 {
 	return uint32(pData[0]) |
@@ -393,12 +389,15 @@ static void AppendVertex(ModelData_t& model, const ImportedVertex_t& vertex)
 		memcpy(&bits, &vertex.m_Position[i], sizeof(bits));
 		WriteUint32(pData + i * 4, bits);
 	}
+
 	for (int32 i = 0; i < 4; i++)
 	{
 		WriteUint16(pData + 12 + i * 2, uint16(vertex.m_Normal[i]));
 	}
+
 	WriteUint16(pData + 20, vertex.m_UV[0]);
 	WriteUint16(pData + 22, vertex.m_UV[1]);
+
 	for (int32 i = 0; i < 4; i++)
 	{
 		pData[24 + i] = vertex.m_Color[i];
@@ -495,16 +494,19 @@ static bool EmitChunk(
 		subMesh.m_Center[i] = first.m_Position[i];
 		subMesh.m_Extent[i] = first.m_Position[i];
 	}
+
 	for (int32 i = 0; i < chunk.m_OldVertices.Count(); i++)
 	{
 		const ImportedVertex_t& vertex = vertices[chunk.m_OldVertices[i]];
 		UpdateBounds(vertex, subMesh.m_Center, subMesh.m_Extent);
 		AppendVertex(model, vertex);
 	}
+
 	for (int32 i = 0; i < chunk.m_Indices.Count(); i++)
 	{
 		AppendIndex(model, chunk.m_Indices[i]);
 	}
+
 	for (int32 i = 0; i < 3; i++)
 	{
 		const float32 minPosition = subMesh.m_Center[i];
@@ -512,6 +514,7 @@ static bool EmitChunk(
 		subMesh.m_Center[i] = (minPosition + maxPosition) * 0.5f;
 		subMesh.m_Extent[i] = (maxPosition - minPosition) * 0.5f;
 	}
+
 	model.m_SubMeshes.AddToTail(subMesh);
 	ResetChunk(chunk);
 
@@ -906,6 +909,7 @@ static bool FinalizeBounds(ImportContext_t& context)
 			radiusSq = distanceSq;
 		}
 	}
+
 	model.m_Radius = sqrtf(radiusSq);
 
 	return true;

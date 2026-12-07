@@ -172,6 +172,7 @@ class BuildContent:
         self._stage()
         if not self._bake_extra_environments():
             return False
+
         if not self._import_extra_assets(generate_assets):
             return False
 

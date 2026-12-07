@@ -14,15 +14,15 @@ const CVector3 CMesh::s_ZeroVector(0.0f, 0.0f, 0.0f);
 
 CMesh::CMesh(const CMesh& other) :
 	CEntityComponent(other),
-	m_pData(other.m_pData),
-	m_Materials(other.m_Materials)
+	m_Materials(other.m_Materials),
+	m_pData(other.m_pData)
 {
 }
 
 CMesh& CMesh::operator=(const CMesh& other)
 {
-	m_pData = other.m_pData;
 	m_Materials = other.m_Materials;
+	m_pData = other.m_pData;
 
 	return *this;
 }

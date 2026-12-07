@@ -11,7 +11,9 @@
 
 #pragma once
 
-#include "renderer/model/ModelData.h"
+#include "utils/UtlVector.h"
+
+struct ModelData_t;
 
 class CModelSerializer
 {
