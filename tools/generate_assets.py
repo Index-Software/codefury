@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -241,7 +242,12 @@ class GenerateAssets:
 
         return arguments
 
-    def generate_directory(self, src_dir: Path, dst_dir: Path) -> bool:
+    def generate_directory(
+        self,
+        src_dir: Path,
+        dst_dir: Path,
+        skip_source: Callable[[Path], bool] | None = None,
+    ) -> bool:
         if not src_dir.is_dir():
             return True
 
@@ -259,17 +265,20 @@ class GenerateAssets:
             return False
 
         for source in sources:
+            relative = source.relative_to(src_dir)
+            if skip_source is not None and skip_source(relative):
+                continue
             if source.suffix.lower() in MODEL_SUFFIXES:
-                output = dst_dir / source.relative_to(src_dir).with_suffix(".mdl")
+                output = dst_dir / relative.with_suffix(".mdl")
                 tool_path = self._mdlgen_path
                 extra_arguments = []
                 inputs = self._get_source_inputs(source)
             else:
-                output = dst_dir / source.relative_to(src_dir).with_suffix(".tex")
+                output = dst_dir / relative.with_suffix(".tex")
                 tool_path = self._texgen_path
                 extra_arguments = self._texture_arguments(
                     texture_options.get(
-                        str(source.relative_to(src_dir)),
+                        str(relative),
                         {},
                     )
                 )

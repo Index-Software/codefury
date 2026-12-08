@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,6 +13,66 @@ from generate_ibl import GenerateEnvironment, is_outdated
 PLATFORM_SHADER_DIRS = {"linux": "glsl", "ps3": "cg"}
 PLATFORM_OUTPUT_DIRS = {"linux": "bin/linux-x86_64", "ps3": "bin/ps3/USRDIR"}
 SHADER_SOURCE_SUFFIXES = (".slang", ".slangh", ".cginc", ".vcg", ".fcg", ".h", ".hlsl", ".py")
+MODEL_SOURCE_SUFFIXES = (".glb", ".gltf", ".bin")
+IMAGE_SOURCE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
+ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
+
+
+def _is_environment_directory(directory: Path, src_root: Path) -> bool:
+    relative = directory.relative_to(src_root)
+
+    return relative.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
+
+
+def _is_environment_image(relative: Path) -> bool:
+    return (
+        relative.suffix.lower() in IMAGE_SOURCE_SUFFIXES
+        and relative.parent.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
+    )
+
+
+def _make_source_ignore(
+    src_root: Path,
+) -> Callable[[str, list[str]], set[str]]:
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        current = Path(directory)
+        is_environment = _is_environment_directory(current, src_root)
+        ignored = set()
+        for name in names:
+            path = current / name
+            if not path.is_file():
+                continue
+            suffix = path.suffix.lower()
+            if suffix in MODEL_SOURCE_SUFFIXES:
+                ignored.add(name)
+            elif suffix in IMAGE_SOURCE_SUFFIXES and not is_environment:
+                ignored.add(name)
+
+        return ignored
+
+    return ignore
+
+
+def _make_generated_ignore(
+    src_root: Path,
+) -> Callable[[str, list[str]], set[str]]:
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        current = Path(directory)
+        is_environment = _is_environment_directory(current, src_root)
+        ignored = set()
+        for name in names:
+            path = current / name
+            if not path.is_file():
+                continue
+            suffix = path.suffix.lower()
+            if suffix in MODEL_SOURCE_SUFFIXES:
+                ignored.add(name)
+            elif is_environment and suffix == ".tex":
+                ignored.add(name)
+
+        return ignored
+
+    return ignore
 
 
 class BuildContent:
@@ -115,6 +176,7 @@ class BuildContent:
             generate_assets.generate_directory(
                 directory,
                 self._output_dir / "assets",
+                _is_environment_image,
             )
             for directory in self._extra_asset_dirs
         )
@@ -123,16 +185,19 @@ class BuildContent:
         print("Staging content...")
         shader_dir = PLATFORM_SHADER_DIRS[self._platform]
         content_dir = self._project_root / "content"
-        ignore_sources = shutil.ignore_patterns("*.glb", "*.gltf", "*.bin")
         copies = [
             (
                 self._build_dir / "shaders" / shader_dir,
                 Path("shaders") / shader_dir,
                 None,
             ),
-            (content_dir / "engine" / "assets", Path("assets"), ignore_sources),
-            (self._build_dir / "assets", Path("assets"), ignore_sources),
-            (self._build_dir / "imported", Path("assets"), ignore_sources),
+            (
+                content_dir / "engine" / "assets",
+                Path("assets"),
+                _make_source_ignore,
+            ),
+            (self._build_dir / "assets", Path("assets"), _make_generated_ignore),
+            (self._build_dir / "imported", Path("assets"), _make_generated_ignore),
             (
                 content_dir / "engine" / "scripts",
                 Path("scripts") / "engine",
@@ -142,17 +207,17 @@ class BuildContent:
         ]
 
         copies.extend(
-            (directory, Path("assets"), ignore_sources)
+            (directory, Path("assets"), _make_source_ignore)
             for directory in self._extra_asset_dirs
         )
 
-        for src, dst, ignore in copies:
+        for src, dst, make_ignore in copies:
             if src.is_dir():
                 shutil.copytree(
                     src,
                     self._output_dir / dst,
                     dirs_exist_ok=True,
-                    ignore=ignore,
+                    ignore=make_ignore(src) if make_ignore else None,
                 )
 
     def run(self) -> bool:
