@@ -28,6 +28,7 @@
 #include "renderer/shader/Shader.h"
 #include "renderer/material/Material.h"
 #include "renderer/texture/Texture.h"
+#include "renderer/texture/TextureCache.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Transform.h"
 #include "ecs/components/Light.h"
@@ -72,6 +73,11 @@ static void WrenBindForward_CTexture_init_new_0param(WrenVM* pVM)
 static void WrenBindForward_CTexture_loadFromFile_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, static_cast<CTexture*>(HandleToPtr(GetForeign(pVM, 0)))->LoadFromFile(wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_CTexture_loadFromFile_1param_Static(WrenVM* pVM)
+{
+	CWrenBindArg<CRef<CTexture> >::Set(pVM, CTexture::LoadFromFile(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
 }
 
 static void WrenBindForward_CTexture_createFromMemory_3param(WrenVM* pVM)
@@ -947,6 +953,18 @@ static void WrenBindForward_CFreeCamera_getPosition_0param(WrenVM* pVM)
 static void WrenBindForward_CFreeCamera_getRotation_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CVector3>::Set(pVM, static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetRotation());
+}
+
+static void WrenBindForward_CTextureCache_release_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CTextureCache::Release(static_cast<CTexture*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+}
+
+static void WrenBindForward_CTextureCache_releaseUnused_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	CTextureCache::ReleaseUnused();
 }
 
 static void WrenBindForward_CCamera_init_new_0param(WrenVM* pVM)
@@ -2017,6 +2035,7 @@ BindingEntry_t s_GeneratedBindings[] =
 {
 	BIND("CTexture", "init new()", WrenBindForward_CTexture_init_new_0param, false),
 	BIND("CTexture", "loadFromFile(_)", WrenBindForward_CTexture_loadFromFile_1param, false),
+	BIND("CTexture", "loadFromFile(_)", WrenBindForward_CTexture_loadFromFile_1param_Static, true),
 	BIND("CTexture", "createFromMemory(_,_,_)", WrenBindForward_CTexture_createFromMemory_3param, false),
 	BIND("CTexture", "createFromCubeMemory(_,_)", WrenBindForward_CTexture_createFromCubeMemory_2param, false),
 	BIND("CTexture", "createCubemapFromEquirect(_,_)", WrenBindForward_CTexture_createCubemapFromEquirect_2param, false),
@@ -2178,6 +2197,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CFreeCamera", "setSpeed(_)", WrenBindForward_CFreeCamera_setSpeed_1param, false),
 	BIND("CFreeCamera", "getPosition", WrenBindForward_CFreeCamera_getPosition_0param, false),
 	BIND("CFreeCamera", "getRotation", WrenBindForward_CFreeCamera_getRotation_0param, false),
+	BIND("CTextureCache", "release(_)", WrenBindForward_CTextureCache_release_1param, true),
+	BIND("CTextureCache", "releaseUnused()", WrenBindForward_CTextureCache_releaseUnused_0param, true),
 	BIND("CCamera", "init new()", WrenBindForward_CCamera_init_new_0param, false),
 	BIND("CCamera", "setPerspective(_,_,_,_)", WrenBindForward_CCamera_setPerspective_4param, false),
 	BIND("CCamera", "setPosition(_)", WrenBindForward_CCamera_setPosition_1param, false),
@@ -2718,6 +2739,17 @@ static void s_Fini_CTexture(void* pData)
 	}
 }
 
+static void s_Alloc_CTextureCache(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CTextureCache(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
+}
+
 static void s_Alloc_CTime(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -3133,6 +3165,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CTexture;
 		methods.finalize = s_Fini_CTexture;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CTextureCache") == 0)
+	{
+		methods.allocate = s_Alloc_CTextureCache;
+		methods.finalize = s_Fini_CTextureCache;
 
 		return methods;
 	}

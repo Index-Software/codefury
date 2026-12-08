@@ -478,9 +478,9 @@ static bool BuildImageTexture(
 	const uint32 mipCount = options.m_IsMipsFull
 		? CTextureLayout::GetFullMipCount(uint32(width), uint32(height))
 		: 1;
-	if (options.m_ReducedSkip >= mipCount)
+	if (options.m_MaxLod >= mipCount)
 	{
-		return Fail(context, "reduced skip must be smaller than the mip count");
+		return Fail(context, "max lod must be smaller than the mip count");
 	}
 
 	TextureFileWrapMode_t::Enum wrapMode =
@@ -495,7 +495,7 @@ static bool BuildImageTexture(
 		TextureFileKind_t::Texture2D,
 		uint8(mipCount),
 		options.m_IsSRGB ? uint8(TextureFileFlags_t::SRGB) : 0,
-		uint8(options.m_ReducedSkip),
+		uint8(options.m_MaxLod),
 		wrapMode);
 
 	TextureDesc_t desc;
@@ -764,9 +764,9 @@ static bool BuildDdsTexture(
 	const uint32 mipCount = options.m_IsMipsFull
 		? info.m_MipCount
 		: 1;
-	if (options.m_ReducedSkip >= mipCount)
+	if (options.m_MaxLod >= mipCount)
 	{
-		return Fail(context, "reduced skip must be smaller than the mip count");
+		return Fail(context, "max lod must be smaller than the mip count");
 	}
 
 	TextureFileWrapMode_t::Enum wrapMode = isCube
@@ -782,7 +782,7 @@ static bool BuildDdsTexture(
 		isCube ? TextureFileKind_t::Cube : TextureFileKind_t::Texture2D,
 		uint8(mipCount),
 		options.m_IsSRGB ? uint8(TextureFileFlags_t::SRGB) : 0,
-		uint8(options.m_ReducedSkip),
+		uint8(options.m_MaxLod),
 		wrapMode);
 
 	TextureDesc_t desc;
@@ -913,11 +913,11 @@ static int DumpTexture(const char* pPath)
 		GetKindName(texture.m_Kind),
 		GetWrapName(texture.m_WrapMode));
 	printf(
-		"width %u, height %u, mip count %u, reduced skip %u\n",
+		"width %u, height %u, mip count %u, max lod %u\n",
 		unsigned(texture.m_Width),
 		unsigned(texture.m_Height),
 		unsigned(texture.m_MipCount),
-		unsigned(texture.m_ReducedSkip));
+		unsigned(texture.m_MaxLod));
 	printf(
 		"file size %u, data offset %u, data size %u\n",
 		unsigned(bytes.Count()),
@@ -1053,19 +1053,19 @@ static bool ApplyOption(
 		}
 		snprintf(buffer, sizeof(buffer), "mips must be full or 1");
 	}
-	else if (strcmp(name, "--reduced-skip") == 0)
+	else if (strcmp(name, "--max-lod") == 0)
 	{
 		uint32 value;
 		if (ParseUInt32(pValue, value))
 		{
-			options.m_ReducedSkip = value;
+			options.m_MaxLod = value;
 
 			return true;
 		}
 		snprintf(
 			buffer,
 			sizeof(buffer),
-			"reduced skip must be a number");
+			"max lod must be a number");
 	}
 	else if (strcmp(name, "--wrap") == 0)
 	{
@@ -1108,7 +1108,7 @@ static void PrintUsage()
 		stderr,
 		"usage: texgen <input.png|jpg|jpeg|dds> <output.tex>"
 		" [--format=auto|argb8|bc1|bc3] [--srgb=on|off]"
-		" [--mips=full|1] [--reduced-skip=N]"
+		" [--mips=full|1] [--max-lod=N]"
 		" [--wrap=repeat|mirror|clamp]\n"
 		"       texgen --dump <file.tex>\n"
 		"       texgen --version\n");

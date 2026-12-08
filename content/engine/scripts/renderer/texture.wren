@@ -7,6 +7,8 @@ class TextureWrapMode_t {
 foreign class CTexture {
   foreign construct new()
 
+  foreign static loadFromFile(path)
+
   foreign loadFromFile(filename)
   foreign createFromMemory(width, height, pixelData)
   foreign createFromCubeMemory(size, faces)

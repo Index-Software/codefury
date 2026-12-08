@@ -11,7 +11,7 @@ from generate_ibl import is_outdated
 
 MODEL_SUFFIXES = (".glb", ".gltf")
 TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
-ASSET_OPTIONS = ("format", "srgb", "mips", "reducedSkip", "wrap")
+ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
 
@@ -207,12 +207,12 @@ class GenerateAssets:
                 or options["mips"] not in ("full", 1)
             ):
                 raise ValueError(f"invalid mips for {name}")
-            if "reducedSkip" in options and (
-                not isinstance(options["reducedSkip"], int)
-                or isinstance(options["reducedSkip"], bool)
-                or options["reducedSkip"] < 0
+            if "maxLod" in options and (
+                not isinstance(options["maxLod"], int)
+                or isinstance(options["maxLod"], bool)
+                or options["maxLod"] < 0
             ):
-                raise ValueError(f"invalid reducedSkip for {name}")
+                raise ValueError(f"invalid maxLod for {name}")
             if "wrap" in options and (
                 not isinstance(options["wrap"], str)
                 or options["wrap"] not in WRAP_VALUES
@@ -234,8 +234,8 @@ class GenerateAssets:
             arguments.append(f"--srgb={'on' if options['srgb'] else 'off'}")
         if "mips" in options:
             arguments.append(f"--mips={options['mips']}")
-        if "reducedSkip" in options:
-            arguments.append(f"--reduced-skip={options['reducedSkip']}")
+        if "maxLod" in options:
+            arguments.append(f"--max-lod={options['maxLod']}")
         if "wrap" in options:
             arguments.append(f"--wrap={options['wrap']}")
 

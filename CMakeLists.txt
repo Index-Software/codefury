@@ -42,6 +42,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/material/Material.cpp
 	src/engine/renderer/texture/ColorSpace.cpp
 	src/engine/renderer/texture/Texture.cpp
+	src/engine/renderer/texture/TextureCache.cpp
 	src/engine/renderer/texture/TextureSerializer.cpp
 	src/engine/renderer/ibl/Cubemap.cpp
 	src/engine/renderer/ibl/EnvironmentFaces.cpp
@@ -120,6 +121,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/shader/Shader.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/material/Material.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/texture/Texture.h
+	${CMAKE_SOURCE_DIR}/src/engine/renderer/texture/TextureCache.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Camera.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/EntityRegistry.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Transform.h

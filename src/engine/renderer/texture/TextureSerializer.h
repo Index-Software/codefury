@@ -24,6 +24,10 @@ public:
 	static bool Deserialize(
 		const CUtlVector<uint8>& bytes,
 		TextureData_t& outData);
+	static bool DeserializeHeader(
+		const CUtlVector<uint8>& bytes,
+		uint32 fileSize,
+		TextureData_t& outData);
 };
 
 #endif // TEXTURE_SERIALIZER_H

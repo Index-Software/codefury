@@ -22,6 +22,8 @@ public:
 	virtual ~CTexture() CF_OVERRIDE;
 
 	bool LoadFromFile(const char* pFilename) WREN_BIND("loadFromFile(_)");
+	static CRef<CTexture> LoadFromFile(IRenderer* pRenderer, const char* pPath)
+		WREN_BIND_STATIC("loadFromFile(_)");
 	bool CreateFromMemory(
 		uint32 width,
 		uint32 height,
@@ -99,8 +101,14 @@ public:
 	{
 		return m_SourcePath;
 	}
+
+	TextureKind_t::Enum GetKind() const
+	{
+		return m_Kind;
+	}
 private:
 	void ApplyAnisoLevel();
+	bool LoadImported(const char* pFilename, const char* pImportedPath);
 
 	CFixedString m_SourcePath;
 	CUtlVector<uint8> m_Data;
@@ -111,6 +119,7 @@ private:
 	uint32 m_Height;
 	uint32 m_AnisoLevel;
 	TextureWrapMode_t::Enum m_WrapMode;
+	TextureKind_t::Enum m_Kind;
 	bool m_IsMipmapEnabled;
 };
 

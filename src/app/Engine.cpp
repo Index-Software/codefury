@@ -21,6 +21,7 @@
 #include "renderer/RenderQueue.h"
 #include "renderer/material/Material.h"
 #include "renderer/model/ModelCache.h"
+#include "renderer/texture/TextureCache.h"
 #include "renderer/Renderer.h"
 #include "renderer/text/Font.h"
 #include "renderer/ui/UI.h"
@@ -60,6 +61,7 @@ CEngine::~CEngine()
 	m_pRegistry.Destroy();
 	ReleaseDefaultMaterial();
 	CModelCache::ReleaseAll();
+	CTextureCache::ReleaseAll();
 	m_pConsoleScreen.Destroy();
 	m_pDebug.Destroy();
 	m_pGUI.Destroy();

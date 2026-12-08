@@ -16,6 +16,7 @@
 #include "utils/UtlVector.h"
 
 static const uint16 s_TextureVersion = 1;
+static const uint32 s_TexturePayloadOffset = 128;
 
 struct TextureFileFormat_t
 {
@@ -63,7 +64,7 @@ struct TextureData_t
 	uint8 m_Kind;
 	uint8 m_MipCount;
 	uint8 m_Flags;
-	uint8 m_ReducedSkip;
+	uint8 m_MaxLod;
 	uint8 m_WrapMode;
 
 	TextureData_t() :
@@ -73,7 +74,7 @@ struct TextureData_t
 		m_Kind(TextureFileKind_t::Texture2D),
 		m_MipCount(1),
 		m_Flags(0),
-		m_ReducedSkip(0),
+		m_MaxLod(0),
 		m_WrapMode(TextureFileWrapMode_t::Repeat)
 	{
 	}
@@ -85,7 +86,7 @@ struct TextureData_t
 		TextureFileKind_t::Enum kind,
 		uint8 mipCount,
 		uint8 flags,
-		uint8 reducedSkip,
+		uint8 maxLod,
 		TextureFileWrapMode_t::Enum wrapMode) :
 		m_Width(width),
 		m_Height(height),
@@ -93,7 +94,7 @@ struct TextureData_t
 		m_Kind(uint8(kind)),
 		m_MipCount(mipCount),
 		m_Flags(flags),
-		m_ReducedSkip(reducedSkip),
+		m_MaxLod(maxLod),
 		m_WrapMode(uint8(wrapMode))
 	{
 	}
@@ -147,6 +148,28 @@ struct TextureData_t
 		outDesc.m_Width = m_Width;
 		outDesc.m_Height = m_Height;
 		outDesc.m_MipCount = m_MipCount;
+
+		return true;
+	}
+
+	bool GetDesc(TextureDesc_t& outDesc, uint32 lod) const
+	{
+		if (lod > m_MaxLod || lod >= m_MipCount)
+		{
+			return false;
+		}
+
+		if (!GetDesc(outDesc))
+		{
+			return false;
+		}
+
+		const uint32 width = m_Width >> lod;
+		const uint32 height = m_Height >> lod;
+
+		outDesc.m_Width = width > 0 ? width : 1;
+		outDesc.m_Height = height > 0 ? height : 1;
+		outDesc.m_MipCount = m_MipCount - lod;
 
 		return true;
 	}

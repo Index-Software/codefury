@@ -7,11 +7,16 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/texture/Texture.h"
+#include "application/Application.h"
 #include "config/ConfigVar.h"
 #include "dbg.h"
 #include "renderer/ibl/EnvironmentFaces.h"
+#include "renderer/texture/TextureCache.h"
+#include "renderer/texture/TextureData.h"
+#include "renderer/texture/TextureSerializer.h"
 #include "utils/Utils.h"
 #include "mathsfury/Maths.h"
+#include <stdio.h>
 #include <string.h>
 #include <math.h>
 #define STB_IMAGE_IMPLEMENTATION
@@ -25,6 +30,17 @@ static CConfigVar s_rAnisotropy(
 	int32(16),
 	"Anisotropic filtering: -1 default, 0 off, 2-16 forced");
 
+static CConfigVar s_rTextureLod(
+	"r_textureLod",
+	CApplication::GetPlatform() == Platform_t::PS3 ? 1 : 0,
+	ConfigVarArchive,
+	0,
+	16,
+	"Texture LOD: 0 full source detail, higher values permit lower"
+	" source mip levels");
+
+static const size_t s_MaxImportedPathLength = 512;
+
 static CUtlVector<CTexture*> s_Textures;
 static int32 s_AppliedAnisotropy = -1;
 
@@ -35,6 +51,7 @@ CTexture::CTexture(IRenderer* pRenderer)
 	, m_Height(0)
 	, m_AnisoLevel(1)
 	, m_WrapMode(TextureWrapMode_t::Repeat)
+	, m_Kind(TextureKind_t::Texture2D)
 	, m_IsMipmapEnabled(false)
 {
 	s_Textures.AddToTail(this);
@@ -50,8 +67,153 @@ CTexture::~CTexture()
 	}
 }
 
+static void GetImportedTexturePath(
+	const char* pFilename,
+	char (&outPath)[s_MaxImportedPathLength])
+{
+	const size_t length = strlen(pFilename);
+	if (length == 0 || length >= s_MaxImportedPathLength - 4)
+	{
+		outPath[0] = '\0';
+
+		return;
+	}
+
+	memcpy(outPath, pFilename, length + 1);
+	char* pLastSlash = strrchr(outPath, '/');
+	char* pBaseName = pLastSlash ? pLastSlash + 1 : outPath;
+	char* pExtension = strrchr(pBaseName, '.');
+	if (pExtension && pExtension != pBaseName)
+	{
+		*pExtension = '\0';
+	}
+
+	strcat(outPath, ".tex");
+}
+
+static TextureWrapMode_t::Enum MapImportedWrapMode(uint8 wrapMode)
+{
+	switch (wrapMode)
+	{
+		case TextureFileWrapMode_t::MirroredRepeat:
+			return TextureWrapMode_t::MirroredRepeat;
+		case TextureFileWrapMode_t::ClampToEdge:
+			return TextureWrapMode_t::ClampToEdge;
+		default:
+			return TextureWrapMode_t::Repeat;
+	}
+}
+
+static bool ReadImportedMipChain(
+	FILE* pFile,
+	const TextureData_t& data,
+	uint32 lod,
+	TextureDesc_t& outDesc,
+	CUtlVector<uint8>& outPayload)
+{
+	TextureDesc_t fullDesc;
+	if (!data.GetDesc(fullDesc))
+	{
+		return false;
+	}
+
+	TextureDesc_t outputDesc;
+	if (!data.GetDesc(outputDesc, lod))
+	{
+		return false;
+	}
+
+	const uint32 faceCount =
+		outputDesc.m_Kind == TextureKind_t::Cube ? 6 : 1;
+	const uint32 fullFaceStride =
+		CTextureLayout::GetTextureFaceStride(fullDesc);
+	const uint32 outputFaceStride =
+		CTextureLayout::GetTextureFaceStride(outputDesc);
+	const uint32 outputFaceSize =
+		CTextureLayout::GetTextureFaceByteSize(outputDesc);
+	const uint32 lodByteOffset =
+		CTextureLayout::GetTextureFaceByteSize(fullDesc) -
+		outputFaceSize;
+
+	outPayload.SetCount(
+		int32(CTextureLayout::GetTexturePayloadByteSize(outputDesc)));
+	memset(outPayload.Base(), 0, size_t(outPayload.Count()));
+
+	for (uint32 face = 0; face < faceCount; face++)
+	{
+		const long offset = long(s_TexturePayloadOffset) +
+			long(face * fullFaceStride) +
+			long(lodByteOffset);
+		if (fseek(pFile, offset, SEEK_SET) != 0 ||
+			fread(outPayload.Base() + int32(face * outputFaceStride),
+				1,
+				size_t(outputFaceSize),
+				pFile) != size_t(outputFaceSize))
+		{
+			return false;
+		}
+	}
+
+	outDesc = outputDesc;
+
+	return true;
+}
+
+static bool ReadImportedFile(
+	FILE* pFile,
+	TextureData_t& outData,
+	TextureDesc_t& outDesc,
+	CUtlVector<uint8>& outPayload)
+{
+	if (fseek(pFile, 0, SEEK_END) != 0)
+	{
+		return false;
+	}
+
+	const long fileLength = ftell(pFile);
+	if (fileLength <= 0 || fileLength > 0x7fffffff ||
+		fseek(pFile, 0, SEEK_SET) != 0)
+	{
+		return false;
+	}
+
+	CUtlVector<uint8> header;
+	header.SetCount(int32(s_TexturePayloadOffset));
+	if (fread(header.Base(),
+			1,
+			size_t(s_TexturePayloadOffset),
+			pFile) != size_t(s_TexturePayloadOffset))
+	{
+		return false;
+	}
+
+	if (!CTextureSerializer::DeserializeHeader(
+			header,
+			uint32(fileLength),
+			outData))
+	{
+		return false;
+	}
+
+	const uint32 actualLod = CMaths::Min(
+		uint32(outData.m_MaxLod),
+		uint32(s_rTextureLod.GetInt()));
+
+	return ReadImportedMipChain(pFile, outData, actualLod, outDesc, outPayload);
+}
+
 bool CTexture::LoadFromFile(const char* pFilename)
 {
+	m_Kind = TextureKind_t::Texture2D;
+
+	char importedPath[s_MaxImportedPathLength];
+	GetImportedTexturePath(pFilename, importedPath);
+	if (importedPath[0] != '\0' &&
+		CUtils::FileExists(CFixedString(importedPath)))
+	{
+		return LoadImported(pFilename, importedPath);
+	}
+
 	const CFixedString fullPath = CUtils::GetFullPath(pFilename);
 
 	int32 width;
@@ -103,9 +265,16 @@ bool CTexture::LoadFromFile(const char* pFilename)
 		return false;
 	}
 
+	m_SourcePath = pFilename;
+
 	ApplyAnisoLevel();
 
 	return true;
+}
+
+CRef<CTexture> CTexture::LoadFromFile(IRenderer* pRenderer, const char* pPath)
+{
+	return CTextureCache::LoadFromFile(pRenderer, pPath);
 }
 
 bool CTexture::CreateFromMemory(
@@ -113,6 +282,8 @@ bool CTexture::CreateFromMemory(
 	uint32 height,
 	const CUtlVector<uint8>& pixelData)
 {
+	m_Kind = TextureKind_t::Texture2D;
+
 	if (pixelData.Count() == 0)
 	{
 		return false;
@@ -144,6 +315,7 @@ bool CTexture::CreateFromCubeMemory(
 	const CUtlVector< CUtlVector<uint8> >& faces)
 {
 	m_WrapMode = TextureWrapMode_t::ClampToEdge;
+	m_Kind = TextureKind_t::Cube;
 
 	if (faces.Count() != 6)
 	{
@@ -188,6 +360,7 @@ bool CTexture::CreateFromCubeMipMemory(
 	const CUtlVector< CUtlVector<uint8> >& levelFaces)
 {
 	m_WrapMode = TextureWrapMode_t::ClampToEdge;
+	m_Kind = TextureKind_t::Cube;
 
 	if (levelFaces.Count() != int32(6 * mipCount))
 	{
@@ -228,6 +401,7 @@ bool CTexture::CreateFromCubeMipMemory(
 bool CTexture::CreateCubemapFromEquirect(const char* pFilename, int32 faceSize)
 {
 	m_WrapMode = TextureWrapMode_t::ClampToEdge;
+	m_Kind = TextureKind_t::Cube;
 
 	const CFixedString fullPath = CUtils::GetFullPath(pFilename);
 
@@ -309,4 +483,57 @@ void CTexture::ApplyAnisoLevel()
 	}
 
 	m_pRenderer->SetTextureAnisoLevel(m_hTexture, anisoLevel);
+}
+
+bool CTexture::LoadImported(const char* pFilename, const char* pImportedPath)
+{
+	const CFixedString fullPath =
+		CUtils::GetFullPath(CFixedString(pImportedPath));
+
+	FILE* pFile = fopen(fullPath.c_str(), "rb");
+	TextureData_t data;
+	TextureDesc_t desc;
+	CUtlVector<uint8> payload;
+	const bool isLoaded = pFile &&
+		ReadImportedFile(pFile, data, desc, payload);
+	if (pFile)
+	{
+		fclose(pFile);
+	}
+
+	m_Kind = data.m_Kind == TextureFileKind_t::Cube
+		? TextureKind_t::Cube
+		: TextureKind_t::Texture2D;
+
+	if (!isLoaded)
+	{
+		Error("[CTexture] Failed to load imported texture %s\n",
+			fullPath.c_str());
+
+		return false;
+	}
+
+	m_hTexture = m_pRenderer->CreateTexture(
+		desc,
+		payload.Base(),
+		payload.Count());
+	if (m_hTexture == 0)
+	{
+		Error("[CTexture] Failed to create imported texture %s\n",
+			fullPath.c_str());
+
+		return false;
+	}
+
+	m_Width = desc.m_Width;
+	m_Height = desc.m_Height;
+	m_IsMipmapEnabled = desc.m_MipCount > 1;
+	m_WrapMode = MapImportedWrapMode(data.m_WrapMode);
+	m_SourcePath = pFilename;
+	m_Data.RemoveAll();
+	m_CubeFaces.RemoveAll();
+
+	ApplyAnisoLevel();
+
+	return true;
 }

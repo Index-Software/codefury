@@ -19,14 +19,14 @@ struct TextureData_t;
 struct TextureOptions_t
 {
 	int m_Format;
-	uint32 m_ReducedSkip;
+	uint32 m_MaxLod;
 	int m_WrapMode;
 	bool m_IsSRGB;
 	bool m_IsMipsFull;
 
 	TextureOptions_t() :
 		m_Format(0),
-		m_ReducedSkip(0),
+		m_MaxLod(0),
 		m_WrapMode(0),
 		m_IsSRGB(true),
 		m_IsMipsFull(true)

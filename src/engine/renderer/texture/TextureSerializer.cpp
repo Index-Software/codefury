@@ -17,7 +17,7 @@ static const uint32 s_FileMagic =
 	(uint32('X') << 16) |
 	(uint32('R') << 24);
 static const int32 s_FileHeaderSize = 32;
-static const int32 s_PayloadOffset = 128;
+static const int32 s_PayloadOffset = int32(s_TexturePayloadOffset);
 
 static bool IsValidFileFormat(uint8 format)
 {
@@ -93,7 +93,7 @@ static bool IsValidTextureFields(const TextureData_t& data)
 		!IsValidFileKind(data.m_Kind) ||
 		!IsValidFileWrapMode(data.m_WrapMode) ||
 		!IsValidFileFlags(data.m_Flags) ||
-		data.m_ReducedSkip >= data.m_MipCount)
+		data.m_MaxLod >= data.m_MipCount)
 	{
 		return false;
 	}
@@ -127,14 +127,26 @@ static bool IsValidTexture(const TextureData_t& data)
 		int32(CTextureLayout::GetTexturePayloadByteSize(desc));
 }
 
-static bool ReadHeader(
+static bool ValidateHeaderData(const TextureData_t& data, uint32 dataSize)
+{
+	TextureDesc_t desc;
+	if (!IsValidTextureFields(data) || !data.GetDesc(desc))
+	{
+		return false;
+	}
+
+	return dataSize == CTextureLayout::GetTexturePayloadByteSize(desc);
+}
+
+static bool ReadHeaderFields(
 	const CUtlVector<uint8>& bytes,
-	TextureData_t& outData,
-	uint32& outDataSize)
+	uint32 fileSize,
+	TextureData_t& outData)
 {
 	ByteReader_t reader = { bytes.Base(), bytes.Count(), 0 };
 	uint32 magic;
-	uint32 fileSize;
+	uint32 headerFileSize;
+	uint32 dataSize;
 	uint16 version;
 	uint16 reserved0;
 	uint16 width;
@@ -145,13 +157,13 @@ static bool ReadHeader(
 	uint8 kind;
 	uint8 mipCount;
 	uint8 flags;
-	uint8 reducedSkip;
+	uint8 maxLod;
 	uint8 wrapMode;
 
 	if (!reader.ReadUint32(magic) ||
 		!reader.ReadUint16(version) ||
 		!reader.ReadUint16(reserved0) ||
-		!reader.ReadUint32(fileSize) ||
+		!reader.ReadUint32(headerFileSize) ||
 		!reader.ReadBytes(&format, 1) ||
 		!reader.ReadBytes(&kind, 1) ||
 		!reader.ReadBytes(&mipCount, 1) ||
@@ -159,8 +171,8 @@ static bool ReadHeader(
 		!reader.ReadUint16(width) ||
 		!reader.ReadUint16(height) ||
 		!reader.ReadUint32(dataOffset) ||
-		!reader.ReadUint32(outDataSize) ||
-		!reader.ReadBytes(&reducedSkip, 1) ||
+		!reader.ReadUint32(dataSize) ||
+		!reader.ReadBytes(&maxLod, 1) ||
 		!reader.ReadBytes(&wrapMode, 1) ||
 		!reader.ReadUint16(reserved1))
 	{
@@ -173,15 +185,16 @@ static bool ReadHeader(
 	outData.m_Flags = flags;
 	outData.m_Width = width;
 	outData.m_Height = height;
-	outData.m_ReducedSkip = reducedSkip;
+	outData.m_MaxLod = maxLod;
 	outData.m_WrapMode = wrapMode;
 
 	return magic == s_FileMagic && version == s_TextureVersion &&
 		reserved0 == 0 && reserved1 == 0 &&
-		fileSize == uint32(bytes.Count()) &&
 		dataOffset == uint32(s_PayloadOffset) &&
-		fileSize == uint32(s_PayloadOffset) + outDataSize &&
-		reader.m_Offset == s_FileHeaderSize;
+		headerFileSize == uint32(s_PayloadOffset) + dataSize &&
+		headerFileSize == fileSize &&
+		reader.m_Offset == s_FileHeaderSize &&
+		ValidateHeaderData(outData, dataSize);
 }
 
 bool CTextureSerializer::Serialize(
@@ -223,7 +236,7 @@ bool CTextureSerializer::Serialize(
 	writer.WriteUint16(uint16(data.m_Height));
 	writer.WriteUint32(uint32(s_PayloadOffset));
 	writer.WriteUint32(dataSize);
-	writer.WriteBytes(&data.m_ReducedSkip, 1);
+	writer.WriteBytes(&data.m_MaxLod, 1);
 	writer.WriteBytes(&data.m_WrapMode, 1);
 	writer.WriteUint16(0);
 
@@ -239,33 +252,38 @@ bool CTextureSerializer::Deserialize(
 {
 	outData = TextureData_t();
 
-	uint32 dataSize;
-	if (bytes.Count() < s_PayloadOffset ||
-		!ReadHeader(bytes, outData, dataSize))
-	{
-		outData = TextureData_t();
-
-		return false;
-	}
-	if (!IsValidTextureFields(outData))
-	{
-		outData = TextureData_t();
-
-		return false;
-	}
-
 	TextureDesc_t desc;
-	if (!outData.GetDesc(desc) ||
-		dataSize != CTextureLayout::GetTexturePayloadByteSize(desc))
+	if (bytes.Count() < s_PayloadOffset ||
+		!ReadHeaderFields(bytes, uint32(bytes.Count()), outData) ||
+		!outData.GetDesc(desc))
 	{
 		outData = TextureData_t();
 
 		return false;
 	}
 
-	outData.m_Payload.SetCount(int32(dataSize));
+	outData.m_Payload.SetCount(
+		int32(CTextureLayout::GetTexturePayloadByteSize(desc)));
 	ByteReader_t reader = { bytes.Base(), bytes.Count(), s_PayloadOffset };
 	if (!reader.ReadBytes(outData.m_Payload.Base(), outData.m_Payload.Count()))
+	{
+		outData = TextureData_t();
+
+		return false;
+	}
+
+	return true;
+}
+
+bool CTextureSerializer::DeserializeHeader(
+	const CUtlVector<uint8>& bytes,
+	uint32 fileSize,
+	TextureData_t& outData)
+{
+	outData = TextureData_t();
+
+	if (bytes.Count() != s_PayloadOffset ||
+		!ReadHeaderFields(bytes, fileSize, outData))
 	{
 		outData = TextureData_t();
 
