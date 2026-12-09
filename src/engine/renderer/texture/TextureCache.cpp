@@ -9,21 +9,11 @@
 #include "renderer/texture/TextureCache.h"
 #include "renderer/texture/Texture.h"
 #include "renderer/TextureLayout.h"
+#include "utils/AssetCache.h"
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 
-struct TextureCacheEntry_t
-{
-	CFixedString m_Path;
-	CTexture* m_pData;
-
-	TextureCacheEntry_t() :
-		m_pData(CF_NULL)
-	{
-	}
-};
-
-static CUtlVector<TextureCacheEntry_t> s_Entries;
+static CAssetCache<CTexture> s_Cache;
 
 static bool CreateDefaultTexture(CTexture& texture, TextureKind_t::Enum kind)
 {
@@ -57,12 +47,10 @@ CRef<CTexture> CTextureCache::LoadFromFile(
 	}
 
 	const CFixedString path(pPath);
-	for (int32 i = 0; i < s_Entries.Count(); i++)
+	CRef<CTexture> pCached = s_Cache.Find(path);
+	if (pCached.IsValid())
 	{
-		if (s_Entries[i].m_Path == path)
-		{
-			return CRef<CTexture>(s_Entries[i].m_pData);
-		}
+		return pCached;
 	}
 
 	CRef<CTexture> pData = CRef<CTexture>::Create(pRenderer);
@@ -77,47 +65,22 @@ CRef<CTexture> CTextureCache::LoadFromFile(
 		return CRef<CTexture>();
 	}
 
-	TextureCacheEntry_t entry;
-	entry.m_Path = path;
-	entry.m_pData = pData.Get();
-	CRefCounted::SafeAddRef(entry.m_pData);
-	s_Entries.AddToTail(entry);
+	s_Cache.Add(path, pData.Get());
 
 	return pData;
 }
 
 void CTextureCache::Release(CTexture* pTexture)
 {
-	for (int32 i = 0; i < s_Entries.Count(); i++)
-	{
-		if (s_Entries[i].m_pData == pTexture)
-		{
-			CRefCounted::SafeRelease(s_Entries[i].m_pData);
-			s_Entries.RemoveAt(i);
-
-			return;
-		}
-	}
+	s_Cache.Release(pTexture);
 }
 
 void CTextureCache::ReleaseUnused()
 {
-	for (int32 i = s_Entries.Count() - 1; i >= 0; i--)
-	{
-		if (s_Entries[i].m_pData->GetRefCount() == 1)
-		{
-			CRefCounted::SafeRelease(s_Entries[i].m_pData);
-			s_Entries.RemoveAt(i);
-		}
-	}
+	s_Cache.ReleaseUnused();
 }
 
 void CTextureCache::ReleaseAll()
 {
-	for (int32 i = 0; i < s_Entries.Count(); i++)
-	{
-		CRefCounted::SafeRelease(s_Entries[i].m_pData);
-	}
-
-	s_Entries.RemoveAll();
+	s_Cache.ReleaseAll();
 }

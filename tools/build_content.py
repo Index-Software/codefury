@@ -6,29 +6,35 @@ import shutil
 import subprocess
 import sys
 
-from generate_assets import GenerateAssets
+from generate_assets import (
+    ENVIRONMENT_SOURCE_PARTS,
+    MATERIAL_SOURCE_SUFFIX,
+    TEXTURE_SUFFIXES,
+    GenerateAssets,
+    is_environment_image,
+)
 from generate_font_atlas import find_generator, generate
 from generate_ibl import GenerateEnvironment, is_outdated
 
 PLATFORM_SHADER_DIRS = {"linux": "glsl", "ps3": "cg"}
 PLATFORM_OUTPUT_DIRS = {"linux": "bin/linux-x86_64", "ps3": "bin/ps3/USRDIR"}
-SHADER_SOURCE_SUFFIXES = (".slang", ".slangh", ".cginc", ".vcg", ".fcg", ".h", ".hlsl", ".py")
+SHADER_SOURCE_SUFFIXES = (
+    ".slang",
+    ".slangh",
+    ".cginc",
+    ".vcg",
+    ".fcg",
+    ".h",
+    ".hlsl",
+    ".py",
+)
 MODEL_SOURCE_SUFFIXES = (".glb", ".gltf", ".bin")
-IMAGE_SOURCE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
-ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
 
 
 def _is_environment_directory(directory: Path, src_root: Path) -> bool:
     relative = directory.relative_to(src_root)
 
     return relative.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
-
-
-def _is_environment_image(relative: Path) -> bool:
-    return (
-        relative.suffix.lower() in IMAGE_SOURCE_SUFFIXES
-        and relative.parent.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
-    )
 
 
 def _make_source_ignore(
@@ -42,10 +48,13 @@ def _make_source_ignore(
             path = current / name
             if not path.is_file():
                 continue
+            if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
+                ignored.add(name)
+                continue
             suffix = path.suffix.lower()
             if suffix in MODEL_SOURCE_SUFFIXES:
                 ignored.add(name)
-            elif suffix in IMAGE_SOURCE_SUFFIXES and not is_environment:
+            elif suffix in TEXTURE_SUFFIXES and not is_environment:
                 ignored.add(name)
 
         return ignored
@@ -63,6 +72,9 @@ def _make_generated_ignore(
         for name in names:
             path = current / name
             if not path.is_file():
+                continue
+            if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
+                ignored.add(name)
                 continue
             suffix = path.suffix.lower()
             if suffix in MODEL_SOURCE_SUFFIXES:
@@ -176,7 +188,7 @@ class BuildContent:
             generate_assets.generate_directory(
                 directory,
                 self._output_dir / "assets",
-                _is_environment_image,
+                is_environment_image,
             )
             for directory in self._extra_asset_dirs
         )

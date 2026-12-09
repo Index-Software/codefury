@@ -99,17 +99,6 @@ struct TextureData_t
 	{
 	}
 
-	uint32 GetPayloadByteSize() const
-	{
-		TextureDesc_t desc;
-		if (!GetDesc(desc))
-		{
-			return 0;
-		}
-
-		return CTextureLayout::GetTexturePayloadByteSize(desc);
-	}
-
 	bool GetDesc(TextureDesc_t& outDesc) const
 	{
 		switch (m_Format)

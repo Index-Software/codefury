@@ -7,11 +7,14 @@
 //===----------------------------------------------------------------------===//
 
 #include "TextureGenerator.h"
+#include "mathsfury/Maths.h"
 #include "renderer/TextureLayout.h"
 #include "renderer/texture/ColorSpace.h"
 #include "renderer/texture/TextureData.h"
 #include "renderer/texture/TextureSerializer.h"
+#include "tools/common/FileIO.h"
 #include "utils/ByteStream.h"
+#include "utils/FixedString.h"
 #include <ctype.h>
 #include <filesystem>
 #include <stdio.h>
@@ -40,7 +43,6 @@ static const uint32 s_DdsVolumeCap = 0x200000;
 static const uint32 s_Dxt1FourCC = 0x31545844;
 static const uint32 s_Dxt5FourCC = 0x35545844;
 static const uint32 s_Dx10FourCC = 0x30315844;
-static const int32 s_PayloadOffset = 128;
 
 struct GenerateContext_t
 {
@@ -77,13 +79,6 @@ static bool Fail(GenerateContext_t& context, const char* pReason)
 	return false;
 }
 
-static int Fail(const char* pPath, const char* pReason)
-{
-	fprintf(stderr, "error: %s: %s\n", pPath, pReason);
-
-	return 1;
-}
-
 static bool ReturnError(
 	GenerateContext_t& context,
 	TextureData_t& outData,
@@ -93,74 +88,6 @@ static bool ReturnError(
 	outError = context.m_Error;
 
 	return false;
-}
-
-static bool IsPowerOfTwo(uint32 value)
-{
-	return value != 0 && (value & (value - 1)) == 0;
-}
-
-static bool ReadFile(const char* pPath, CUtlVector<uint8>& outBytes)
-{
-	FILE* pFile = fopen(pPath, "rb");
-	if (!pFile)
-	{
-		return false;
-	}
-
-	if (fseek(pFile, 0, SEEK_END) != 0)
-	{
-		fclose(pFile);
-
-		return false;
-	}
-
-	const long size = ftell(pFile);
-	if (size <= 0 || size > 0x7fffffff || fseek(pFile, 0, SEEK_SET) != 0)
-	{
-		fclose(pFile);
-
-		return false;
-	}
-
-	outBytes.SetCount(int32(size));
-	const bool isRead = fread(
-		outBytes.Base(),
-		1,
-		size_t(size),
-		pFile) == size_t(size);
-	fclose(pFile);
-
-	return isRead;
-}
-
-static bool WriteFile(const char* pPath, const CUtlVector<uint8>& bytes)
-{
-	std::filesystem::path outputPath(pPath);
-	std::error_code error;
-	if (outputPath.has_parent_path())
-	{
-		std::filesystem::create_directories(outputPath.parent_path(), error);
-		if (error)
-		{
-			return false;
-		}
-	}
-
-	FILE* pFile = fopen(pPath, "wb");
-	if (!pFile)
-	{
-		return false;
-	}
-
-	const bool isWritten = fwrite(
-		bytes.Base(),
-		1,
-		size_t(bytes.Count()),
-		pFile) == size_t(bytes.Count());
-	const bool isClosed = fclose(pFile) == 0;
-
-	return isWritten && isClosed;
 }
 
 static uint32 NextLevelSize(uint32 size)
@@ -402,7 +329,7 @@ static bool ResolveImageFormat(
 {
 	if (options.m_Format == 0)
 	{
-		if (!IsPowerOfTwo(width) || !IsPowerOfTwo(height))
+		if (!CMaths::IsPowerOfTwo(width) || !CMaths::IsPowerOfTwo(height))
 		{
 			outFormat = TextureFileFormat_t::ARGB8;
 
@@ -423,7 +350,7 @@ static bool ResolveImageFormat(
 	}
 
 	if (options.m_Format != TextureFileFormat_t::ARGB8 &&
-		(!IsPowerOfTwo(width) || !IsPowerOfTwo(height)))
+		(!CMaths::IsPowerOfTwo(width) || !CMaths::IsPowerOfTwo(height)))
 	{
 		return Fail(
 			context,
@@ -625,7 +552,7 @@ static bool ParseDds(
 	{
 		return Fail(context, "DDS dimensions are out of range");
 	}
-	if (!IsPowerOfTwo(width) || !IsPowerOfTwo(height))
+	if (!CMaths::IsPowerOfTwo(width) || !CMaths::IsPowerOfTwo(height))
 	{
 		return Fail(
 			context,
@@ -921,7 +848,7 @@ static int DumpTexture(const char* pPath)
 	printf(
 		"file size %u, data offset %u, data size %u\n",
 		unsigned(bytes.Count()),
-		unsigned(s_PayloadOffset),
+		unsigned(s_TexturePayloadOffset),
 		unsigned(texture.m_Payload.Count()));
 
 	for (uint32 level = 0; level < texture.m_MipCount; level++)

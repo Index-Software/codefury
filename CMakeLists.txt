@@ -40,6 +40,7 @@ set(ENGINE_SRCS
 	src/engine/audio/Vorbis.cpp
 	src/engine/audio/STBVorbis.c
 	src/engine/renderer/material/Material.cpp
+	src/engine/renderer/material/MaterialSerializer.cpp
 	src/engine/renderer/texture/ColorSpace.cpp
 	src/engine/renderer/texture/Texture.cpp
 	src/engine/renderer/texture/TextureCache.cpp

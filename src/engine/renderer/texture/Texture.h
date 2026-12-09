@@ -107,6 +107,7 @@ public:
 		return m_Kind;
 	}
 private:
+	void ReplaceTextureHandle(TextureHandle hTexture);
 	void ApplyAnisoLevel();
 	bool LoadImported(const char* pFilename, const char* pImportedPath);
 

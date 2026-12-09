@@ -204,8 +204,6 @@ static bool ReadImportedFile(
 
 bool CTexture::LoadFromFile(const char* pFilename)
 {
-	m_Kind = TextureKind_t::Texture2D;
-
 	char importedPath[s_MaxImportedPathLength];
 	GetImportedTexturePath(pFilename, importedPath);
 	if (importedPath[0] != '\0' &&
@@ -233,9 +231,6 @@ bool CTexture::LoadFromFile(const char* pFilename)
 		return false;
 	}
 
-	m_Width = uint32(width);
-	m_Height = uint32(height);
-
 	uint64 dataSize = uint64(width) * uint64(height) * 4;
 	m_Data.SetCount(int32(dataSize));
 	if (m_Data.Base() == CF_NULL)
@@ -251,20 +246,24 @@ bool CTexture::LoadFromFile(const char* pFilename)
 
 	stbi_image_free(pImageData);
 
-	m_hTexture = m_pRenderer->CreateTexture2D(
-		m_Width,
-		m_Height,
+	const TextureHandle hTexture = m_pRenderer->CreateTexture2D(
+		uint32(width),
+		uint32(height),
 		TextureFormat_t::RGBA8,
 		m_Data.Base(),
 		m_IsMipmapEnabled);
 
-	if (m_hTexture == 0)
+	if (hTexture == 0)
 	{
 		Error("[CTexture] Failed to create texture %s\n", fullPath.c_str());
 
 		return false;
 	}
 
+	ReplaceTextureHandle(hTexture);
+	m_Width = uint32(width);
+	m_Height = uint32(height);
+	m_Kind = TextureKind_t::Texture2D;
 	m_SourcePath = pFilename;
 
 	ApplyAnisoLevel();
@@ -282,28 +281,29 @@ bool CTexture::CreateFromMemory(
 	uint32 height,
 	const CUtlVector<uint8>& pixelData)
 {
-	m_Kind = TextureKind_t::Texture2D;
-
 	if (pixelData.Count() == 0)
 	{
 		return false;
 	}
 
-	m_Width = width;
-	m_Height = height;
-	m_Data = pixelData;
-	m_hTexture = m_pRenderer->CreateTexture2D(
-		m_Width,
-		m_Height,
+	const TextureHandle hTexture = m_pRenderer->CreateTexture2D(
+		width,
+		height,
 		TextureFormat_t::RGBA8,
-		m_Data.Base(),
+		pixelData.Base(),
 		m_IsMipmapEnabled);
-	if (m_hTexture == 0)
+	if (hTexture == 0)
 	{
 		Error("[CTexture] Failed to create texture from memory\n");
 
 		return false;
 	}
+
+	ReplaceTextureHandle(hTexture);
+	m_Width = width;
+	m_Height = height;
+	m_Kind = TextureKind_t::Texture2D;
+	m_Data = pixelData;
 
 	ApplyAnisoLevel();
 
@@ -314,16 +314,11 @@ bool CTexture::CreateFromCubeMemory(
 	uint32 size,
 	const CUtlVector< CUtlVector<uint8> >& faces)
 {
-	m_WrapMode = TextureWrapMode_t::ClampToEdge;
-	m_Kind = TextureKind_t::Cube;
-
 	if (faces.Count() != 6)
 	{
 		return false;
 	}
 
-	m_Width = size;
-	m_Height = size;
 	const void* pFacePtrs[6];
 	for (int32 i = 0; i < 6; i++)
 	{
@@ -335,16 +330,22 @@ bool CTexture::CreateFromCubeMemory(
 		pFacePtrs[i] = faces[i].Base();
 	}
 
-	m_hTexture = m_pRenderer->CreateTextureCube(
+	const TextureHandle hTexture = m_pRenderer->CreateTextureCube(
 		size,
 		TextureFormat_t::RGBA8,
 		pFacePtrs);
-	if (m_hTexture == 0)
+	if (hTexture == 0)
 	{
 		Error("[CTexture] Failed to create cube texture from memory\n");
 
 		return false;
 	}
+
+	ReplaceTextureHandle(hTexture);
+	m_Width = size;
+	m_Height = size;
+	m_WrapMode = TextureWrapMode_t::ClampToEdge;
+	m_Kind = TextureKind_t::Cube;
 
 	ApplyAnisoLevel();
 
@@ -359,9 +360,6 @@ bool CTexture::CreateFromCubeMipMemory(
 	TextureFormat_t::Enum format,
 	const CUtlVector< CUtlVector<uint8> >& levelFaces)
 {
-	m_WrapMode = TextureWrapMode_t::ClampToEdge;
-	m_Kind = TextureKind_t::Cube;
-
 	if (levelFaces.Count() != int32(6 * mipCount))
 	{
 		return false;
@@ -379,19 +377,23 @@ bool CTexture::CreateFromCubeMipMemory(
 		facePtrs[i] = levelFaces[i].Base();
 	}
 
-	m_Width = size;
-	m_Height = size;
-	m_hTexture = m_pRenderer->CreateTextureCube(
+	const TextureHandle hTexture = m_pRenderer->CreateTextureCube(
 		size,
 		format,
 		facePtrs.Base(),
 		mipCount);
-	if (m_hTexture == 0)
+	if (hTexture == 0)
 	{
 		Error("[CTexture] Failed to create mipmapped cube texture\n");
 
 		return false;
 	}
+
+	ReplaceTextureHandle(hTexture);
+	m_Width = size;
+	m_Height = size;
+	m_WrapMode = TextureWrapMode_t::ClampToEdge;
+	m_Kind = TextureKind_t::Cube;
 
 	ApplyAnisoLevel();
 
@@ -400,9 +402,6 @@ bool CTexture::CreateFromCubeMipMemory(
 
 bool CTexture::CreateCubemapFromEquirect(const char* pFilename, int32 faceSize)
 {
-	m_WrapMode = TextureWrapMode_t::ClampToEdge;
-	m_Kind = TextureKind_t::Cube;
-
 	const CFixedString fullPath = CUtils::GetFullPath(pFilename);
 
 	int32 width, height, channels;
@@ -464,6 +463,16 @@ void CTexture::SetAnisoLevel(uint32 anisoLevel)
 	ApplyAnisoLevel();
 }
 
+void CTexture::ReplaceTextureHandle(TextureHandle hTexture)
+{
+	if (m_hTexture != 0)
+	{
+		m_pRenderer->DestroyTexture(m_hTexture);
+	}
+
+	m_hTexture = hTexture;
+}
+
 void CTexture::ApplyAnisoLevel()
 {
 	if (m_hTexture == 0)
@@ -501,30 +510,42 @@ bool CTexture::LoadImported(const char* pFilename, const char* pImportedPath)
 		fclose(pFile);
 	}
 
-	m_Kind = data.m_Kind == TextureFileKind_t::Cube
+	const TextureKind_t::Enum kind = data.m_Kind == TextureFileKind_t::Cube
 		? TextureKind_t::Cube
 		: TextureKind_t::Texture2D;
 
 	if (!isLoaded)
 	{
+		if (kind == TextureKind_t::Cube && m_hTexture == 0)
+		{
+			m_Kind = kind;
+		}
+
 		Error("[CTexture] Failed to load imported texture %s\n",
 			fullPath.c_str());
 
 		return false;
 	}
 
-	m_hTexture = m_pRenderer->CreateTexture(
+	const TextureHandle hTexture = m_pRenderer->CreateTexture(
 		desc,
 		payload.Base(),
 		payload.Count());
-	if (m_hTexture == 0)
+	if (hTexture == 0)
 	{
+		if (kind == TextureKind_t::Cube && m_hTexture == 0)
+		{
+			m_Kind = kind;
+		}
+
 		Error("[CTexture] Failed to create imported texture %s\n",
 			fullPath.c_str());
 
 		return false;
 	}
 
+	ReplaceTextureHandle(hTexture);
+	m_Kind = kind;
 	m_Width = desc.m_Width;
 	m_Height = desc.m_Height;
 	m_IsMipmapEnabled = desc.m_MipCount > 1;

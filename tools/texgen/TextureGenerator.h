@@ -12,9 +12,9 @@
 #pragma once
 
 #include "platform.h"
-#include "utils/FixedString.h"
 
 struct TextureData_t;
+class CFixedString;
 
 struct TextureOptions_t
 {

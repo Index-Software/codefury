@@ -10,24 +10,14 @@
 #include "renderer/model/Model.h"
 #include "renderer/model/ModelData.h"
 #include "renderer/model/ModelSerializer.h"
+#include "utils/AssetCache.h"
 #include "utils/ByteOrder.h"
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 #include "utils/Utils.h"
 #include "dbg.h"
 
-struct ModelCacheEntry_t
-{
-	CFixedString m_Path;
-	CModel* m_pData;
-
-	ModelCacheEntry_t() :
-		m_pData(CF_NULL)
-	{
-	}
-};
-
-static CUtlVector<ModelCacheEntry_t> s_Entries;
+static CAssetCache<CModel> s_Cache;
 
 static void SwapGeometryEndianness(
 	uint8* pVertices,
@@ -96,12 +86,10 @@ CRef<CModel> CModelCache::LoadFromFile(
 
 	IRenderer& renderer = *pRenderer;
 	const CFixedString path(pPath);
-	for (int32 i = 0; i < s_Entries.Count(); i++)
+	CRef<CModel> pCached = s_Cache.Find(path);
+	if (pCached.IsValid())
 	{
-		if (s_Entries[i].m_Path == path)
-		{
-			return CRef<CModel>(s_Entries[i].m_pData);
-		}
+		return pCached;
 	}
 
 	ModelData_t model;
@@ -118,47 +106,22 @@ CRef<CModel> CModelCache::LoadFromFile(
 		return CRef<CModel>::Create();
 	}
 
-	ModelCacheEntry_t entry;
-	entry.m_Path = path;
-	entry.m_pData = pData.Get();
-	CRefCounted::SafeAddRef(entry.m_pData);
-	s_Entries.AddToTail(entry);
+	s_Cache.Add(path, pData.Get());
 
 	return pData;
 }
 
 void CModelCache::Release(CModel* pModel)
 {
-	for (int32 i = 0; i < s_Entries.Count(); i++)
-	{
-		if (s_Entries[i].m_pData == pModel)
-		{
-			CRefCounted::SafeRelease(s_Entries[i].m_pData);
-			s_Entries.RemoveAt(i);
-
-			return;
-		}
-	}
+	s_Cache.Release(pModel);
 }
 
 void CModelCache::ReleaseUnused()
 {
-	for (int32 i = s_Entries.Count() - 1; i >= 0; i--)
-	{
-		if (s_Entries[i].m_pData->GetRefCount() == 1)
-		{
-			CRefCounted::SafeRelease(s_Entries[i].m_pData);
-			s_Entries.RemoveAt(i);
-		}
-	}
+	s_Cache.ReleaseUnused();
 }
 
 void CModelCache::ReleaseAll()
 {
-	for (int32 i = 0; i < s_Entries.Count(); i++)
-	{
-		CRefCounted::SafeRelease(s_Entries[i].m_pData);
-	}
-
-	s_Entries.RemoveAll();
+	s_Cache.ReleaseAll();
 }

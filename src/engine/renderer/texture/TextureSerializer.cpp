@@ -9,6 +9,7 @@
 #include "renderer/texture/TextureSerializer.h"
 #include "renderer/texture/TextureData.h"
 #include "renderer/TextureLayout.h"
+#include "mathsfury/Maths.h"
 #include "utils/ByteStream.h"
 
 static const uint32 s_FileMagic =
@@ -50,11 +51,6 @@ static bool IsValidFileFlags(uint8 flags)
 	return (flags & ~uint8(TextureFileFlags_t::SRGB)) == 0;
 }
 
-static bool IsPowerOfTwo(uint32 value)
-{
-	return value != 0 && (value & (value - 1)) == 0;
-}
-
 static bool IsValidDimensions(
 	uint8 kind,
 	uint8 format,
@@ -74,12 +70,12 @@ static bool IsValidDimensions(
 		return false;
 	}
 	if (IsCompressedFileFormat(format) &&
-		(!IsPowerOfTwo(width) || !IsPowerOfTwo(height)))
+		(!CMaths::IsPowerOfTwo(width) || !CMaths::IsPowerOfTwo(height)))
 	{
 		return false;
 	}
 	if (kind == TextureFileKind_t::Cube &&
-		(width != height || (mipCount > 1 && !IsPowerOfTwo(width))))
+		(width != height || (mipCount > 1 && !CMaths::IsPowerOfTwo(width))))
 	{
 		return false;
 	}

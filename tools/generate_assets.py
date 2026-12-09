@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from collections.abc import Callable
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -12,18 +13,31 @@ from generate_ibl import is_outdated
 
 MODEL_SUFFIXES = (".glb", ".gltf")
 TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
+MATERIAL_SOURCE_SUFFIX = ".mat.json"
+ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
+OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat")
 ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
+
+
+def is_environment_image(relative: Path) -> bool:
+    return (
+        relative.suffix.lower() in TEXTURE_SUFFIXES
+        and relative.parent.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
+    )
 
 
 class GenerateAssets:
     def __init__(self, project_root: Path) -> None:
         self._project_root: Path = project_root
         self._engine_dir: Path = project_root / "src" / "engine"
+        self._common_dir: Path = project_root / "tools" / "common"
         self._model_dir: Path = self._engine_dir / "renderer" / "model"
+        self._material_dir: Path = self._engine_dir / "renderer" / "material"
         self._texture_dir: Path = self._engine_dir / "renderer" / "texture"
         self._mdlgen_dir: Path = project_root / "tools" / "mdlgen"
+        self._matgen_dir: Path = project_root / "tools" / "matgen"
         self._texgen_dir: Path = project_root / "tools" / "texgen"
         self._meshoptimizer_dir: Path = (
             project_root / "thirdparty" / "meshoptimizer" / "src"
@@ -36,23 +50,35 @@ class GenerateAssets:
         )
         self._rgbcx_dir: Path = project_root / "thirdparty" / "rgbcx"
         self._stb_dir: Path = project_root / "thirdparty" / "stb"
+        self._yyjson_dir: Path = project_root / "thirdparty" / "yyjson"
         self._mdlgen_path: Path = project_root / "build" / "tools" / "mdlgen"
+        self._matgen_path: Path = project_root / "build" / "tools" / "matgen"
         self._texgen_path: Path = project_root / "build" / "tools" / "texgen"
+        self._output_owners: dict[Path, tuple[Path, Path]] = {}
+
+    def _get_support_sources(self) -> list[Path]:
+        return [
+            self._engine_dir / "debug" / "Dbg.cpp",
+            self._engine_dir / "config" / "ConsoleLog.cpp",
+            self._engine_dir / "thread" / "pthread" / "ThreadMutexPthread.cpp",
+        ]
+
+    def _get_support_inputs(self) -> list[Path]:
+        return [
+            self._common_dir / "FileIO.h",
+            self._engine_dir / "utils" / "ByteStream.h",
+            self._gcmgl_utils_dir / "FixedString.h",
+            self._gcmgl_utils_dir / "UtlVector.h",
+            self._gcmgl_utils_dir / "UtlMemory.h",
+            Path(__file__).resolve(),
+        ]
 
     def _get_mdlgen_sources(self) -> list[Path]:
         return [
             *sorted(self._mdlgen_dir.glob("*.cpp")),
             self._model_dir / "ModelSerializer.cpp",
-            self._project_root
-            / "thirdparty"
-            / "mathsfury"
-            / "Vector3.cpp",
-            self._engine_dir / "debug" / "Dbg.cpp",
-            self._engine_dir / "config" / "ConsoleLog.cpp",
-            self._engine_dir
-            / "thread"
-            / "pthread"
-            / "ThreadMutexPthread.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3.cpp",
+            *self._get_support_sources(),
             *sorted(self._meshoptimizer_dir.glob("*.cpp")),
         ]
 
@@ -64,24 +90,39 @@ class GenerateAssets:
             *sorted(self._meshoptimizer_dir.glob("*.h")),
             self._project_root / "thirdparty" / "cgltf" / "cgltf.h",
             self._project_root / "thirdparty" / "mathsfury" / "Vector3.h",
-            self._engine_dir / "utils" / "ByteStream.h",
-            self._gcmgl_utils_dir / "FixedString.h",
-            self._gcmgl_utils_dir / "UtlVector.h",
-            self._gcmgl_utils_dir / "UtlMemory.h",
-            Path(__file__).resolve(),
+            *self._get_support_inputs(),
         ]
+
+    def _get_matgen_sources(self) -> list[Path]:
+        return [
+            *sorted(self._matgen_dir.glob("*.cpp")),
+            self._material_dir / "MaterialSerializer.cpp",
+            self._yyjson_dir / "yyjson.c",
+            *self._get_support_sources(),
+        ]
+
+    def _get_matgen_inputs(self) -> list[Path]:
+        return [
+            *self._get_matgen_sources(),
+            *sorted(self._matgen_dir.glob("*.h")),
+            self._material_dir / "MaterialData.h",
+            self._material_dir / "MaterialSerializer.h",
+            self._engine_dir / "renderer" / "RenderQueue.h",
+            self._yyjson_dir / "yyjson.h",
+            self._project_root / "thirdparty" / "wrenbind" / "include" / "WrenBind.h",
+            *self._get_support_inputs(),
+        ]
+
+    @staticmethod
+    def _is_material_source(path: Path) -> bool:
+        return path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX)
 
     def _get_texgen_sources(self) -> list[Path]:
         return [
             *sorted(self._texgen_dir.glob("*.cpp")),
             self._texture_dir / "TextureSerializer.cpp",
             self._texture_dir / "ColorSpace.cpp",
-            self._engine_dir / "debug" / "Dbg.cpp",
-            self._engine_dir / "config" / "ConsoleLog.cpp",
-            self._engine_dir
-            / "thread"
-            / "pthread"
-            / "ThreadMutexPthread.cpp",
+            *self._get_support_sources(),
         ]
 
     def _get_texgen_inputs(self) -> list[Path]:
@@ -91,14 +132,11 @@ class GenerateAssets:
             self._texture_dir / "TextureData.h",
             self._texture_dir / "TextureSerializer.h",
             self._texture_dir / "ColorSpace.h",
-            self._engine_dir / "utils" / "ByteStream.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Maths.h",
             self._gcmgl_renderer_dir / "TextureLayout.h",
-            self._gcmgl_utils_dir / "FixedString.h",
-            self._gcmgl_utils_dir / "UtlVector.h",
-            self._gcmgl_utils_dir / "UtlMemory.h",
             self._rgbcx_dir / "rgbcx.h",
             self._stb_dir / "stb_image.h",
-            Path(__file__).resolve(),
+            *self._get_support_inputs(),
         ]
 
     def _build_tool(self, name: str, tool_path: Path, sources: list[Path]) -> bool:
@@ -119,6 +157,7 @@ class GenerateAssets:
             "thirdparty/mathsfury",
             "thirdparty/gcmgl/public",
             "thirdparty/gcmgl/src",
+            "thirdparty/wrenbind/include",
         ]
         command = [
             compiler,
@@ -242,21 +281,118 @@ class GenerateAssets:
 
         return arguments
 
+    @staticmethod
+    def _get_output_path(relative: Path, dst_dir: Path) -> Path:
+        if GenerateAssets._is_material_source(relative):
+            return dst_dir / relative.with_suffix("").with_suffix(".mat")
+        if relative.suffix.lower() in MODEL_SUFFIXES:
+            return dst_dir / relative.with_suffix(".mdl")
+
+        return dst_dir / relative.with_suffix(".tex")
+
+    def _plan_outputs(
+        self,
+        src_dir: Path,
+        dst_dir: Path,
+        skip_source: Callable[[Path], bool] | None,
+    ) -> list[tuple[Path, Path, Path]]:
+        planned = []
+        for source in sorted(src_dir.rglob("*")):
+            if not source.is_file() or not (
+                source.suffix.lower() in MODEL_SUFFIXES + TEXTURE_SUFFIXES
+                or self._is_material_source(source)
+            ):
+                continue
+
+            relative = source.relative_to(src_dir)
+            if skip_source is not None and skip_source(relative):
+                continue
+
+            planned.append((source, relative, self._get_output_path(relative, dst_dir)))
+
+        return planned
+
+    def _claim_outputs(
+        self,
+        src_dir: Path,
+        planned: list[tuple[Path, Path, Path]],
+    ) -> bool:
+        root = Path(os.path.abspath(src_dir))
+        claimed: dict[Path, Path] = {}
+        for source, _, output in planned:
+            key = Path(os.path.abspath(output))
+            first = claimed.get(key)
+            if first is None:
+                owner = self._output_owners.get(key)
+                if owner is not None and owner[0] != root and owner[1].is_file():
+                    first = owner[1]
+            if first is not None:
+                print(f"[ERROR] {first} and {source} both generate {output}")
+
+                return False
+
+            claimed[key] = source
+
+        for key, source in claimed.items():
+            self._output_owners[key] = (root, source)
+
+        return True
+
+    @staticmethod
+    def _has_all_inputs(inputs: list[Path]) -> bool:
+        return all(os.path.isfile(path) for path in inputs)
+
+    def _get_material_inputs(self, source: Path, content_root: Path) -> list[Path]:
+        inputs = [source, self._matgen_path]
+        try:
+            document = json.loads(source.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return inputs
+
+        textures = document.get("textures") if isinstance(document, dict) else None
+        if not isinstance(textures, dict):
+            return inputs
+
+        inputs.extend(
+            content_root / path
+            for path in textures.values()
+            if isinstance(path, str) and path
+        )
+
+        return inputs
+
+    @staticmethod
+    def _prune_outputs(dst_dir: Path, expected: set[Path]) -> None:
+        if not dst_dir.is_dir():
+            return
+
+        for path in list(dst_dir.rglob("*")):
+            if (
+                path.is_file()
+                and path.suffix in OUTPUT_SUFFIXES
+                and Path(os.path.abspath(path)) not in expected
+            ):
+                path.unlink()
+
+        directories = sorted(
+            (path for path in dst_dir.rglob("*") if path.is_dir()),
+            key=lambda path: len(path.parts),
+            reverse=True,
+        )
+        for directory in directories:
+            with contextlib.suppress(OSError):
+                directory.rmdir()
+
     def generate_directory(
         self,
         src_dir: Path,
         dst_dir: Path,
         skip_source: Callable[[Path], bool] | None = None,
+        prune_outputs: bool = False,
     ) -> bool:
         if not src_dir.is_dir():
             return True
 
-        sources = sorted(
-            path
-            for path in src_dir.rglob("*")
-            if path.is_file()
-            and path.suffix.lower() in MODEL_SUFFIXES + TEXTURE_SUFFIXES
-        )
         try:
             assets_path, texture_options = self._load_texture_options(src_dir)
         except ValueError as error:
@@ -264,17 +400,20 @@ class GenerateAssets:
 
             return False
 
-        for source in sources:
-            relative = source.relative_to(src_dir)
-            if skip_source is not None and skip_source(relative):
-                continue
-            if source.suffix.lower() in MODEL_SUFFIXES:
-                output = dst_dir / relative.with_suffix(".mdl")
+        planned = self._plan_outputs(src_dir, dst_dir, skip_source)
+        if not self._claim_outputs(src_dir, planned):
+            return False
+
+        for source, relative, output in planned:
+            if self._is_material_source(source):
+                tool_path = self._matgen_path
+                extra_arguments = [f"--content-root={src_dir}"]
+                inputs = self._get_material_inputs(source, src_dir)
+            elif source.suffix.lower() in MODEL_SUFFIXES:
                 tool_path = self._mdlgen_path
                 extra_arguments = []
                 inputs = self._get_source_inputs(source)
             else:
-                output = dst_dir / relative.with_suffix(".tex")
                 tool_path = self._texgen_path
                 extra_arguments = self._texture_arguments(
                     texture_options.get(
@@ -286,7 +425,7 @@ class GenerateAssets:
                 if assets_path:
                     inputs.append(assets_path)
 
-            if all(path.is_file() for path in inputs) and not is_outdated(
+            if self._has_all_inputs(inputs) and not is_outdated(
                 [output],
                 inputs,
             ):
@@ -310,6 +449,12 @@ class GenerateAssets:
             temporary.replace(output)
             print(result.stdout, end="")
 
+        if prune_outputs:
+            self._prune_outputs(
+                dst_dir,
+                {Path(os.path.abspath(output)) for _, _, output in planned},
+            )
+
         return True
 
     def run(self) -> bool:
@@ -319,6 +464,12 @@ class GenerateAssets:
                 self._mdlgen_path,
                 self._get_mdlgen_sources(),
                 self._get_mdlgen_inputs(),
+            ),
+            (
+                "matgen",
+                self._matgen_path,
+                self._get_matgen_sources(),
+                self._get_matgen_inputs(),
             ),
             (
                 "texgen",
@@ -338,6 +489,8 @@ class GenerateAssets:
         if not self.generate_directory(
             self._project_root / "content" / "engine" / "assets",
             self._project_root / "build" / "imported",
+            skip_source=is_environment_image,
+            prune_outputs=True,
         ):
             return False
 
