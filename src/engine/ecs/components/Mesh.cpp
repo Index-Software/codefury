@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mesh.h"
+#include "renderer/material/MaterialCache.h"
 
 const CVertexLayout CMesh::s_EmptyLayout;
 const CUtlVector<SubMesh_t> CMesh::s_EmptySubMeshes;
@@ -43,15 +44,33 @@ void CMesh::SetData(CModel* pData)
 		slotCount = m_pData->GetMaterialCount();
 	}
 
+	IRenderer* pRenderer = m_pData->GetRenderer();
 	CMaterial* pDefaultMaterial = CF_NULL;
-	if (m_pData->GetMaterialCount() > 0 && m_pData->GetRenderer())
+	if (m_pData->GetMaterialCount() > 0 && pRenderer)
 	{
-		pDefaultMaterial = GetDefaultLitMaterial(m_pData->GetRenderer());
+		pDefaultMaterial = GetDefaultLitMaterial(pRenderer);
 	}
-
 	for (int32 i = 0; i < slotCount; i++)
 	{
-		m_Materials.Set(i, pDefaultMaterial);
+		CMaterial* pMaterial = pDefaultMaterial;
+		if (pRenderer && i < m_pData->GetMaterialCount())
+		{
+			const char* pName = m_pData->GetMaterialName(i);
+			if (pName[0])
+			{
+				const CFixedString path =
+					CFixedString("assets/materials/") + pName + ".mat";
+				CRef<CMaterial> loaded = CMaterialCache::LoadFromFile(
+					pRenderer,
+					path.c_str());
+				if (loaded.IsValid())
+				{
+					pMaterial = loaded.Get();
+				}
+			}
+		}
+
+		m_Materials.Set(i, pMaterial);
 	}
 }
 

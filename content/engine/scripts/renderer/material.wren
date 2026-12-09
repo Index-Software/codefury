@@ -1,6 +1,8 @@
 foreign class CMaterial {
   foreign construct new()
 
+  foreign static loadFromFile(path)
+
   foreign setShaderName(shaderName)
   foreign setShader(shader)
   foreign getShader

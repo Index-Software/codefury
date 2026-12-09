@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Material.h"
+#include "MaterialCache.h"
 #include "dbg.h"
 #include "renderer/RenderQueue.h"
 #include "renderer/texture/Texture.h"
@@ -67,13 +68,24 @@ CMaterial::~CMaterial()
 	}
 }
 
+CRef<CMaterial> CMaterial::LoadFromFile(
+	IRenderer* pRenderer,
+	const char* pPath)
+{
+	return CMaterialCache::LoadFromFile(pRenderer, pPath);
+}
+
 void CMaterial::SetShader(const char* pShaderName)
 {
 	CRef<CShader> pShader = CRef<CShader>::Create(m_pRenderer);
-	if (!pShader.IsValid() || !pShader->CreateFromSource(pShaderName))
+	if (!pShader.IsValid())
 	{
 		Error("[CMaterial] Failed to create shader %s\n", pShaderName);
 
+		return;
+	}
+	if (!pShader->CreateFromSource(pShaderName))
+	{
 		return;
 	}
 
@@ -92,12 +104,33 @@ CRef<CShader> CMaterial::GetShader() const
 
 void CMaterial::SetTexture(CTexture* pTexture)
 {
-	m_pTexture.Reset(pTexture);
+	SetTexture(MaterialTextureSlot_t::BaseColor, pTexture);
+}
+
+void CMaterial::SetTexture(uint32 slot, CTexture* pTexture)
+{
+	if (slot >= s_MaterialMaxTextureSlots)
+	{
+		return;
+	}
+
+	m_pTextures[slot].Reset(pTexture);
 }
 
 CRef<CTexture> CMaterial::GetTexture() const
 {
-	return m_pTexture;
+	return m_pTextures[MaterialTextureSlot_t::BaseColor];
+}
+
+const CRef<CTexture>& CMaterial::GetTexture(uint32 slot) const
+{
+	static const CRef<CTexture> s_EmptyTexture;
+	if (slot >= s_MaterialMaxTextureSlots)
+	{
+		return s_EmptyTexture;
+	}
+
+	return m_pTextures[slot];
 }
 
 void CMaterial::SetRenderQueue(int32 queue)

@@ -20,6 +20,7 @@
 #include "input/InputManager.h"
 #include "renderer/RenderQueue.h"
 #include "renderer/material/Material.h"
+#include "renderer/material/MaterialCache.h"
 #include "renderer/model/ModelCache.h"
 #include "renderer/texture/TextureCache.h"
 #include "renderer/Renderer.h"
@@ -59,6 +60,7 @@ CEngine::~CEngine()
 	m_pRenderQueue.Destroy();
 	m_pScene.Destroy();
 	m_pRegistry.Destroy();
+	CMaterialCache::ReleaseAll();
 	ReleaseDefaultMaterial();
 	CModelCache::ReleaseAll();
 	CTextureCache::ReleaseAll();

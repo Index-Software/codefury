@@ -13,7 +13,6 @@
 #include <string.h>
 
 static const int32 s_MaterialHeaderSize = 10;
-static const uint8 s_MaterialMaxTextureSlots = 6;
 static const uint32 s_FileMagic =
 	uint32('M') |
 	(uint32('A') << 8) |

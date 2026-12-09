@@ -16,8 +16,8 @@
 #include "wren/wrenbind/WrenBindAlloc.h"
 #include "renderer/ui/UI.h"
 #include "debug/Debug.h"
-#include "scene/Scene.h"
 #include "renderer/RenderQueue.h"
+#include "scene/Scene.h"
 #include "input/Input.h"
 #include "audio/Audio.h"
 #include "ecs/EntityRegistry.h"
@@ -27,6 +27,7 @@
 #include "renderer/Skybox.h"
 #include "renderer/shader/Shader.h"
 #include "renderer/material/Material.h"
+#include "renderer/material/MaterialCache.h"
 #include "renderer/texture/Texture.h"
 #include "renderer/texture/TextureCache.h"
 #include "ecs/components/Camera.h"
@@ -366,6 +367,18 @@ static void WrenBindForward_CDebug_isEnabled_0param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<CDebug>::s_pInstance->IsEnabled());
 }
 
+static void WrenBindForward_CRenderQueueManager_clear_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->Clear();
+}
+
+static void WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->SetGlobalEnvironmentMap(static_cast<CTexture*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+}
+
 static void WrenBindForward_CShader_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -426,6 +439,11 @@ static void WrenBindForward_CMaterial_init_new_0param(WrenVM* pVM)
 	(void)pVM;
 	void* pMem = CWrenBindAllocator<CMaterial>::Alloc(sizeof(CMaterial));
 	*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0)) = PtrToHandle(new(pMem) CMaterial(CWrenBindSingleton<IRenderer>::s_pInstance));
+}
+
+static void WrenBindForward_CMaterial_loadFromFile_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CRef<CMaterial> >::Set(pVM, CMaterial::LoadFromFile(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
 }
 
 static void WrenBindForward_CMaterial_setShaderName_1param(WrenVM* pVM)
@@ -711,18 +729,6 @@ static void WrenBindForward_CScene_render_0param(WrenVM* pVM)
 	CWrenBindSingleton<CScene>::s_pInstance->Render(( *CWrenBindSingleton<CRenderQueueManager>::s_pInstance), ( *CWrenBindSingleton<IRenderer>::s_pInstance));
 }
 
-static void WrenBindForward_CRenderQueueManager_clear_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->Clear();
-}
-
-static void WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->SetGlobalEnvironmentMap(static_cast<CTexture*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
-}
-
 static void WrenBindForward_IInput_setMouseCaptured_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -953,6 +959,18 @@ static void WrenBindForward_CFreeCamera_getPosition_0param(WrenVM* pVM)
 static void WrenBindForward_CFreeCamera_getRotation_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CVector3>::Set(pVM, static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetRotation());
+}
+
+static void WrenBindForward_CMaterialCache_release_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CMaterialCache::Release(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+}
+
+static void WrenBindForward_CMaterialCache_releaseUnused_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	CMaterialCache::ReleaseUnused();
 }
 
 static void WrenBindForward_CTextureCache_release_1param(WrenVM* pVM)
@@ -2088,6 +2106,9 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CDebug", "render", WrenBindForward_CDebug_render_0param, true),
 	BIND("CDebug", "setEnabled(_)", WrenBindForward_CDebug_setEnabled_1param, true),
 	BIND("CDebug", "isEnabled", WrenBindForward_CDebug_isEnabled_0param, true),
+	BIND("CRenderQueueManager", "clear()", WrenBindForward_CRenderQueueManager_clear_0param, true),
+	BIND("CRenderQueueManager", "setGlobalEnvironmentMap(_)", WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param, true),
+	BIND("CRenderQueueManager", "render(_)", WrenFwd_CRenderQueueManager_Render, true),
 	BIND("CShader", "init new()", WrenBindForward_CShader_init_new_0param, false),
 	BIND("CShader", "loadFromFile(_,_)", WrenBindForward_CShader_loadFromFile_2param, false),
 	BIND("CShader", "createFromSource(_)", WrenBindForward_CShader_createFromSource_1param, false),
@@ -2099,6 +2120,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CShader", "removeTexture(_)", WrenBindForward_CShader_removeTexture_1param, false),
 	BIND("CShader", "getTexture(_)", WrenBindForward_CShader_getTexture_1param, false),
 	BIND("CMaterial", "init new()", WrenBindForward_CMaterial_init_new_0param, false),
+	BIND("CMaterial", "loadFromFile(_)", WrenBindForward_CMaterial_loadFromFile_1param, true),
 	BIND("CMaterial", "setShaderName(_)", WrenBindForward_CMaterial_setShaderName_1param, false),
 	BIND("CMaterial", "setShader(_)", WrenBindForward_CMaterial_setShader_1param, false),
 	BIND("CMaterial", "getShader", WrenBindForward_CMaterial_getShader_0param, false),
@@ -2150,9 +2172,6 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "getMainCamera", WrenBindForward_CScene_getMainCamera_0param, true),
 	BIND("CScene", "update()", WrenBindForward_CScene_update_0param, true),
 	BIND("CScene", "render()", WrenBindForward_CScene_render_0param, true),
-	BIND("CRenderQueueManager", "clear()", WrenBindForward_CRenderQueueManager_clear_0param, true),
-	BIND("CRenderQueueManager", "setGlobalEnvironmentMap(_)", WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param, true),
-	BIND("CRenderQueueManager", "render(_)", WrenFwd_CRenderQueueManager_Render, true),
 	BIND("IInput", "setMouseCaptured(_)", WrenBindForward_IInput_setMouseCaptured_1param, true),
 	BIND("IInput", "getMouseCaptured()", WrenBindForward_IInput_getMouseCaptured_0param, true),
 	BIND("IInput", "getLookX()", WrenBindForward_IInput_getLookX_0param, true),
@@ -2197,6 +2216,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CFreeCamera", "setSpeed(_)", WrenBindForward_CFreeCamera_setSpeed_1param, false),
 	BIND("CFreeCamera", "getPosition", WrenBindForward_CFreeCamera_getPosition_0param, false),
 	BIND("CFreeCamera", "getRotation", WrenBindForward_CFreeCamera_getRotation_0param, false),
+	BIND("CMaterialCache", "release(_)", WrenBindForward_CMaterialCache_release_1param, true),
+	BIND("CMaterialCache", "releaseUnused()", WrenBindForward_CMaterialCache_releaseUnused_0param, true),
 	BIND("CTextureCache", "release(_)", WrenBindForward_CTextureCache_release_1param, true),
 	BIND("CTextureCache", "releaseUnused()", WrenBindForward_CTextureCache_releaseUnused_0param, true),
 	BIND("CCamera", "init new()", WrenBindForward_CCamera_init_new_0param, false),
@@ -2592,6 +2613,17 @@ static void s_Fini_CMaterial(void* pData)
 		CMaterial* p = static_cast<CMaterial*>(HandleToPtr(*pHandle));
 		CWrenBindAllocator<CMaterial>::Free(p);
 	}
+}
+
+static void s_Alloc_CMaterialCache(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CMaterialCache(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
 }
 
 static void s_Alloc_CMaths(WrenVM* pVM)
@@ -3088,6 +3120,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CMaterial;
 		methods.finalize = s_Fini_CMaterial;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CMaterialCache") == 0)
+	{
+		methods.allocate = s_Alloc_CMaterialCache;
+		methods.finalize = s_Fini_CMaterialCache;
 
 		return methods;
 	}

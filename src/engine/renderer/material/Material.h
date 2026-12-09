@@ -12,6 +12,7 @@
 #pragma once
 
 #include "renderer/Renderer.h"
+#include "renderer/material/MaterialData.h"
 #include "renderer/shader/Shader.h"
 #include "WrenBind.h"
 #include "renderer/texture/Texture.h"
@@ -50,11 +51,16 @@ public:
 	CMaterial(IRenderer* pRenderer) WREN_CONSTRUCTOR("init new()");
 	virtual ~CMaterial() CF_OVERRIDE;
 
+	static CRef<CMaterial> LoadFromFile(IRenderer* pRenderer, const char* pPath)
+		WREN_BIND_STATIC("loadFromFile(_)");
+
 	void SetShader(const char* pShaderName) WREN_BIND("setShaderName(_)");
 	void SetShader(CShader* pShader) WREN_BIND("setShader(_)");
 	CRef<CShader> GetShader() const WREN_BIND("getShader");
 	void SetTexture(CTexture* pTexture) WREN_BIND("setTexture(_)");
+	void SetTexture(uint32 slot, CTexture* pTexture);
 	CRef<CTexture> GetTexture() const WREN_BIND("getTexture");
+	const CRef<CTexture>& GetTexture(uint32 slot) const;
 	void SetRenderQueue(int32 queue) WREN_BIND("setRenderQueue(_)");
 	int32 GetRenderQueue() const WREN_BIND("getRenderQueue");
 	bool GetAlphaBlending() const WREN_BIND("getAlphaBlending");
@@ -79,7 +85,7 @@ private:
 
 	IRenderer* m_pRenderer;
 	CRef<CShader> m_pShader;
-	CRef<CTexture> m_pTexture;
+	CRef<CTexture> m_pTextures[s_MaterialMaxTextureSlots];
 
 	MaterialHandle m_hMaterial;
 	int32 m_RenderQueue;

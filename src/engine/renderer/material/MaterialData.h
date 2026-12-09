@@ -22,6 +22,7 @@ static const uint16 s_MaterialVersion = 1;
 static const int32 s_MaterialMaxProperties = 32;
 static const int32 s_MaterialMaxTextures = 6;
 static const int32 s_MaterialMaxStringLength = 255;
+static const uint8 s_MaterialMaxTextureSlots = 6;
 
 struct MaterialFlags_t
 {

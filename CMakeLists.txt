@@ -40,6 +40,7 @@ set(ENGINE_SRCS
 	src/engine/audio/Vorbis.cpp
 	src/engine/audio/STBVorbis.c
 	src/engine/renderer/material/Material.cpp
+	src/engine/renderer/material/MaterialCache.cpp
 	src/engine/renderer/material/MaterialSerializer.cpp
 	src/engine/renderer/texture/ColorSpace.cpp
 	src/engine/renderer/texture/Texture.cpp
@@ -121,6 +122,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/Skybox.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/shader/Shader.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/material/Material.h
+	${CMAKE_SOURCE_DIR}/src/engine/renderer/material/MaterialCache.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/texture/Texture.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/texture/TextureCache.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Camera.h

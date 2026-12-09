@@ -138,10 +138,13 @@ void DrawRenderItem(
 			}
 		}
 
-		CTexture* pMaterialTexture = pShaderMaterial->GetTexture().Get();
-		if (pMaterialTexture)
+		for (uint32 slot = 0; slot < s_MaterialMaxTextureSlots; slot++)
 		{
-			pMaterialTexture->Bind(0);
+			const CRef<CTexture>& texture = pShaderMaterial->GetTexture(slot);
+			if (texture.IsValid())
+			{
+				texture->Bind(slot);
+			}
 		}
 
 		pShaderMaterial->FlushProperties();
