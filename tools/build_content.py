@@ -7,11 +7,9 @@ import subprocess
 import sys
 
 from generate_assets import (
-    ENVIRONMENT_SOURCE_PARTS,
     MATERIAL_SOURCE_SUFFIX,
     TEXTURE_SUFFIXES,
     GenerateAssets,
-    is_environment_image,
 )
 from generate_font_atlas import find_generator, generate
 from generate_ibl import GenerateEnvironment, is_outdated
@@ -31,18 +29,11 @@ SHADER_SOURCE_SUFFIXES = (
 MODEL_SOURCE_SUFFIXES = (".glb", ".gltf", ".bin")
 
 
-def _is_environment_directory(directory: Path, src_root: Path) -> bool:
-    relative = directory.relative_to(src_root)
-
-    return relative.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
-
-
 def _make_source_ignore(
     src_root: Path,
 ) -> Callable[[str, list[str]], set[str]]:
     def ignore(directory: str, names: list[str]) -> set[str]:
         current = Path(directory)
-        is_environment = _is_environment_directory(current, src_root)
         ignored = set()
         for name in names:
             path = current / name
@@ -54,7 +45,7 @@ def _make_source_ignore(
             suffix = path.suffix.lower()
             if suffix in MODEL_SOURCE_SUFFIXES:
                 ignored.add(name)
-            elif suffix in TEXTURE_SUFFIXES and not is_environment:
+            elif suffix in TEXTURE_SUFFIXES:
                 ignored.add(name)
 
         return ignored
@@ -67,7 +58,6 @@ def _make_generated_ignore(
 ) -> Callable[[str, list[str]], set[str]]:
     def ignore(directory: str, names: list[str]) -> set[str]:
         current = Path(directory)
-        is_environment = _is_environment_directory(current, src_root)
         ignored = set()
         for name in names:
             path = current / name
@@ -78,8 +68,6 @@ def _make_generated_ignore(
                 continue
             suffix = path.suffix.lower()
             if suffix in MODEL_SOURCE_SUFFIXES:
-                ignored.add(name)
-            elif is_environment and suffix == ".tex":
                 ignored.add(name)
 
         return ignored
@@ -188,7 +176,6 @@ class BuildContent:
             generate_assets.generate_directory(
                 directory,
                 self._output_dir / "assets",
-                is_environment_image,
             )
             for directory in self._extra_asset_dirs
         )

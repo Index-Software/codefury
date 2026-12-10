@@ -33,8 +33,7 @@ class App {
     skyboxShader.setType(ShaderType_t.Skybox)
 
     var skyboxTexture = CTexture.new()
-    skyboxTexture.createCubemapFromEquirect(
-      "assets/textures/environment/day_sky.jpg", 512)
+    skyboxTexture.loadFromFile("assets/textures/environment/day_sky.jpg")
     skyboxShader.addTexture(skyboxTexture, 0)
 
     var skyboxMaterial = CMaterial.new()

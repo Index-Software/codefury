@@ -9,6 +9,7 @@
 #include "TextureGenerator.h"
 #include "mathsfury/Maths.h"
 #include "renderer/TextureLayout.h"
+#include "renderer/ibl/EnvironmentFaces.h"
 #include "renderer/texture/ColorSpace.h"
 #include "renderer/texture/TextureData.h"
 #include "renderer/texture/TextureSerializer.h"
@@ -434,6 +435,142 @@ static bool BuildImageTexture(
 	return BuildImagePayload(chain, desc, format, options.m_IsSRGB, context);
 }
 
+static bool BuildEquirectTexture(
+	const char* pPath,
+	const TextureOptions_t& options,
+	GenerateContext_t& context)
+{
+	int32 width = 0;
+	int32 height = 0;
+	int32 channels = 0;
+	uint8* pPixels = stbi_load(pPath, &width, &height, &channels, 4);
+	if (!pPixels)
+	{
+		return Fail(context, "failed to decode image");
+	}
+	if (width <= 0 || height <= 0 ||
+		width > int32(CTextureLayout::s_MaxTextureSize) ||
+		height > int32(CTextureLayout::s_MaxTextureSize))
+	{
+		stbi_image_free(pPixels);
+
+		return Fail(context, "image dimensions are out of range");
+	}
+
+	CUtlVector<uint8> pixels;
+	pixels.SetCount(width * height * 4);
+	memcpy(pixels.Base(), pPixels, size_t(pixels.Count()));
+	stbi_image_free(pPixels);
+
+	const uint32 faceSize = options.m_EquirectFaceSize;
+	if (faceSize == 0 || !CMaths::IsPowerOfTwo(faceSize))
+	{
+		return Fail(
+			context,
+			"equirect face size must be a power of two");
+	}
+	if (faceSize > CTextureLayout::s_MaxTextureSize)
+	{
+		return Fail(context, "equirect face size is out of range");
+	}
+	if (options.m_WrapMode != 0 &&
+		options.m_WrapMode != TextureFileWrapMode_t::ClampToEdge)
+	{
+		return Fail(context, "cube textures always use clamp wrap");
+	}
+
+	const TextureFileFormat_t::Enum format =
+		options.m_Format != 0
+			? TextureFileFormat_t::Enum(options.m_Format)
+			: TextureFileFormat_t::BC1;
+	const uint32 mipCount = options.m_IsMipsFull
+		? CTextureLayout::GetFullMipCount(faceSize, faceSize)
+		: 1;
+	if (options.m_MaxLod >= mipCount)
+	{
+		return Fail(context, "max lod must be smaller than the mip count");
+	}
+
+	context.m_Texture = TextureData_t(
+		faceSize,
+		faceSize,
+		format,
+		TextureFileKind_t::Cube,
+		uint8(mipCount),
+		options.m_IsSRGB ? uint8(TextureFileFlags_t::SRGB) : 0,
+		uint8(options.m_MaxLod),
+		TextureFileWrapMode_t::ClampToEdge);
+
+	TextureDesc_t desc;
+	context.m_Texture.GetDesc(desc);
+
+	CUtlVector< CUtlVector<uint8> > faces;
+	CEnvironmentFaces::ConvertEquirectToFaces(
+		pixels.Base(),
+		width,
+		height,
+		int32(faceSize),
+		faces);
+	for (uint32 face = 0; face < 6; face++)
+	{
+		for (int32 i = 3; i < faces[int32(face)].Count(); i += 4)
+		{
+			faces[int32(face)][i] = 255;
+		}
+	}
+
+	const uint32 payloadSize =
+		CTextureLayout::GetTexturePayloadByteSize(desc);
+	context.m_Texture.m_Payload.SetCount(int32(payloadSize));
+	memset(context.m_Texture.m_Payload.Base(), 0, size_t(payloadSize));
+
+	const uint32 faceStride = CTextureLayout::GetTextureFaceStride(desc);
+	CUtlVector<uint8> levelBytes;
+	for (uint32 face = 0; face < 6; face++)
+	{
+		CUtlVector<Level_t> chain;
+		BuildChain(
+			faces[int32(face)],
+			faceSize,
+			faceSize,
+			options.m_IsSRGB,
+			chain);
+		uint32 levelOffset = 0;
+		for (uint32 level = 0; level < mipCount; level++)
+		{
+			const uint32 levelWidth = CTextureLayout::GetMipLevelSize(
+				faceSize,
+				level);
+			const uint32 levelHeight = CTextureLayout::GetMipLevelSize(
+				faceSize,
+				level);
+			EncodeChainLevel(chain[int32(level)], options.m_IsSRGB, levelBytes);
+			uint8* pOut = context.m_Texture.m_Payload.Base() +
+				int32(face * faceStride + levelOffset);
+			if (format == TextureFileFormat_t::ARGB8)
+			{
+				WriteArgbLevel(levelBytes, pOut);
+			}
+			else
+			{
+				WriteBlockLevel(
+					levelBytes,
+					levelWidth,
+					levelHeight,
+					format,
+					pOut);
+			}
+			levelOffset += CTextureLayout::GetTextureLevelByteSize(
+				desc.m_Format,
+				desc.m_Width,
+				desc.m_Height,
+				level);
+		}
+	}
+
+	return true;
+}
+
 static uint32 GetDdsPayloadSize(
 	TextureFileFormat_t::Enum format,
 	uint32 width,
@@ -759,6 +896,13 @@ bool CTextureGenerator::Generate(
 
 	if (HasDdsExtension(pPath))
 	{
+		if (options.m_EquirectFaceSize != 0)
+		{
+			context.m_Error =
+				"equirect option is not supported for DDS input";
+
+			return ReturnError(context, outData, outError);
+		}
 		if (!BuildDdsTexture(pPath, options, context))
 		{
 			return ReturnError(context, outData, outError);
@@ -766,7 +910,10 @@ bool CTextureGenerator::Generate(
 	}
 	else if (HasImageExtension(pPath))
 	{
-		if (!BuildImageTexture(pPath, options, context))
+		const bool built = options.m_EquirectFaceSize != 0
+			? BuildEquirectTexture(pPath, options, context)
+			: BuildImageTexture(pPath, options, context);
+		if (!built)
 		{
 			return ReturnError(context, outData, outError);
 		}
@@ -994,6 +1141,20 @@ static bool ApplyOption(
 			sizeof(buffer),
 			"max lod must be a number");
 	}
+	else if (strcmp(name, "--equirect") == 0)
+	{
+		uint32 value;
+		if (ParseUInt32(pValue, value) && value != 0)
+		{
+			options.m_EquirectFaceSize = value;
+
+			return true;
+		}
+		snprintf(
+			buffer,
+			sizeof(buffer),
+			"equirect face size must be a number");
+	}
 	else if (strcmp(name, "--wrap") == 0)
 	{
 		if (strcmp(pValue, "repeat") == 0)
@@ -1036,7 +1197,7 @@ static void PrintUsage()
 		"usage: texgen <input.png|jpg|jpeg|dds> <output.tex>"
 		" [--format=auto|argb8|bc1|bc3] [--srgb=on|off]"
 		" [--mips=full|1] [--max-lod=N]"
-		" [--wrap=repeat|mirror|clamp]\n"
+		" [--wrap=repeat|mirror|clamp] [--equirect=N]\n"
 		"       texgen --dump <file.tex>\n"
 		"       texgen --version\n");
 }

@@ -19,11 +19,14 @@ OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat")
 ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
+ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
+ENVIRONMENT_FACE_SIZE = 1024
+ENVIRONMENT_MAX_LOD = 1
 
 
-def is_environment_image(relative: Path) -> bool:
+def is_environment_equirect(relative: Path) -> bool:
     return (
-        relative.suffix.lower() in TEXTURE_SUFFIXES
+        relative.suffix.lower() in ENVIRONMENT_EQUIRECT_SUFFIXES
         and relative.parent.parts[-2:] == ENVIRONMENT_SOURCE_PARTS
     )
 
@@ -36,6 +39,7 @@ class GenerateAssets:
         self._model_dir: Path = self._engine_dir / "renderer" / "model"
         self._material_dir: Path = self._engine_dir / "renderer" / "material"
         self._texture_dir: Path = self._engine_dir / "renderer" / "texture"
+        self._ibl_dir: Path = self._engine_dir / "renderer" / "ibl"
         self._mdlgen_dir: Path = project_root / "tools" / "mdlgen"
         self._matgen_dir: Path = project_root / "tools" / "matgen"
         self._texgen_dir: Path = project_root / "tools" / "texgen"
@@ -122,6 +126,12 @@ class GenerateAssets:
             *sorted(self._texgen_dir.glob("*.cpp")),
             self._texture_dir / "TextureSerializer.cpp",
             self._texture_dir / "ColorSpace.cpp",
+            self._ibl_dir / "EnvironmentFaces.cpp",
+            self._ibl_dir / "Cubemap.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Maths.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Matrix4.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector4.cpp",
             *self._get_support_sources(),
         ]
 
@@ -132,6 +142,11 @@ class GenerateAssets:
             self._texture_dir / "TextureData.h",
             self._texture_dir / "TextureSerializer.h",
             self._texture_dir / "ColorSpace.h",
+            self._ibl_dir / "EnvironmentFaces.h",
+            self._ibl_dir / "Cubemap.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector4.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Matrix4.h",
             self._project_root / "thirdparty" / "mathsfury" / "Maths.h",
             self._gcmgl_renderer_dir / "TextureLayout.h",
             self._rgbcx_dir / "rgbcx.h",
@@ -155,6 +170,7 @@ class GenerateAssets:
             "src/engine",
             "thirdparty",
             "thirdparty/mathsfury",
+            "thirdparty/simde",
             "thirdparty/gcmgl/public",
             "thirdparty/gcmgl/src",
             "thirdparty/wrenbind/include",
@@ -415,12 +431,12 @@ class GenerateAssets:
                 inputs = self._get_source_inputs(source)
             else:
                 tool_path = self._texgen_path
-                extra_arguments = self._texture_arguments(
-                    texture_options.get(
-                        str(relative),
-                        {},
-                    )
-                )
+                options = texture_options.get(str(relative), {})
+                extra_arguments = self._texture_arguments(options)
+                if is_environment_equirect(relative):
+                    extra_arguments.append(f"--equirect={ENVIRONMENT_FACE_SIZE}")
+                    if "maxLod" not in options and options.get("mips") != 1:
+                        extra_arguments.append(f"--max-lod={ENVIRONMENT_MAX_LOD}")
                 inputs = [source, self._texgen_path]
                 if assets_path:
                     inputs.append(assets_path)
@@ -489,7 +505,6 @@ class GenerateAssets:
         if not self.generate_directory(
             self._project_root / "content" / "engine" / "assets",
             self._project_root / "build" / "imported",
-            skip_source=is_environment_image,
             prune_outputs=True,
         ):
             return False
