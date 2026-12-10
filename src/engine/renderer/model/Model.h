@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "renderer/AssetLoadState.h"
 #include "renderer/Renderer.h"
 #include "utils/FixedString.h"
 #include "utils/RefCounted.h"
@@ -61,6 +62,8 @@ public:
 
 	static CRef<CModel> LoadFromFile(IRenderer* pRenderer, const char* pPath)
 		WREN_BIND_STATIC("loadFromFile(_)");
+	static CRef<CModel> LoadFromFileAsync(IRenderer* pRenderer, const char* pPath)
+		WREN_BIND_STATIC("loadAsync(_)");
 
 	void SetVertices(const CUtlVector<float32>& verts);
 	void SetIndices(const CUtlVector<uint32>& indices);
@@ -104,6 +107,16 @@ public:
 		return m_AABBExtent;
 	}
 
+	void SetLoadState(AssetLoadState_t::Enum state)
+	{
+		m_LoadState = state;
+	}
+
+	int32 GetLoadState() const WREN_BIND("getLoadState")
+	{
+		return int32(m_LoadState);
+	}
+
 	void SetBounds(
 		const CVector3& center,
 		const CVector3& extent) WREN_BIND("setBounds(_,_)");
@@ -140,6 +153,7 @@ private:
 	CUtlVector<CFixedString> m_MaterialNames;
 	CVector3 m_AABBCenter;
 	CVector3 m_AABBExtent;
+	AssetLoadState_t::Enum m_LoadState;
 	bool m_HasBoundsOverride;
 	IRenderer* m_pRenderer;
 	BufferHandle m_hVertexBuffer;

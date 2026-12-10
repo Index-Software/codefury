@@ -23,6 +23,10 @@ public:
 	static CRef<CModel> LoadFromFile(
 		IRenderer* pRenderer,
 		const char* pPath);
+	static CRef<CModel> LoadFromFileAsync(
+		IRenderer* pRenderer,
+		const char* pPath);
+	static void Poll();
 	static void Release(CModel* pModel) WREN_BIND_STATIC("release(_)");
 	static void ReleaseUnused() WREN_BIND_STATIC("releaseUnused()");
 	static void ReleaseAll();

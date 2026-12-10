@@ -51,6 +51,7 @@
 #include "wren/bindings/Platform.h"
 #include "wren/bindings/InputMods.h"
 #include "wren/bindings/SoundLoadState.h"
+#include "wren/bindings/AssetLoadState.h"
 #include "wren/bindings/Anchor.h"
 #include "wren/bindings/ShaderType.h"
 #include "wren/bindings/LightType.h"
@@ -76,9 +77,19 @@ static void WrenBindForward_CTexture_loadFromFile_1param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, static_cast<CTexture*>(HandleToPtr(GetForeign(pVM, 0)))->LoadFromFile(wrenGetSlotString(pVM, 1)));
 }
 
+static void WrenBindForward_CTexture_loadFromFileAsync_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CTexture*>(HandleToPtr(GetForeign(pVM, 0)))->LoadFromFileAsync(wrenGetSlotString(pVM, 1)));
+}
+
 static void WrenBindForward_CTexture_loadFromFile_1param_Static(WrenVM* pVM)
 {
 	CWrenBindArg<CRef<CTexture> >::Set(pVM, CTexture::LoadFromFile(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_CTexture_loadAsync_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CRef<CTexture> >::Set(pVM, CTexture::LoadFromFileAsync(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
 }
 
 static void WrenBindForward_CTexture_createFromMemory_3param(WrenVM* pVM)
@@ -147,6 +158,11 @@ static void WrenBindForward_CTexture_getHeight_0param(WrenVM* pVM)
 static void WrenBindForward_CTexture_getData_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CUtlVector<uint8> >::Set(pVM, static_cast<CTexture*>(HandleToPtr(GetForeign(pVM, 0)))->GetData());
+}
+
+static void WrenBindForward_CTexture_getLoadState_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CTexture*>(HandleToPtr(GetForeign(pVM, 0)))->GetLoadState()));
 }
 
 static void WrenBindForward_CUI_getViewportWidth_0param(WrenVM* pVM)
@@ -535,6 +551,11 @@ static void WrenBindForward_CModel_loadFromFile_1param(WrenVM* pVM)
 	CWrenBindArg<CRef<CModel> >::Set(pVM, CModel::LoadFromFile(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
 }
 
+static void WrenBindForward_CModel_loadAsync_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CRef<CModel> >::Set(pVM, CModel::LoadFromFileAsync(CWrenBindSingleton<IRenderer>::s_pInstance, wrenGetSlotString(pVM, 1)));
+}
+
 static void WrenBindForward_CModel_getMaterialCount_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaterialCount()));
@@ -553,6 +574,11 @@ static void WrenBindForward_CModel_getAABBCenter_0param(WrenVM* pVM)
 static void WrenBindForward_CModel_getAABBExtent_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CVector3>::Set(pVM, static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetAABBExtent());
+}
+
+static void WrenBindForward_CModel_getLoadState_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetLoadState()));
 }
 
 static void WrenBindForward_CModel_setBounds_2param(WrenVM* pVM)
@@ -1950,6 +1976,26 @@ static void WrenBindForward_SoundLoadState_t_Failed_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(SoundLoadState_t::Failed));
 }
 
+static void WrenBindForward_AssetLoadState_t_Unloaded_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AssetLoadState_t::Unloaded));
+}
+
+static void WrenBindForward_AssetLoadState_t_Loading_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AssetLoadState_t::Loading));
+}
+
+static void WrenBindForward_AssetLoadState_t_Loaded_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AssetLoadState_t::Loaded));
+}
+
+static void WrenBindForward_AssetLoadState_t_Failed_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(AssetLoadState_t::Failed));
+}
+
 static void WrenBindForward_Anchor_t_TopLeft_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(Anchor_t::TopLeft));
@@ -2059,7 +2105,9 @@ BindingEntry_t s_GeneratedBindings[] =
 {
 	BIND("CTexture", "init new()", WrenBindForward_CTexture_init_new_0param, false),
 	BIND("CTexture", "loadFromFile(_)", WrenBindForward_CTexture_loadFromFile_1param, false),
+	BIND("CTexture", "loadFromFileAsync(_)", WrenBindForward_CTexture_loadFromFileAsync_1param, false),
 	BIND("CTexture", "loadFromFile(_)", WrenBindForward_CTexture_loadFromFile_1param_Static, true),
+	BIND("CTexture", "loadAsync(_)", WrenBindForward_CTexture_loadAsync_1param, true),
 	BIND("CTexture", "createFromMemory(_,_,_)", WrenBindForward_CTexture_createFromMemory_3param, false),
 	BIND("CTexture", "createFromCubeMemory(_,_)", WrenBindForward_CTexture_createFromCubeMemory_2param, false),
 	BIND("CTexture", "createCubemapFromEquirect(_,_)", WrenBindForward_CTexture_createCubemapFromEquirect_2param, false),
@@ -2073,6 +2121,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTexture", "getWidth", WrenBindForward_CTexture_getWidth_0param, false),
 	BIND("CTexture", "getHeight", WrenBindForward_CTexture_getHeight_0param, false),
 	BIND("CTexture", "getData", WrenBindForward_CTexture_getData_0param, false),
+	BIND("CTexture", "getLoadState", WrenBindForward_CTexture_getLoadState_0param, false),
 	BIND("CUI", "getViewportWidth()", WrenBindForward_CUI_getViewportWidth_0param, true),
 	BIND("CUI", "getViewportHeight()", WrenBindForward_CUI_getViewportHeight_0param, true),
 	BIND("CUI", "getScreenWidth()", WrenBindForward_CUI_getScreenWidth_0param, true),
@@ -2143,10 +2192,12 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMaterial", "flushProperties()", WrenBindForward_CMaterial_flushProperties_0param, false),
 	BIND("CMaterial", "getProperties", WrenBindForward_CMaterial_getProperties_0param, false),
 	BIND("CModel", "loadFromFile(_)", WrenBindForward_CModel_loadFromFile_1param, true),
+	BIND("CModel", "loadAsync(_)", WrenBindForward_CModel_loadAsync_1param, true),
 	BIND("CModel", "getMaterialCount", WrenBindForward_CModel_getMaterialCount_0param, false),
 	BIND("CModel", "getMaterialName(_)", WrenBindForward_CModel_getMaterialName_1param, false),
 	BIND("CModel", "getAABBCenter", WrenBindForward_CModel_getAABBCenter_0param, false),
 	BIND("CModel", "getAABBExtent", WrenBindForward_CModel_getAABBExtent_0param, false),
+	BIND("CModel", "getLoadState", WrenBindForward_CModel_getLoadState_0param, false),
 	BIND("CModel", "setBounds(_,_)", WrenBindForward_CModel_setBounds_2param, false),
 	BIND("CMesh", "init new(_)", WrenBindForward_CMesh_init_new_1param, false),
 	BIND("CMesh", "setMaterial(_)", WrenBindForward_CMesh_setMaterial_1param, false),
@@ -2412,6 +2463,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("SoundLoadState_t", "Loading", WrenBindForward_SoundLoadState_t_Loading_0param, true),
 	BIND("SoundLoadState_t", "Loaded", WrenBindForward_SoundLoadState_t_Loaded_0param, true),
 	BIND("SoundLoadState_t", "Failed", WrenBindForward_SoundLoadState_t_Failed_0param, true),
+	BIND("AssetLoadState_t", "Unloaded", WrenBindForward_AssetLoadState_t_Unloaded_0param, true),
+	BIND("AssetLoadState_t", "Loading", WrenBindForward_AssetLoadState_t_Loading_0param, true),
+	BIND("AssetLoadState_t", "Loaded", WrenBindForward_AssetLoadState_t_Loaded_0param, true),
+	BIND("AssetLoadState_t", "Failed", WrenBindForward_AssetLoadState_t_Failed_0param, true),
 	BIND("Anchor_t", "TopLeft", WrenBindForward_Anchor_t_TopLeft_0param, true),
 	BIND("Anchor_t", "Top", WrenBindForward_Anchor_t_Top_0param, true),
 	BIND("Anchor_t", "TopRight", WrenBindForward_Anchor_t_TopRight_0param, true),
@@ -2454,6 +2509,17 @@ static void s_Alloc_AntialiasingMode_t(WrenVM* pVM)
 }
 
 static void s_Fini_AntialiasingMode_t(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	(void)pHandle;
+}
+
+static void s_Alloc_AssetLoadState_t(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_AssetLoadState_t(void* pData)
 {
 	Handle_t* pHandle = static_cast<Handle_t*>(pData);
 	(void)pHandle;
@@ -3036,6 +3102,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_AntialiasingMode_t;
 		methods.finalize = s_Fini_AntialiasingMode_t;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "AssetLoadState_t") == 0)
+	{
+		methods.allocate = s_Alloc_AssetLoadState_t;
+		methods.finalize = s_Fini_AssetLoadState_t;
 
 		return methods;
 	}

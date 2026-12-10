@@ -11,9 +11,12 @@
 
 #pragma once
 
+#include "renderer/AssetLoadState.h"
 #include "renderer/Renderer.h"
 #include "WrenBind.h"
 #include "utils/RefCounted.h"
+
+struct TextureData_t;
 
 class CTexture : public CRefCounted
 {
@@ -22,8 +25,34 @@ public:
 	virtual ~CTexture() CF_OVERRIDE;
 
 	bool LoadFromFile(const char* pFilename) WREN_BIND("loadFromFile(_)");
+	bool LoadFromFileAsync(const char* pFilename)
+		WREN_BIND("loadFromFileAsync(_)");
 	static CRef<CTexture> LoadFromFile(IRenderer* pRenderer, const char* pPath)
 		WREN_BIND_STATIC("loadFromFile(_)");
+	static CRef<CTexture> LoadFromFileAsync(
+		IRenderer* pRenderer,
+		const char* pPath)
+		WREN_BIND_STATIC("loadAsync(_)");
+	bool CreateFromImportedTexture(
+		const TextureData_t& data,
+		const TextureDesc_t& desc,
+		const CUtlVector<uint8>& payload,
+		const char* pSourcePath,
+		bool isLoaded);
+	bool CreateFromSourceImage(
+		const CUtlVector<uint8>& pixels,
+		int32 width,
+		int32 height,
+		const char* pSourcePath);
+	static bool ReadTexture(
+		const char* pPath,
+		TextureData_t& outData,
+		TextureDesc_t& outDesc,
+		CUtlVector<uint8>& outPayload,
+		CUtlVector<uint8>& outPixels,
+		int32& outWidth,
+		int32& outHeight,
+		bool& outIsImported);
 	bool CreateFromMemory(
 		uint32 width,
 		uint32 height,
@@ -106,6 +135,21 @@ public:
 	{
 		return m_Kind;
 	}
+
+	IRenderer* GetRenderer() const
+	{
+		return m_pRenderer;
+	}
+
+	void SetLoadState(AssetLoadState_t::Enum state)
+	{
+		m_LoadState = state;
+	}
+
+	int32 GetLoadState() const WREN_BIND("getLoadState")
+	{
+		return int32(m_LoadState);
+	}
 private:
 	void ReplaceTextureHandle(TextureHandle hTexture);
 	void ApplyAnisoLevel();
@@ -121,6 +165,7 @@ private:
 	uint32 m_AnisoLevel;
 	TextureWrapMode_t::Enum m_WrapMode;
 	TextureKind_t::Enum m_Kind;
+	AssetLoadState_t::Enum m_LoadState;
 	bool m_IsMipmapEnabled;
 };
 

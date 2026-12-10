@@ -147,6 +147,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Platform.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/InputMods.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/SoundLoadState.h
+	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/AssetLoadState.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Anchor.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/ShaderType.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/LightType.h

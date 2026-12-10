@@ -7,13 +7,75 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/texture/TextureCache.h"
+#include "renderer/AssetLoadState.h"
 #include "renderer/texture/Texture.h"
+#include "renderer/texture/TextureData.h"
 #include "renderer/TextureLayout.h"
 #include "utils/AssetCache.h"
+#include "utils/AsyncLoadQueue.h"
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
+#include "dbg.h"
+#include <new>
+
+struct TextureLoadJob_t
+{
+	CRef<CTexture> m_Texture;
+	CFixedString m_Path;
+	CFixedString m_SourcePath;
+	TextureData_t m_Data;
+	TextureDesc_t m_Desc;
+	CUtlVector<uint8> m_Payload;
+	CUtlVector<uint8> m_Pixels;
+	int32 m_Width;
+	int32 m_Height;
+	bool m_IsCacheLoad;
+	bool m_IsImported;
+	bool m_IsLoaded;
+
+	TextureLoadJob_t() :
+		m_Width(0),
+		m_Height(0),
+		m_IsCacheLoad(false),
+		m_IsImported(false),
+		m_IsLoaded(false)
+	{
+	}
+};
 
 static CAssetCache<CTexture> s_Cache;
+static CAssetCache<CTexture> s_Pending;
+static CAsyncLoadQueue<TextureLoadJob_t> s_LoadQueue;
+
+static TextureLoadJob_t* CreateJob()
+{
+	void* pMemory = CUtlMemory::Alloc(sizeof(TextureLoadJob_t));
+	if (!pMemory)
+	{
+		return CF_NULL;
+	}
+
+	return new(pMemory) TextureLoadJob_t();
+}
+
+static void DeleteJob(TextureLoadJob_t* pJob)
+{
+	if (pJob)
+	{
+		pJob->~TextureLoadJob_t();
+		CUtlMemory::Free(pJob);
+	}
+}
+
+static void FailJob(TextureLoadJob_t* pJob)
+{
+	CTexture* pTexture = pJob->m_Texture.Get();
+	if (pTexture &&
+		pTexture->GetLoadState() == int32(AssetLoadState_t::Loading))
+	{
+		pTexture->SetLoadState(AssetLoadState_t::Failed);
+	}
+}
 
 static bool CreateDefaultTexture(CTexture& texture, TextureKind_t::Enum kind)
 {
@@ -37,6 +99,19 @@ static bool CreateDefaultTexture(CTexture& texture, TextureKind_t::Enum kind)
 	return texture.CreateFromMemory(1, 1, pixels);
 }
 
+static void LoadTextureJob(TextureLoadJob_t* pJob)
+{
+	pJob->m_IsLoaded = CTexture::ReadTexture(
+		pJob->m_SourcePath.c_str(),
+		pJob->m_Data,
+		pJob->m_Desc,
+		pJob->m_Payload,
+		pJob->m_Pixels,
+		pJob->m_Width,
+		pJob->m_Height,
+		pJob->m_IsImported);
+}
+
 CRef<CTexture> CTextureCache::LoadFromFile(
 	IRenderer* pRenderer,
 	const char* pPath)
@@ -53,16 +128,31 @@ CRef<CTexture> CTextureCache::LoadFromFile(
 		return pCached;
 	}
 
+	CRef<CTexture> pPending = s_Pending.Find(path);
+	if (pPending.IsValid())
+	{
+		while (pPending->GetLoadState() == int32(AssetLoadState_t::Loading))
+		{
+			Poll();
+		}
+
+		return s_Cache.Find(path);
+	}
+
 	CRef<CTexture> pData = CRef<CTexture>::Create(pRenderer);
 	if (!pData.IsValid())
 	{
 		return CRef<CTexture>();
 	}
 
-	if (!pData->LoadFromFile(pPath) &&
-		!CreateDefaultTexture(*pData, pData->GetKind()))
+	if (!pData->LoadFromFile(pPath))
 	{
-		return CRef<CTexture>();
+		if (!CreateDefaultTexture(*pData, pData->GetKind()))
+		{
+			return CRef<CTexture>();
+		}
+
+		pData->SetLoadState(AssetLoadState_t::Failed);
 	}
 
 	s_Cache.Add(path, pData.Get());
@@ -70,9 +160,163 @@ CRef<CTexture> CTextureCache::LoadFromFile(
 	return pData;
 }
 
+CRef<CTexture> CTextureCache::LoadFromFileAsync(
+	IRenderer* pRenderer,
+	const char* pPath)
+{
+	if (!pRenderer)
+	{
+		return CRef<CTexture>();
+	}
+
+	Poll();
+
+	const CFixedString path(pPath);
+	CRef<CTexture> pCached = s_Cache.Find(path);
+	if (pCached.IsValid())
+	{
+		return pCached;
+	}
+
+	CRef<CTexture> pPending = s_Pending.Find(path);
+	if (pPending.IsValid())
+	{
+		return pPending;
+	}
+
+	CRef<CTexture> pData = CRef<CTexture>::Create(pRenderer);
+	if (!pData.IsValid())
+	{
+		return CRef<CTexture>();
+	}
+
+	s_Pending.Add(path, pData.Get());
+	if (!EnqueueLoad(pData.Get(), pPath, true))
+	{
+		s_Pending.Release(pData.Get());
+
+		return CRef<CTexture>();
+	}
+
+	return pData;
+}
+
+bool CTextureCache::EnqueueLoad(
+	CTexture* pTexture,
+	const char* pPath,
+	bool isCacheLoad)
+{
+	if (!pTexture)
+	{
+		return false;
+	}
+
+	TextureLoadJob_t* pJob = CreateJob();
+	if (!pJob)
+	{
+		Error("[CTextureCache] Failed to enqueue texture load %s\n", pPath);
+
+		return false;
+	}
+
+	pJob->m_Texture = CRef<CTexture>(pTexture);
+	pJob->m_Path = CFixedString(pPath);
+	pJob->m_SourcePath = CFixedString(pPath);
+	pJob->m_IsCacheLoad = isCacheLoad;
+	pTexture->SetLoadState(AssetLoadState_t::Loading);
+
+	if (!s_LoadQueue.Start(
+			"TextureLoader",
+			ThreadPriority_t::Low,
+			128 * 1024,
+			LoadTextureJob) ||
+		!s_LoadQueue.Push(pJob))
+	{
+		Error("[CTextureCache] Failed to enqueue texture load %s\n", pPath);
+		DeleteJob(pJob);
+		pTexture->SetLoadState(AssetLoadState_t::Unloaded);
+
+		return false;
+	}
+
+	return true;
+}
+
+void CTextureCache::Poll()
+{
+	CUtlVector<TextureLoadJob_t*> completedJobs;
+	s_LoadQueue.CollectCompletions(completedJobs);
+
+	for (int32 i = 0; i < completedJobs.Count(); i++)
+	{
+		TextureLoadJob_t* pJob = completedJobs[i];
+		CTexture* pTexture = pJob->m_Texture.Get();
+		if (pTexture)
+		{
+			bool isLoaded = false;
+			bool isCacheable = false;
+			if (pJob->m_IsLoaded)
+			{
+				isLoaded = pJob->m_IsImported
+					? pTexture->CreateFromImportedTexture(
+						pJob->m_Data,
+						pJob->m_Desc,
+						pJob->m_Payload,
+						pJob->m_SourcePath.c_str(),
+						true)
+					: pTexture->CreateFromSourceImage(
+						pJob->m_Pixels,
+						pJob->m_Width,
+						pJob->m_Height,
+						pJob->m_SourcePath.c_str());
+			}
+			else if (pJob->m_IsImported)
+			{
+				pTexture->CreateFromImportedTexture(
+					pJob->m_Data,
+					pJob->m_Desc,
+					pJob->m_Payload,
+					pJob->m_SourcePath.c_str(),
+					false);
+			}
+
+			if (isLoaded)
+			{
+				pTexture->SetLoadState(AssetLoadState_t::Loaded);
+				isCacheable = true;
+			}
+			else
+			{
+				pTexture->SetLoadState(AssetLoadState_t::Failed);
+			}
+
+			if (pJob->m_IsCacheLoad)
+			{
+				if (!isLoaded &&
+					CreateDefaultTexture(*pTexture, pTexture->GetKind()))
+				{
+					pTexture->SetLoadState(AssetLoadState_t::Failed);
+					isCacheable = true;
+				}
+
+				if (isCacheable &&
+					s_Pending.Find(pJob->m_Path).Get() == pTexture)
+				{
+					s_Cache.Add(pJob->m_Path, pTexture);
+				}
+
+				s_Pending.Release(pTexture);
+			}
+		}
+
+		DeleteJob(pJob);
+	}
+}
+
 void CTextureCache::Release(CTexture* pTexture)
 {
 	s_Cache.Release(pTexture);
+	s_Pending.Release(pTexture);
 }
 
 void CTextureCache::ReleaseUnused()
@@ -82,5 +326,21 @@ void CTextureCache::ReleaseUnused()
 
 void CTextureCache::ReleaseAll()
 {
+	CUtlVector<TextureLoadJob_t*> completedJobs;
+	CUtlVector<TextureLoadJob_t*> queuedJobs;
+	s_LoadQueue.StopAndCollect(completedJobs, queuedJobs);
+	for (int32 i = 0; i < completedJobs.Count(); i++)
+	{
+		FailJob(completedJobs[i]);
+		DeleteJob(completedJobs[i]);
+	}
+
+	for (int32 i = 0; i < queuedJobs.Count(); i++)
+	{
+		FailJob(queuedJobs[i]);
+		DeleteJob(queuedJobs[i]);
+	}
+
+	s_Pending.ReleaseAll();
 	s_Cache.ReleaseAll();
 }

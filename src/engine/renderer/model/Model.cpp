@@ -40,6 +40,7 @@ static CVertexLayout BuildStaticModelLayout()
 }
 
 CModel::CModel() :
+	m_LoadState(AssetLoadState_t::Unloaded),
 	m_HasBoundsOverride(false),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
@@ -49,6 +50,7 @@ CModel::CModel() :
 
 CModel::CModel(const CVertexLayout& layout) :
 	m_Layout(layout),
+	m_LoadState(AssetLoadState_t::Unloaded),
 	m_HasBoundsOverride(false),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
@@ -66,6 +68,13 @@ CRef<CModel> CModel::LoadFromFile(
 	const char* pPath)
 {
 	return CModelCache::LoadFromFile(pRenderer, pPath);
+}
+
+CRef<CModel> CModel::LoadFromFileAsync(
+	IRenderer* pRenderer,
+	const char* pPath)
+{
+	return CModelCache::LoadFromFileAsync(pRenderer, pPath);
 }
 
 void CModel::SetVertices(const CUtlVector<float32>& verts)

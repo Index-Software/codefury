@@ -23,6 +23,14 @@ public:
 	static CRef<CTexture> LoadFromFile(
 		IRenderer* pRenderer,
 		const char* pPath);
+	static CRef<CTexture> LoadFromFileAsync(
+		IRenderer* pRenderer,
+		const char* pPath);
+	static bool EnqueueLoad(
+		CTexture* pTexture,
+		const char* pPath,
+		bool isCacheLoad);
+	static void Poll();
 	static void Release(CTexture* pTexture) WREN_BIND_STATIC("release(_)");
 	static void ReleaseUnused() WREN_BIND_STATIC("releaseUnused()");
 	static void ReleaseAll();

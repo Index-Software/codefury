@@ -87,6 +87,11 @@ public:
 		return true;
 	}
 
+	bool PopQueued(T& outItem)
+	{
+		return m_Requests.Pop(outItem);
+	}
+
 	bool IsRunning() const
 	{
 		return m_IsRunning;

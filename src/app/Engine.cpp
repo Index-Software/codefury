@@ -325,6 +325,8 @@ int CEngine::Run()
 		m_pConsoleScreen->Update(*pInput);
 		CDisplay::Update();
 		pAudio->Update();
+		CModelCache::Poll();
+		CTextureCache::Poll();
 
 		m_pRenderer->BeginFrame();
 		m_pRenderer->Clear(ClearAll, CColor(0.0f, 0.0f, 0.0f, 1.0f), 1.0f, 0);
