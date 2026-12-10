@@ -297,7 +297,7 @@ class BuildContent:
             data += struct.pack("<BH", asset_type, len(path_bytes))
             data += path_bytes
 
-        output_path = self._output_dir / "assets" / "asset_database.db"
+        output_path = self._output_dir / "assets" / "assets.db"
         try:
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_bytes(bytes(data))

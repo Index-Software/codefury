@@ -91,7 +91,7 @@ bool CEngine::Init()
 
 	CConfigVarManager::Load(g_ConfigFilePath);
 
-	CAssetDatabase::Load("assets/asset_database.db");
+	CAssetDatabase::Load("assets/assets.db");
 
 	m_pApp = CreateApp();
 	if (!m_pApp)
