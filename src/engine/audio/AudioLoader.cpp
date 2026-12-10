@@ -13,8 +13,7 @@ static const uint32 s_LoaderStackSize = 128 * 1024;
 
 CAudioLoader::CAudioLoader() :
 	m_pFunction(CF_NULL),
-	m_pContext(CF_NULL),
-	m_IsRunning(false)
+	m_pContext(CF_NULL)
 {
 }
 
@@ -25,64 +24,34 @@ CAudioLoader::~CAudioLoader()
 
 bool CAudioLoader::Start(AudioLoadFunction_t pFunction, void* pContext)
 {
-	if (m_IsRunning)
+	if (m_Loader.IsRunning())
 	{
 		return true;
 	}
 
 	m_pFunction = pFunction;
 	m_pContext = pContext;
-	m_IsRunning = true;
-	if (!m_Thread.Start(
-		Run,
-		this,
+
+	return m_Loader.Start(
 		s_pLoaderName,
 		ThreadPriority_t::Low,
-		s_LoaderStackSize))
-	{
-		m_IsRunning = false;
-
-		return false;
-	}
-
-	return true;
+		s_LoaderStackSize,
+		Run,
+		this);
 }
 
 void CAudioLoader::Stop()
 {
-	if (!m_IsRunning)
-	{
-		return;
-	}
-
-	m_IsRunning = false;
-	m_Event.Set();
-	m_Thread.Join();
+	m_Loader.Stop();
 }
 
 bool CAudioLoader::Push(uint32 soundIndex)
 {
-	if (!m_IsRunning || !m_Requests.Push(soundIndex))
-	{
-		return false;
-	}
-
-	m_Event.Set();
-
-	return true;
+	return m_Loader.Push(soundIndex);
 }
 
-void CAudioLoader::Run(void* pArg)
+void CAudioLoader::Run(void* pContext, const uint32& item)
 {
-	CAudioLoader* pLoader = static_cast<CAudioLoader*>(pArg);
-	while (pLoader->m_IsRunning)
-	{
-		pLoader->m_Event.Wait();
-
-		uint32 soundIndex;
-		while (pLoader->m_IsRunning && pLoader->m_Requests.Pop(soundIndex))
-		{
-			pLoader->m_pFunction(pLoader->m_pContext, soundIndex);
-		}
-	}
+	CAudioLoader* pLoader = static_cast<CAudioLoader*>(pContext);
+	pLoader->m_pFunction(pLoader->m_pContext, item);
 }

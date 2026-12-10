@@ -11,9 +11,7 @@
 
 #pragma once
 
-#include "audio/AudioQueue.h"
-#include "thread/Thread.h"
-#include "thread/ThreadEvent.h"
+#include "thread/LoaderThread.h"
 
 static const uint32 s_AudioLoadQueueSize = 128;
 
@@ -33,14 +31,11 @@ private:
 	CAudioLoader(const CAudioLoader&);
 	CAudioLoader& operator=(const CAudioLoader&);
 
-	static void Run(void* pArg);
+	static void Run(void* pContext, const uint32& item);
 
-	CAudioQueue<uint32, s_AudioLoadQueueSize> m_Requests;
-	CThreadEvent m_Event;
-	CThread m_Thread;
+	CLoaderThread<uint32, s_AudioLoadQueueSize> m_Loader;
 	AudioLoadFunction_t m_pFunction;
 	void* m_pContext;
-	volatile bool m_IsRunning;
 };
 
 #endif // AUDIO_LOADER_H
