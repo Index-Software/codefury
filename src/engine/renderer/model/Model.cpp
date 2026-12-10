@@ -9,6 +9,7 @@
 #include "renderer/model/Model.h"
 #include "renderer/model/ModelCache.h"
 #include "renderer/model/ModelData.h"
+#include "mathsfury/Maths.h"
 
 static CVertexLayout BuildStaticModelLayout()
 {
@@ -39,6 +40,7 @@ static CVertexLayout BuildStaticModelLayout()
 }
 
 CModel::CModel() :
+	m_HasBoundsOverride(false),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
 	m_hIndexBuffer(0)
@@ -47,6 +49,7 @@ CModel::CModel() :
 
 CModel::CModel(const CVertexLayout& layout) :
 	m_Layout(layout),
+	m_HasBoundsOverride(false),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
 	m_hIndexBuffer(0)
@@ -99,6 +102,16 @@ const char* CModel::GetMaterialName(int32 index) const
 	}
 
 	return m_MaterialNames[index].c_str();
+}
+
+void CModel::SetBounds(const CVector3& center, const CVector3& extent)
+{
+	m_HasBoundsOverride = true;
+	m_AABBCenter = center;
+	m_AABBExtent = CVector3(
+		CMaths::Max(extent.m_X, 0.0f),
+		CMaths::Max(extent.m_Y, 0.0f),
+		CMaths::Max(extent.m_Z, 0.0f));
 }
 
 bool CModel::Upload(IRenderer& renderer)
@@ -167,8 +180,11 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 	}
 
 	m_Layout = BuildStaticModelLayout();
-	m_AABBCenter = model.m_Center;
-	m_AABBExtent = model.m_Extent;
+	if (!m_HasBoundsOverride)
+	{
+		m_AABBCenter = model.m_Center;
+		m_AABBExtent = model.m_Extent;
+	}
 	m_MaterialNames = model.m_Materials;
 
 	m_SubMeshes.RemoveAll();
@@ -271,6 +287,11 @@ void CModel::ReleaseBuffers()
 
 void CModel::CalculateBounds()
 {
+	if (m_HasBoundsOverride)
+	{
+		return;
+	}
+
 	uint32 stride = m_Layout.GetStride();
 	uint32 floatsPerVertex = (stride > 0) ? (stride / sizeof(float32)) : 3;
 	int32 vertexCount = (floatsPerVertex > 0)

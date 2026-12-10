@@ -555,6 +555,12 @@ static void WrenBindForward_CModel_getAABBExtent_0param(WrenVM* pVM)
 	CWrenBindArg<CVector3>::Set(pVM, static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->GetAABBExtent());
 }
 
+static void WrenBindForward_CModel_setBounds_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->SetBounds(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
+}
+
 static void WrenBindForward_CMesh_init_new_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2141,6 +2147,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CModel", "getMaterialName(_)", WrenBindForward_CModel_getMaterialName_1param, false),
 	BIND("CModel", "getAABBCenter", WrenBindForward_CModel_getAABBCenter_0param, false),
 	BIND("CModel", "getAABBExtent", WrenBindForward_CModel_getAABBExtent_0param, false),
+	BIND("CModel", "setBounds(_,_)", WrenBindForward_CModel_setBounds_2param, false),
 	BIND("CMesh", "init new(_)", WrenBindForward_CMesh_init_new_1param, false),
 	BIND("CMesh", "setMaterial(_)", WrenBindForward_CMesh_setMaterial_1param, false),
 	BIND("CMesh", "setMaterial(_,_)", WrenBindForward_CMesh_setMaterial_2param, false),

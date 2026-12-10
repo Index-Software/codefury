@@ -104,6 +104,10 @@ public:
 		return m_AABBExtent;
 	}
 
+	void SetBounds(
+		const CVector3& center,
+		const CVector3& extent) WREN_BIND("setBounds(_,_)");
+
 	IRenderer* GetRenderer() const
 	{
 		return m_pRenderer;
@@ -136,6 +140,7 @@ private:
 	CUtlVector<CFixedString> m_MaterialNames;
 	CVector3 m_AABBCenter;
 	CVector3 m_AABBExtent;
+	bool m_HasBoundsOverride;
 	IRenderer* m_pRenderer;
 	BufferHandle m_hVertexBuffer;
 	BufferHandle m_hIndexBuffer;

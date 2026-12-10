@@ -4,4 +4,5 @@ foreign class CModel {
   foreign getMaterialName(index)
   foreign getAABBCenter
   foreign getAABBExtent
+  foreign setBounds(center, extent)
 }
