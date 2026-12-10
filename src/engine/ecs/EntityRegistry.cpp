@@ -308,6 +308,45 @@ const CUtlVector<uint32>* CEntityRegistry::GetChildren(uint32 hID) const
 		: CF_NULL;
 }
 
+CMatrix4 CEntityRegistry::GetWorldMatrix(uint32 hID) const
+{
+	uint32 hCurrentID = hID;
+	int32 depth = 0;
+	while (hCurrentID != 0 && depth <= m_Parents.Count())
+	{
+		depth++;
+		hCurrentID = GetParent(hCurrentID);
+	}
+
+	CMatrix4 result;
+	for (int32 level = depth - 1; level >= 0; level--)
+	{
+		uint32 hAncestorID = hID;
+		for (int32 step = 0; step < level; step++)
+		{
+			hAncestorID = GetParent(hAncestorID);
+		}
+
+		const CTransform* pTransform = GetComponent<CTransform>(hAncestorID);
+		if (pTransform)
+		{
+			result = result * pTransform->GetMatrix();
+		}
+	}
+
+	return result;
+}
+
+CVector3 CEntityRegistry::GetWorldPosition(uint32 hID) const
+{
+	CMatrix4 worldMatrix = GetWorldMatrix(hID);
+
+	return CVector3(
+		worldMatrix.m_Data[12],
+		worldMatrix.m_Data[13],
+		worldMatrix.m_Data[14]);
+}
+
 CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)
 {
 	int32 index = m_Components.Find(hID);

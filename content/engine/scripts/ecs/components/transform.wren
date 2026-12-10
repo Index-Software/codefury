@@ -3,6 +3,10 @@ foreign class CTransform {
 
   foreign getMatrix
 
+  foreign getWorldMatrix
+
+  foreign getWorldPosition
+
   foreign getPosition
 
   foreign setPosition(position)

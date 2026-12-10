@@ -20,4 +20,5 @@ class CEntityRegistry {
   foreign static setParent(id, parentId)
   foreign static getParent(id)
   foreign static getChildren(id)
+  foreign static getWorldPosition(id)
 }

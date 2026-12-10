@@ -100,6 +100,9 @@ public:
 		WREN_BIND_SINGLETON("getParent(_)", s_pRegistry);
 	const CUtlVector<uint32>* GetChildren(uint32 hID) const
 		WREN_BIND_SINGLETON("getChildren(_)", s_pRegistry);
+	CMatrix4 GetWorldMatrix(uint32 hID) const;
+	CVector3 GetWorldPosition(uint32 hID) const
+		WREN_BIND_SINGLETON("getWorldPosition(_)", s_pRegistry);
 	CCamera* GetCameraComponent(uint32 hID);
 	CTransform* GetTransformComponent(uint32 hID);
 private:

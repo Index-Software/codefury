@@ -91,7 +91,7 @@ void DrawRenderItem(
 	CMatrix4 model = CMatrix4(1.0f);
 	if (renderItem.m_pTransform)
 	{
-		model = renderItem.m_pTransform->GetMatrix();
+		model = renderItem.m_pTransform->GetWorldMatrix();
 	}
 
 	CMaterial* pShaderMaterial = pMaterial;

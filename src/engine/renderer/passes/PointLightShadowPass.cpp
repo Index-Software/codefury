@@ -219,7 +219,7 @@ bool CPointLightShadowPass::UpdateCache(
 		{
 			const RenderItem_t& renderItem = queueEntry.m_Items[j];
 			CMatrix4 model = renderItem.m_pTransform
-				? renderItem.m_pTransform->GetMatrix()
+				? renderItem.m_pTransform->GetWorldMatrix()
 				: CMatrix4(1.0f);
 
 			if (casterCount == m_Casters.Count())

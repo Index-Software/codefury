@@ -633,6 +633,16 @@ static void WrenBindForward_CTransform_getMatrix_0param(WrenVM* pVM)
 	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetMatrix());
 }
 
+static void WrenBindForward_CTransform_getWorldMatrix_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldMatrix());
+}
+
+static void WrenBindForward_CTransform_getWorldPosition_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldPosition());
+}
+
 static void WrenBindForward_CTransform_getPosition_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CVector3>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
@@ -1188,6 +1198,11 @@ static void WrenBindForward_CEntityRegistry_getParent_1param(WrenVM* pVM)
 static void WrenBindForward_CEntityRegistry_getChildren_1param(WrenVM* pVM)
 {
 	const CUtlVector<uint32> * pRet = CWrenBindSingleton<CEntityRegistry>::s_pInstance->GetChildren(static_cast<uint32>(wrenGetSlotDouble(pVM, 1))); if (pRet) wrenSetSlotDouble(pVM, 0, static_cast<float64>(PtrToHandle(const_cast<void*>(reinterpret_cast<const void*>(pRet))))); else wrenSetSlotNull(pVM, 0);
+}
+
+static void WrenBindForward_CEntityRegistry_getWorldPosition_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->GetWorldPosition(static_cast<uint32>(wrenGetSlotDouble(pVM, 1))));
 }
 
 static void WrenBindForward_CLight_init_new_0param(WrenVM* pVM)
@@ -2207,6 +2222,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMesh", "getAABBExtent", WrenBindForward_CMesh_getAABBExtent_0param, false),
 	BIND("CTransform", "init new()", WrenBindForward_CTransform_init_new_0param, false),
 	BIND("CTransform", "getMatrix", WrenBindForward_CTransform_getMatrix_0param, false),
+	BIND("CTransform", "getWorldMatrix", WrenBindForward_CTransform_getWorldMatrix_0param, false),
+	BIND("CTransform", "getWorldPosition", WrenBindForward_CTransform_getWorldPosition_0param, false),
 	BIND("CTransform", "getPosition", WrenBindForward_CTransform_getPosition_0param, false),
 	BIND("CTransform", "setPosition(_)", WrenBindForward_CTransform_setPosition_1param, false),
 	BIND("CTransform", "getRotation", WrenBindForward_CTransform_getRotation_0param, false),
@@ -2313,6 +2330,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CEntityRegistry", "setParent(_,_)", WrenBindForward_CEntityRegistry_setParent_2param, true),
 	BIND("CEntityRegistry", "getParent(_)", WrenBindForward_CEntityRegistry_getParent_1param, true),
 	BIND("CEntityRegistry", "getChildren(_)", WrenBindForward_CEntityRegistry_getChildren_1param, true),
+	BIND("CEntityRegistry", "getWorldPosition(_)", WrenBindForward_CEntityRegistry_getWorldPosition_1param, true),
 	BIND("CLight", "init new()", WrenBindForward_CLight_init_new_0param, false),
 	BIND("CLight", "setColor(_)", WrenBindForward_CLight_setColor_1param, false),
 	BIND("CLight", "getColor", WrenBindForward_CLight_getColor_0param, false),

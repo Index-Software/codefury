@@ -64,6 +64,23 @@ void CScene::Update(
 	CRenderQueueManager& renderQueueManager,
 	IRenderer& renderer)
 {
+	if (m_pRegistry)
+	{
+		for (int32 entityIndex = 0;
+			entityIndex < m_Entities.Count();
+			entityIndex++)
+		{
+			uint32 hID = m_Entities[entityIndex];
+			CTransform* pTransform =
+				m_pRegistry->GetComponent<CTransform>(hID);
+			if (pTransform)
+			{
+				pTransform->SetWorldMatrix(
+					m_pRegistry->GetWorldMatrix(hID));
+			}
+		}
+	}
+
 	CCamera* pCameraComponent = GetMainCamera();
 	if (!pCameraComponent)
 	{
@@ -113,7 +130,7 @@ void CScene::Update(
 		CTransform* pTransform = m_pRegistry->GetComponent<CTransform>(hID);
 		Light_t& light = lightContext.m_Lights[lightContext.m_Count++];
 		light.m_Position = pTransform
-			? pTransform->m_Position
+			? pTransform->GetWorldPosition()
 			: pLight->m_Position;
 		light.m_Direction = pLight->m_Direction;
 		light.m_Color = pLight->m_Color;
@@ -144,7 +161,7 @@ void CScene::Update(
 		}
 
 		CVector3 entityPosition = pTransform
-			? pTransform->m_Position
+			? pTransform->GetWorldPosition()
 			: CVector3(0.0f, 0.0f, 0.0f);
 		CVector3 cameraOffset = entityPosition - cameraPos;
 		float32 sortKey = CMaths::Dot(cameraOffset, cameraOffset);

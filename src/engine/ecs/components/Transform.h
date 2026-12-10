@@ -18,7 +18,9 @@
 class CTransform : public CEntityComponent
 {
 public:
-	CTransform() WREN_CONSTRUCTOR("init new()") : m_Scale(1.0f, 1.0f, 1.0f)
+	CTransform() WREN_CONSTRUCTOR("init new()") :
+		m_Scale(1.0f, 1.0f, 1.0f),
+		m_HasWorldMatrix(false)
 	{
 	}
 
@@ -27,9 +29,11 @@ public:
 		return "CTransform";
 	}
 
+	CMatrix4 m_WorldMatrix;
 	CVector3 m_Position;
 	CVector3 m_Rotation;
 	CVector3 m_Scale;
+	bool m_HasWorldMatrix;
 
 	CMatrix4 GetMatrix() const WREN_BIND("getMatrix")
 	{
@@ -49,6 +53,27 @@ public:
 		CMatrix4 rotationMatrix = rotZ * rotY * rotX;
 
 		return rotationMatrix.ToTransformMatrix(m_Position, m_Scale);
+	}
+
+	CMatrix4 GetWorldMatrix() const WREN_BIND("getWorldMatrix")
+	{
+		return m_HasWorldMatrix ? m_WorldMatrix : GetMatrix();
+	}
+
+	void SetWorldMatrix(const CMatrix4& matrix)
+	{
+		m_WorldMatrix = matrix;
+		m_HasWorldMatrix = true;
+	}
+
+	CVector3 GetWorldPosition() const WREN_BIND("getWorldPosition")
+	{
+		CMatrix4 worldMatrix = GetWorldMatrix();
+
+		return CVector3(
+			worldMatrix.m_Data[12],
+			worldMatrix.m_Data[13],
+			worldMatrix.m_Data[14]);
 	}
 
 	const CVector3& GetPosition() const WREN_BIND("getPosition")
