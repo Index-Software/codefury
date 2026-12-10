@@ -32,6 +32,9 @@ struct VertexOutput_t
     [vk::location(1)] float3 normal : TEXCOORD1;
     [vk::location(2)] float3 color : TEXCOORD2;
     [vk::location(3)] float4 lightSpacePos : TEXCOORD3;
+#ifdef CF_LIT_TEXTURED
+    [vk::location(4)] float2 texCoord : TEXCOORD4;
+#endif // CF_LIT_TEXTURED
 };
 
 [shader("vertex")]
@@ -43,6 +46,9 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
     output.normal = normalize(mul(input.normal, (float3x3)g_Model));
     output.color = input.color.rgb;
+#ifdef CF_LIT_TEXTURED
+    output.texCoord = input.texCoord;
+#endif // CF_LIT_TEXTURED
     output.position = mul(float4(input.position, 1.0), g_MVP);
 
     return output;
@@ -56,6 +62,9 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float Metallic;
 };
+#ifdef CF_LIT_TEXTURED
+[vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
+#endif // CF_LIT_TEXTURED
 
 [shader("fragment")]
 float4 fragMain(VertexOutput_t input) : SV_Target
@@ -69,7 +78,11 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         smoothness = 0.5;
     }
 
+#ifdef CF_LIT_TEXTURED
+    float3 albedo_srgb = input.color * AlbedoMap.Sample(input.texCoord).rgb;
+#else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
+#endif // CF_LIT_TEXTURED
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         input.lightSpacePos,

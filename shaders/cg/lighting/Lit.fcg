@@ -31,6 +31,9 @@ struct FragmentInput_t
 #else // !LIT_PASS_ADD
     float4 clipPos : TEXCOORD3;
 #endif // LIT_PASS_ADD
+#ifdef CF_LIT_TEXTURED
+    float2 texCoord : TEXCOORD4;
+#endif // CF_LIT_TEXTURED
     float4 position : WPOS;
 };
 
@@ -42,7 +45,11 @@ struct FragmentOutput_t
 FragmentOutput_t main(
     FragmentInput_t input,
     uniform float Smoothness,
-    uniform float Metallic)
+    uniform float Metallic
+#ifdef CF_LIT_TEXTURED
+    , uniform sampler2D AlbedoMap : TEXUNIT0
+#endif // CF_LIT_TEXTURED
+    )
 {
     FragmentOutput_t output;
 
@@ -60,7 +67,11 @@ FragmentOutput_t main(
         smoothness = 0.5;
     }
 
+#ifdef CF_LIT_TEXTURED
+    float3 albedo_srgb = input.color * tex2D(AlbedoMap, input.texCoord).rgb;
+#else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
+#endif // CF_LIT_TEXTURED
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         shadowPos,

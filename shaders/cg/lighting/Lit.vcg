@@ -29,6 +29,9 @@ struct VertexOutput_t
 #else // !LIT_PASS_ADD
     float4 clipPos : TEXCOORD3;
 #endif // LIT_PASS_ADD
+#ifdef CF_LIT_TEXTURED
+    float2 texCoord : TEXCOORD4;
+#endif // CF_LIT_TEXTURED
 };
 
 VertexOutput_t main(
@@ -45,6 +48,9 @@ VertexOutput_t main(
     output.worldPos = worldPos.xyz;
     output.normal = normalize(mul((float3x3)g_Model, normal));
     output.color = color.rgb;
+#ifdef CF_LIT_TEXTURED
+    output.texCoord = texCoord;
+#endif // CF_LIT_TEXTURED
     output.position = mul(g_MVP, float4(position, 1.0));
 #ifndef LIT_PASS_ADD
     output.shadowPos = GetDirectionalShadowPos(worldPos.xyz, output.normal);
