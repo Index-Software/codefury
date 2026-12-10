@@ -18,7 +18,6 @@
 #include "utils/UtlVector.h"
 #include "utils/Utils.h"
 #include "dbg.h"
-#include <new>
 
 struct ModelLoadJob_t
 {
@@ -38,26 +37,6 @@ struct ModelLoadJob_t
 static CAssetCache<CModel> s_Cache;
 static CAssetCache<CModel> s_Pending;
 static CAsyncLoadQueue<ModelLoadJob_t> s_LoadQueue;
-
-static ModelLoadJob_t* CreateJob()
-{
-	void* pMemory = CUtlMemory::Alloc(sizeof(ModelLoadJob_t));
-	if (!pMemory)
-	{
-		return CF_NULL;
-	}
-
-	return new(pMemory) ModelLoadJob_t();
-}
-
-static void DeleteJob(ModelLoadJob_t* pJob)
-{
-	if (pJob)
-	{
-		pJob->~ModelLoadJob_t();
-		CUtlMemory::Free(pJob);
-	}
-}
 
 static void FailJob(ModelLoadJob_t* pJob)
 {
@@ -211,7 +190,7 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 	pData->SetLoadState(AssetLoadState_t::Loading);
 	s_Pending.Add(path, pData.Get());
 
-	ModelLoadJob_t* pJob = CreateJob();
+	ModelLoadJob_t* pJob = s_LoadQueue.CreateJob();
 	if (!pJob)
 	{
 		Error("[CModelCache] Failed to queue model %s\n", pPath);
@@ -232,7 +211,7 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 		!s_LoadQueue.Push(pJob))
 	{
 		Error("[CModelCache] Failed to queue model %s\n", pPath);
-		DeleteJob(pJob);
+		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(pJob);
 		s_Pending.Release(pData.Get());
 
 		return CRef<CModel>::Create();
@@ -280,7 +259,7 @@ void CModelCache::Poll()
 			}
 		}
 
-		DeleteJob(pJob);
+		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(pJob);
 	}
 }
 
@@ -303,13 +282,13 @@ void CModelCache::ReleaseAll()
 	for (int32 i = 0; i < completedJobs.Count(); i++)
 	{
 		FailJob(completedJobs[i]);
-		DeleteJob(completedJobs[i]);
+		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(completedJobs[i]);
 	}
 
 	for (int32 i = 0; i < queuedJobs.Count(); i++)
 	{
 		FailJob(queuedJobs[i]);
-		DeleteJob(queuedJobs[i]);
+		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(queuedJobs[i]);
 	}
 
 	s_Pending.ReleaseAll();

@@ -13,7 +13,9 @@
 
 #include "thread/LoaderThread.h"
 #include "thread/ThreadMutex.h"
+#include "utils/UtlMemory.h"
 #include "utils/UtlVector.h"
+#include <new>
 
 template<typename Job_t>
 class CAsyncLoadQueue
@@ -50,6 +52,26 @@ public:
 	bool Push(Job_t* pJob)
 	{
 		return m_Loader.Push(pJob);
+	}
+
+	Job_t* CreateJob()
+	{
+		void* pMemory = CUtlMemory::Alloc(sizeof(Job_t));
+		if (!pMemory)
+		{
+			return CF_NULL;
+		}
+
+		return new(pMemory) Job_t();
+	}
+
+	static void DeleteJob(Job_t* pJob)
+	{
+		if (pJob)
+		{
+			pJob->~Job_t();
+			CUtlMemory::Free(pJob);
+		}
 	}
 
 	void CollectCompletions(CUtlVector<Job_t*>& outJobs)
