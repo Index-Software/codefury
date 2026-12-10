@@ -207,7 +207,7 @@ CRef<CEntityComponent> CEntityRegistry::GetComponentByType(
 	}
 
 	const CUtlVector<CEntityComponent*>& components =
-		m_Components[index].Items();
+		m_Components.Element(index).Items();
 	for (int32 i = 0; i < components.Count(); i++)
 	{
 		if (components[i]->IsType(pTypeName))
