@@ -9,7 +9,6 @@ include $(PSL1GHT)/ppu_rules
 TARGET := codefury
 BUILD := build/bin/ps3
 OBJDIR := build/obj/ps3
-#src/engine/io/cfm
 SOURCES := src/app src/engine src/engine/config src/engine/ecs src/engine/ecs/components \
             src/engine/scene \
             src/engine/input src/engine/input/ps3 src/engine/input/controllers \

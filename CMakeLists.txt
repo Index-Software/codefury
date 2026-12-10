@@ -84,7 +84,6 @@ set(ENGINE_SRCS
 	src/engine/debug/Dbg.cpp
 	src/engine/debug/Debug.cpp
 	src/engine/debug/ConsoleScreen.cpp
-	#src/engine/io/cfm/CFMLoader.cpp
 	thirdparty/mathsfury/Maths.cpp
 	thirdparty/mathsfury/Vector2.cpp
 	thirdparty/mathsfury/Vector3.cpp
