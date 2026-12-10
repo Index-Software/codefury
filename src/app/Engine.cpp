@@ -27,6 +27,7 @@
 #include "renderer/text/Font.h"
 #include "renderer/ui/UI.h"
 #include "scene/Scene.h"
+#include "utils/AssetDatabase.h"
 #include "utils/Time.h"
 #include "utils/Utils.h"
 #include "WrenBind.h"
@@ -89,6 +90,8 @@ bool CEngine::Init()
 #endif // PLATFORM_PS3
 
 	CConfigVarManager::Load(g_ConfigFilePath);
+
+	CAssetDatabase::Load("assets/asset_database.db");
 
 	m_pApp = CreateApp();
 	if (!m_pApp)

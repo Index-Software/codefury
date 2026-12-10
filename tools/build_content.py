@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 import argparse
 from collections.abc import Callable
+import json
 from pathlib import Path
+import re
 import shutil
+import struct
 import subprocess
 import sys
+import uuid
 
 from generate_assets import (
     MATERIAL_SOURCE_SUFFIX,
@@ -27,6 +31,20 @@ SHADER_SOURCE_SUFFIXES = (
     ".py",
 )
 MODEL_SOURCE_SUFFIXES = (".glb", ".gltf", ".bin")
+ASSET_DATABASE_MAGIC = b"ASDB"
+ASSET_DATABASE_VERSION = 1
+ASSET_TYPE_MODEL = 0
+ASSET_TYPE_TEXTURE = 1
+ASSET_TYPE_MATERIAL = 2
+ASSET_TYPE_BY_SUFFIX = {
+    ".glb": ASSET_TYPE_MODEL,
+    ".gltf": ASSET_TYPE_MODEL,
+    ".png": ASSET_TYPE_TEXTURE,
+    ".jpg": ASSET_TYPE_TEXTURE,
+    ".jpeg": ASSET_TYPE_TEXTURE,
+    ".dds": ASSET_TYPE_TEXTURE,
+}
+GUID_PATTERN = re.compile(r"[0-9a-f]{32}")
 
 
 def _make_source_ignore(
@@ -38,6 +56,9 @@ def _make_source_ignore(
         for name in names:
             path = current / name
             if not path.is_file():
+                continue
+            if path.name.lower().endswith(".meta.json"):
+                ignored.add(name)
                 continue
             if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
                 ignored.add(name)
@@ -63,6 +84,9 @@ def _make_generated_ignore(
             path = current / name
             if not path.is_file():
                 continue
+            if path.name.lower().endswith(".meta.json"):
+                ignored.add(name)
+                continue
             if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
@@ -73,6 +97,50 @@ def _make_generated_ignore(
         return ignored
 
     return ignore
+
+
+def _get_asset_type(path: Path) -> int | None:
+    name = path.name.lower()
+    if name.endswith(".meta.json") or name == "assets.json":
+        return None
+    if name.endswith(MATERIAL_SOURCE_SUFFIX):
+        return ASSET_TYPE_MATERIAL
+
+    return ASSET_TYPE_BY_SUFFIX.get(path.suffix.lower())
+
+
+def _read_or_create_guid(path: Path) -> bytes | None:
+    sidecar = path.with_name(path.name + ".meta.json")
+    if sidecar.is_file():
+        try:
+            document = json.loads(sidecar.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print(f"[ERROR] Invalid asset sidecar {sidecar}: {error}")
+
+            return None
+
+        guid = document.get("guid") if isinstance(document, dict) else None
+        if (
+            not isinstance(guid, str)
+            or GUID_PATTERN.fullmatch(guid) is None
+            or guid == "0" * 32
+        ):
+            print(f"[ERROR] Invalid guid in asset sidecar {sidecar}")
+
+            return None
+    else:
+        guid = uuid.uuid4().hex
+        try:
+            sidecar.write_text(
+                json.dumps({"guid": guid}) + "\n",
+                encoding="utf-8",
+            )
+        except OSError as error:
+            print(f"[ERROR] Failed to write asset sidecar {sidecar}: {error}")
+
+            return None
+
+    return bytes.fromhex(guid)
 
 
 class BuildContent:
@@ -180,6 +248,66 @@ class BuildContent:
             for directory in self._extra_asset_dirs
         )
 
+    def _generate_asset_database(self) -> bool:
+        entries: list[tuple[bytes, int, str]] = []
+        seen: dict[bytes, Path] = {}
+        for directory in self._extra_asset_dirs:
+            if not directory.is_dir():
+                continue
+
+            for path in sorted(directory.rglob("*")):
+                if not path.is_file():
+                    continue
+
+                asset_type = _get_asset_type(path)
+                if asset_type is None:
+                    continue
+
+                guid = _read_or_create_guid(path)
+                if guid is None:
+                    return False
+
+                first = seen.get(guid)
+                if first is not None:
+                    print(
+                        f"[ERROR] Duplicate asset guid {guid.hex()} "
+                        f"for {first} and {path}"
+                    )
+
+                    return False
+
+                seen[guid] = path
+                relative = path.relative_to(directory).as_posix()
+                entries.append((guid, asset_type, f"assets/{relative}"))
+
+        entries.sort(key=lambda entry: entry[0])
+        data = bytearray(ASSET_DATABASE_MAGIC)
+        data += struct.pack("<II", ASSET_DATABASE_VERSION, len(entries))
+        for guid, asset_type, source_path in entries:
+            path_bytes = source_path.encode("utf-8")
+            if not 1 <= len(path_bytes) <= 1023:
+                print(
+                    f"[ERROR] Invalid asset path length "
+                    f"{len(path_bytes)} bytes: {source_path}"
+                )
+
+                return False
+
+            data += guid
+            data += struct.pack("<BH", asset_type, len(path_bytes))
+            data += path_bytes
+
+        output_path = self._output_dir / "assets" / "asset_database.db"
+        try:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_bytes(bytes(data))
+        except OSError as error:
+            print(f"[ERROR] Failed to write asset database {output_path}: {error}")
+
+            return False
+
+        return True
+
     def _stage(self) -> None:
         print("Staging content...")
         shader_dir = PLATFORM_SHADER_DIRS[self._platform]
@@ -231,6 +359,9 @@ class BuildContent:
 
         generate_assets = GenerateAssets(self._project_root)
         if not generate_assets.run():
+            return False
+
+        if not self._generate_asset_database():
             return False
 
         self._stage()

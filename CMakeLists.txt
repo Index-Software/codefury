@@ -75,6 +75,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/text/Font.cpp
 	src/engine/renderer/text/TextRenderer.cpp
 	thirdparty/gcmgl/src/utils/Utils.cpp
+	src/engine/utils/AssetDatabase.cpp
 	src/engine/utils/RadixSort.cpp
 	src/engine/utils/FileUtils.cpp
 	src/engine/utils/StringUtils.cpp
