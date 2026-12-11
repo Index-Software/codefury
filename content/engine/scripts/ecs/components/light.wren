@@ -10,10 +10,6 @@ foreign class CLight {
 
   foreign getColor
 
-  foreign setPosition(position)
-
-  foreign getPosition
-
   foreign setDirection(direction)
 
   foreign getDirection

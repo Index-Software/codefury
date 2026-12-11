@@ -30,7 +30,6 @@ class CLight : public CEntityComponent
 public:
 	CLight() WREN_CONSTRUCTOR("init new()") :
 		m_Color(1.0f, 1.0f, 1.0f),
-		m_Position(0.0f, 0.0f, 0.0f),
 		m_Direction(0.0f, -1.0f, 0.0f),
 		m_Intensity(1.0f),
 		m_Radius(10.0f),
@@ -58,7 +57,6 @@ public:
 	}
 
 	CColor m_Color;
-	CVector3 m_Position;
 	CVector3 m_Direction;
 	float32 m_Intensity;
 	float32 m_Radius;
@@ -80,16 +78,6 @@ public:
 	CColor GetColor() const WREN_BIND("getColor")
 	{
 		return m_Color;
-	}
-
-	void SetPosition(const CVector3& v) WREN_BIND("setPosition(_)")
-	{
-		m_Position = v;
-	}
-
-	const CVector3& GetPosition() const WREN_BIND("getPosition")
-	{
-		return m_Position;
 	}
 
 	void SetDirection(const CVector3& v) WREN_BIND("setDirection(_)")

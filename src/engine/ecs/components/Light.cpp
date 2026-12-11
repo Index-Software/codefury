@@ -39,7 +39,6 @@ void CLight::RegisterSchema()
 	const SceneComponentProperty_t properties[] =
 	{
 		SceneComponentProperty_t("color", &CLight::m_Color),
-		SceneComponentProperty_t("position", &CLight::m_Position),
 		SceneComponentProperty_t("direction", &CLight::m_Direction),
 		SceneComponentProperty_t("intensity", &CLight::m_Intensity),
 		SceneComponentProperty_t("radius", &CLight::m_Radius),

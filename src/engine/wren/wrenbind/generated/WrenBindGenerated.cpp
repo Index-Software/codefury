@@ -1228,17 +1228,6 @@ static void WrenBindForward_CLight_getColor_0param(WrenVM* pVM)
 	CWrenBindArg<CColor>::Set(pVM, static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetColor());
 }
 
-static void WrenBindForward_CLight_setPosition_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
-}
-
-static void WrenBindForward_CLight_getPosition_0param(WrenVM* pVM)
-{
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
-}
-
 static void WrenBindForward_CLight_setDirection_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2340,8 +2329,6 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CLight", "init new()", WrenBindForward_CLight_init_new_0param, false),
 	BIND("CLight", "setColor(_)", WrenBindForward_CLight_setColor_1param, false),
 	BIND("CLight", "getColor", WrenBindForward_CLight_getColor_0param, false),
-	BIND("CLight", "setPosition(_)", WrenBindForward_CLight_setPosition_1param, false),
-	BIND("CLight", "getPosition", WrenBindForward_CLight_getPosition_0param, false),
 	BIND("CLight", "setDirection(_)", WrenBindForward_CLight_setDirection_1param, false),
 	BIND("CLight", "getDirection", WrenBindForward_CLight_getDirection_0param, false),
 	BIND("CLight", "setIntensity(_)", WrenBindForward_CLight_setIntensity_1param, false),

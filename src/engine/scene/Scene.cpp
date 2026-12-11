@@ -395,7 +395,7 @@ void CScene::Update(
 		Light_t& light = lightContext.m_Lights[lightContext.m_Count++];
 		light.m_Position = pTransform
 			? pTransform->GetWorldPosition()
-			: pLight->m_Position;
+			: CVector3(0.0f, 0.0f, 0.0f);
 		light.m_Direction = pLight->m_Direction;
 		light.m_Color = pLight->m_Color;
 		light.m_Intensity = pLight->m_Intensity;
