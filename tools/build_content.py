@@ -12,6 +12,8 @@ import uuid
 
 from generate_assets import (
     MATERIAL_SOURCE_SUFFIX,
+    MODEL_SUFFIXES,
+    SCENE_SOURCE_SUFFIX,
     TEXTURE_SUFFIXES,
     GenerateAssets,
 )
@@ -30,7 +32,7 @@ SHADER_SOURCE_SUFFIXES = (
     ".hlsl",
     ".py",
 )
-MODEL_SOURCE_SUFFIXES = (".glb", ".gltf", ".bin")
+MODEL_SOURCE_SUFFIXES = MODEL_SUFFIXES + (".bin",)
 ASSET_DATABASE_MAGIC = b"ASDB"
 ASSET_DATABASE_VERSION = 1
 ASSET_TYPE_MODEL = 0
@@ -45,11 +47,11 @@ ASSET_TYPE_BY_SUFFIX = {
     ".dds": ASSET_TYPE_TEXTURE,
 }
 GUID_PATTERN = re.compile(r"[0-9a-f]{32}")
-SCENE_SOURCE_SUFFIX = ".scene.json"
 
 
-def _make_source_ignore(
-    src_root: Path,
+def _make_ignore(
+    ignore_scenes: bool,
+    ignore_textures: bool,
 ) -> Callable[[str, list[str]], set[str]]:
     def ignore(directory: str, names: list[str]) -> set[str]:
         current = Path(directory)
@@ -61,7 +63,7 @@ def _make_source_ignore(
             if path.name.lower().endswith(".meta.json"):
                 ignored.add(name)
                 continue
-            if path.name.lower().endswith(SCENE_SOURCE_SUFFIX):
+            if ignore_scenes and path.name.lower().endswith(SCENE_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
             if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
@@ -70,32 +72,7 @@ def _make_source_ignore(
             suffix = path.suffix.lower()
             if suffix in MODEL_SOURCE_SUFFIXES:
                 ignored.add(name)
-            elif suffix in TEXTURE_SUFFIXES:
-                ignored.add(name)
-
-        return ignored
-
-    return ignore
-
-
-def _make_generated_ignore(
-    src_root: Path,
-) -> Callable[[str, list[str]], set[str]]:
-    def ignore(directory: str, names: list[str]) -> set[str]:
-        current = Path(directory)
-        ignored = set()
-        for name in names:
-            path = current / name
-            if not path.is_file():
-                continue
-            if path.name.lower().endswith(".meta.json"):
-                ignored.add(name)
-                continue
-            if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
-                ignored.add(name)
-                continue
-            suffix = path.suffix.lower()
-            if suffix in MODEL_SOURCE_SUFFIXES:
+            elif ignore_textures and suffix in TEXTURE_SUFFIXES:
                 ignored.add(name)
 
         return ignored
@@ -357,10 +334,14 @@ class BuildContent:
             (
                 content_dir / "engine" / "assets",
                 Path("assets"),
-                _make_source_ignore,
+                _make_ignore(True, True),
             ),
-            (self._build_dir / "assets", Path("assets"), _make_generated_ignore),
-            (self._build_dir / "imported", Path("assets"), _make_generated_ignore),
+            (self._build_dir / "assets", Path("assets"), _make_ignore(False, False)),
+            (
+                self._build_dir / "imported",
+                Path("assets"),
+                _make_ignore(False, False),
+            ),
             (
                 content_dir / "engine" / "scripts",
                 Path("scripts") / "engine",
@@ -370,17 +351,17 @@ class BuildContent:
         ]
 
         copies.extend(
-            (directory, Path("assets"), _make_source_ignore)
+            (directory, Path("assets"), _make_ignore(True, True))
             for directory in self._extra_asset_dirs
         )
 
-        for src, dst, make_ignore in copies:
+        for src, dst, ignore in copies:
             if src.is_dir():
                 shutil.copytree(
                     src,
                     self._output_dir / dst,
                     dirs_exist_ok=True,
-                    ignore=make_ignore(src) if make_ignore else None,
+                    ignore=ignore,
                 )
 
     def run(self) -> bool:
