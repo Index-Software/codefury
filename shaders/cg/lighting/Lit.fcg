@@ -49,7 +49,12 @@ uniform sampler2D AlbedoMap : TEXUNIT0;
 FragmentOutput_t main(
     FragmentInput_t input,
     uniform float Smoothness,
-    uniform float Metallic)
+    uniform float Metallic
+#ifdef CF_LIT_CUTOUT
+    ,
+    uniform float Cutoff
+#endif // CF_LIT_CUTOUT
+)
 {
     FragmentOutput_t output;
 
@@ -68,7 +73,19 @@ FragmentOutput_t main(
     }
 
 #ifdef CF_LIT_TEXTURED
-    float3 albedo_srgb = input.color * tex2D(AlbedoMap, input.texCoord).rgb;
+    float4 albedoSample = tex2D(AlbedoMap, input.texCoord);
+#ifdef CF_LIT_CUTOUT
+    float cutoff = Cutoff;
+    if (cutoff == 0.0)
+    {
+        cutoff = 0.5;
+    }
+    if (albedoSample.a < cutoff)
+    {
+        discard;
+    }
+#endif // CF_LIT_CUTOUT
+    float3 albedo_srgb = input.color * albedoSample.rgb;
 #else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED

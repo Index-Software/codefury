@@ -62,6 +62,12 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float Metallic;
 };
+#ifdef CF_LIT_CUTOUT
+[vk::binding(6, 0)] cbuffer CutoffParams
+{
+    float Cutoff;
+};
+#endif // CF_LIT_CUTOUT
 #ifdef CF_LIT_TEXTURED
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
 #endif // CF_LIT_TEXTURED
@@ -79,7 +85,19 @@ float4 fragMain(VertexOutput_t input) : SV_Target
     }
 
 #ifdef CF_LIT_TEXTURED
-    float3 albedo_srgb = input.color * AlbedoMap.Sample(input.texCoord).rgb;
+    float4 albedoSample = AlbedoMap.Sample(input.texCoord);
+#ifdef CF_LIT_CUTOUT
+    float cutoff = Cutoff;
+    if (cutoff == 0.0)
+    {
+        cutoff = 0.5;
+    }
+    if (albedoSample.a < cutoff)
+    {
+        discard;
+    }
+#endif // CF_LIT_CUTOUT
+    float3 albedo_srgb = input.color * albedoSample.rgb;
 #else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED

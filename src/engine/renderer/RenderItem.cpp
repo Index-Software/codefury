@@ -36,7 +36,7 @@ void SetDepthStencilForQueue(
 	else if (queueID >= RenderQueue_t::Cutoff)
 	{
 		depthStencilState.m_IsDepthTest = true;
-		depthStencilState.m_IsDepthWrite = false;
+		depthStencilState.m_IsDepthWrite = overrideDepthWrite ? false : true;
 	}
 	else if (queueID == RenderQueue_t::Background)
 	{
