@@ -103,6 +103,7 @@ static CRef<CMaterial> CreateMaterial(
 	}
 
 	material->SetRenderQueue(data.m_Queue);
+	material->SetCullMode(static_cast<CullMode_t::Enum>(data.m_Cull));
 	material->SetAdditive(
 		(data.m_Flags & MaterialFlags_t::Additive) != 0);
 

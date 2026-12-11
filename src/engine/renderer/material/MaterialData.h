@@ -18,7 +18,7 @@
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 
-static const uint16 s_MaterialVersion = 1;
+static const uint16 s_MaterialVersion = 2;
 static const int32 s_MaterialMaxProperties = 32;
 static const int32 s_MaterialMaxTextures = 6;
 static const int32 s_MaterialMaxStringLength = 255;
@@ -82,10 +82,12 @@ struct MaterialData_t
 	CUtlVector<MaterialPropertyData_t> m_Properties;
 	CUtlVector<MaterialTextureData_t> m_Textures;
 	uint8 m_Queue;
+	uint8 m_Cull;
 	uint8 m_Flags;
 
 	MaterialData_t() :
 		m_Queue(uint8(RenderQueue_t::Opaque)),
+		m_Cull(uint8(CullMode_t::Back)),
 		m_Flags(0)
 	{
 	}

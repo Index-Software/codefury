@@ -381,6 +381,36 @@ static bool ParseRoot(
 				return FailValue(outError, "unknown queue", queue);
 			}
 		}
+		else if (key == "cull")
+		{
+			std::string cull;
+			if (!ConvertString(
+				pValue,
+				"cull",
+				size_t(s_MaterialMaxStringLength),
+				false,
+				cull,
+				outError))
+			{
+				return false;
+			}
+			if (cull == "back")
+			{
+				outData.m_Cull = CullMode_t::Back;
+			}
+			else if (cull == "none")
+			{
+				outData.m_Cull = CullMode_t::None;
+			}
+			else if (cull == "front")
+			{
+				outData.m_Cull = CullMode_t::Front;
+			}
+			else
+			{
+				return FailValue(outError, "unknown cull", cull);
+			}
+		}
 		else if (key == "additive")
 		{
 			if (!yyjson_is_bool(pValue))
@@ -539,6 +569,20 @@ static const char* GetSlotName(uint8 slot)
 	return "Reserved";
 }
 
+static const char* GetCullName(uint8 cull)
+{
+	if (cull == CullMode_t::None)
+	{
+		return "none";
+	}
+	if (cull == CullMode_t::Front)
+	{
+		return "front";
+	}
+
+	return "back";
+}
+
 static int DumpMaterial(const char* pPath)
 {
 	CUtlVector<uint8> bytes;
@@ -563,6 +607,10 @@ static int DumpMaterial(const char* pPath)
 		"flags %u (additive %s)\n",
 		unsigned(material.m_Flags),
 		(material.m_Flags & MaterialFlags_t::Additive) != 0 ? "on" : "off");
+	printf(
+		"cull %s (%u)\n",
+		GetCullName(material.m_Cull),
+		unsigned(material.m_Cull));
 	printf("property count %d\n", int(material.m_Properties.Count()));
 	printf("texture count %d\n", int(material.m_Textures.Count()));
 	printf("file size %d\n", int(bytes.Count()));

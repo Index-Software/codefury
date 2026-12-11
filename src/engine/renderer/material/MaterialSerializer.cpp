@@ -12,7 +12,7 @@
 #include "utils/ByteStream.h"
 #include <string.h>
 
-static const int32 s_MaterialHeaderSize = 10;
+static const int32 s_MaterialHeaderSize = 11;
 static const uint32 s_FileMagic =
 	uint32('M') |
 	(uint32('A') << 8) |
@@ -37,6 +37,13 @@ static bool IsValidQueue(uint8 queue)
 		queue == RenderQueue_t::Cutoff ||
 		queue == RenderQueue_t::Transparent ||
 		queue == RenderQueue_t::Overlay;
+}
+
+static bool IsValidCull(uint8 cull)
+{
+	return cull == uint8(CullMode_t::None) ||
+		cull == uint8(CullMode_t::Back) ||
+		cull == uint8(CullMode_t::Front);
 }
 
 static bool IsValidFlags(uint8 flags)
@@ -91,6 +98,7 @@ static bool IsValidMaterial(const MaterialData_t& data)
 {
 	if (!IsValidString(data.m_Shader) ||
 		!IsValidQueue(data.m_Queue) ||
+		!IsValidCull(data.m_Cull) ||
 		!IsValidFlags(data.m_Flags) ||
 		data.m_Properties.Count() > s_MaterialMaxProperties ||
 		data.m_Textures.Count() > s_MaterialMaxTextures)
@@ -246,12 +254,14 @@ static bool ParseMaterial(
 	uint16 version;
 	uint8 queue;
 	uint8 flags;
+	uint8 cull;
 	uint8 propertyCount;
 	uint8 textureCount;
 	if (!reader.ReadUint32(magic) ||
 		!reader.ReadUint16(version) ||
 		!reader.ReadBytes(&queue, 1) ||
 		!reader.ReadBytes(&flags, 1) ||
+		!reader.ReadBytes(&cull, 1) ||
 		!reader.ReadBytes(&propertyCount, 1) ||
 		!reader.ReadBytes(&textureCount, 1))
 	{
@@ -260,6 +270,7 @@ static bool ParseMaterial(
 
 	outData.m_Queue = queue;
 	outData.m_Flags = flags;
+	outData.m_Cull = cull;
 	if (magic != s_FileMagic || version != s_MaterialVersion ||
 		propertyCount > s_MaterialMaxProperties ||
 		textureCount > s_MaterialMaxTextures ||
@@ -313,6 +324,7 @@ bool CMaterialSerializer::Serialize(
 	writer.WriteUint16(s_MaterialVersion);
 	writer.WriteBytes(&data.m_Queue, 1);
 	writer.WriteBytes(&data.m_Flags, 1);
+	writer.WriteBytes(&data.m_Cull, 1);
 	const uint8 propertyCount = uint8(data.m_Properties.Count());
 	const uint8 textureCount = uint8(data.m_Textures.Count());
 	writer.WriteBytes(&propertyCount, 1);

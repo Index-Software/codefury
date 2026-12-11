@@ -34,6 +34,7 @@ struct FragmentInput_t
 #ifdef CF_LIT_TEXTURED
     float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+    float isFrontFace : VFACE;
     float4 position : WPOS;
 };
 
@@ -58,7 +59,7 @@ FragmentOutput_t main(
 {
     FragmentOutput_t output;
 
-    float3 normal = normalize(input.normal);
+    float3 normal = normalize(input.normal) * (input.isFrontFace * 2.0 - 1.0);
 #ifdef LIT_PASS_ADD
     float4 shadowPos = float4(0.0, 0.0, 0.0, 0.0);
 #else // LIT_PASS_ADD

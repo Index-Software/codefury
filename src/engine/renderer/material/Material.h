@@ -63,6 +63,8 @@ public:
 	const CRef<CTexture>& GetTexture(uint32 slot) const;
 	void SetRenderQueue(int32 queue) WREN_BIND("setRenderQueue(_)");
 	int32 GetRenderQueue() const WREN_BIND("getRenderQueue");
+	void SetCullMode(CullMode_t::Enum mode);
+	CullMode_t::Enum GetCullMode() const;
 	bool GetAlphaBlending() const WREN_BIND("getAlphaBlending");
 	void SetBlendEnabled(bool isEnabled) WREN_BIND("setBlendEnabled(_)");
 	void SetAdditive(bool isAdditive) WREN_BIND("setAdditive(_)");
@@ -89,6 +91,7 @@ private:
 
 	MaterialHandle m_hMaterial;
 	int32 m_RenderQueue;
+	CullMode_t::Enum m_CullMode;
 	BlendState_t m_BlendState;
 };
 

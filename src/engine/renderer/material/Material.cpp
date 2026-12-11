@@ -44,6 +44,7 @@ CMaterial::CMaterial(IRenderer* pRenderer)
 	: m_pRenderer(pRenderer)
 	, m_hMaterial(CUniqueID::Generate())
 	, m_RenderQueue(RenderQueue_t::Opaque)
+	, m_CullMode(CullMode_t::Back)
 {
 	m_BlendState.m_IsEnabled = true;
 	m_BlendState.m_IsAdditive = false;
@@ -141,6 +142,16 @@ void CMaterial::SetRenderQueue(int32 queue)
 int32 CMaterial::GetRenderQueue() const
 {
 	return m_RenderQueue;
+}
+
+void CMaterial::SetCullMode(CullMode_t::Enum mode)
+{
+	m_CullMode = mode;
+}
+
+CullMode_t::Enum CMaterial::GetCullMode() const
+{
+	return m_CullMode;
 }
 
 bool CMaterial::GetAlphaBlending() const

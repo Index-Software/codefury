@@ -290,6 +290,8 @@ void CRenderQueueManager::Render(
 		}
 	}
 
+	renderer.SetCullMode(CullMode_t::Back);
+
 	if (isIntermediate)
 	{
 		renderer.EndIntermediateTarget();

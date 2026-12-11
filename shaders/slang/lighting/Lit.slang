@@ -73,9 +73,15 @@ VertexOutput_t vertMain(VertexInput_t input)
 #endif // CF_LIT_TEXTURED
 
 [shader("fragment")]
-float4 fragMain(VertexOutput_t input) : SV_Target
+float4 fragMain(
+    VertexOutput_t input,
+    bool isFrontFace : SV_IsFrontFace) : SV_Target
 {
     float3 normal = normalize(input.normal);
+    if (!isFrontFace)
+    {
+        normal = -normal;
+    }
     float3 viewDir = normalize(g_CameraPos.xyz - input.worldPos);
 
     float smoothness = clamp(Smoothness, 0.0, 1.0);

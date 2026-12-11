@@ -118,6 +118,8 @@ void DrawRenderItem(
 		}
 	}
 
+	renderer.SetCullMode(pShaderMaterial->GetCullMode());
+
 	if (pShader)
 	{
 		renderer.SetShaderProgram(isAddPass
