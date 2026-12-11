@@ -13,6 +13,7 @@
 #include "config/ConfigVar.h"
 #include "debug/ConsoleScreen.h"
 #include "debug/Debug.h"
+#include "debug/Profiler.h"
 #include "ecs/EntityRegistry.h"
 #include "engine/wren/WrenManager.h"
 #include "input/Input.h"
@@ -72,6 +73,8 @@ CEngine::~CEngine()
 	m_pInputManager.Destroy();
 
 	CConfigVarManager::Save(g_ConfigFilePath);
+
+	CProfiler::Shutdown();
 
 	if (m_pRenderer)
 	{
@@ -148,6 +151,8 @@ bool CEngine::Init()
 
 		return false;
 	}
+
+	CProfiler::Init(m_pRenderer);
 
 	CTime::Init();
 
@@ -316,6 +321,8 @@ int CEngine::Run()
 	bool isRunning = true;
 	while (isRunning)
 	{
+		CProfiler::BeginFrame();
+
 		pWindow->PollEvents();
 		if (pWindow->ShouldClose())
 		{
@@ -324,10 +331,14 @@ int CEngine::Run()
 
 		CTime::Update();
 
-		pInput->Update();
-		m_pConsoleScreen->Update(*pInput);
-		CDisplay::Update();
-		pAudio->Update();
+		{
+			PROFILE_SCOPE("Input");
+
+			pInput->Update();
+			m_pConsoleScreen->Update(*pInput);
+			CDisplay::Update();
+			pAudio->Update();
+		}
 		CModelCache::Poll();
 		CTextureCache::Poll();
 
@@ -337,16 +348,32 @@ int CEngine::Run()
 
 		m_pDebug->Update();
 
-		if (pScriptPath)
 		{
-			isRunning = m_pWrenManager->Update(CTime::GetDeltaTime());
-		}
-		isRunning = isRunning
-			&& m_pApp->Update(m_pRenderer, CTime::GetDeltaTime());
+			PROFILE_SCOPE("Script");
 
-		m_pDebug->Render();
-		m_pConsoleScreen->Render(*m_pGUI);
-		m_pRenderer->EndFrame();
+			if (pScriptPath)
+			{
+				isRunning = m_pWrenManager->Update(
+					CTime::GetDeltaTime());
+			}
+			isRunning = isRunning
+				&& m_pApp->Update(m_pRenderer, CTime::GetDeltaTime());
+		}
+
+		{
+			PROFILE_SCOPE("Debug");
+
+			m_pDebug->Render();
+			CProfiler::Render(*m_pGUI);
+			m_pConsoleScreen->Render(*m_pGUI);
+		}
+
+		{
+			PROFILE_SCOPE("Present");
+
+			m_pRenderer->EndFrame();
+		}
+		CProfiler::EndFrame();
 
 		CDisplay::WaitForFrame();
 	}

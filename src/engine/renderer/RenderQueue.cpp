@@ -17,6 +17,7 @@
 #include "renderer/passes/ForwardAddPass.h"
 #include "ecs/components/Camera.h"
 #include "config/ConfigVar.h"
+#include "debug/Profiler.h"
 
 static CConfigVar s_rAntialiasing(
 	"r_antialiasing",
@@ -261,9 +262,21 @@ void CRenderQueueManager::Render(
 		m_Passes[RenderPassType_t::PointLightShadow] &&
 		m_Passes[RenderPassType_t::ForwardAdd])
 	{
-		m_Passes[RenderPassType_t::MainLightShadow]->Render(context, this);
+		{
+			PROFILE_SCOPE("Main Light Shadow");
 
-		m_Passes[RenderPassType_t::ForwardBase]->Render(context, this);
+			m_Passes[RenderPassType_t::MainLightShadow]->Render(
+				context,
+				this);
+		}
+
+		{
+			PROFILE_SCOPE("Forward Base");
+
+			m_Passes[RenderPassType_t::ForwardBase]->Render(
+				context,
+				this);
+		}
 
 		if (pointLightCount > 1 && !m_HasWarnedPointShadows)
 		{
@@ -281,11 +294,21 @@ void CRenderQueueManager::Render(
 			{
 				context.m_CurrentLightIndex = i;
 
-				m_Passes[RenderPassType_t::PointLightShadow]->Render(
-					context,
-					this);
+				{
+					PROFILE_SCOPE("Point Light Shadow");
 
-				m_Passes[RenderPassType_t::ForwardAdd]->Render(context, this);
+					m_Passes[RenderPassType_t::PointLightShadow]->Render(
+						context,
+						this);
+				}
+
+				{
+					PROFILE_SCOPE("Forward Add");
+
+					m_Passes[RenderPassType_t::ForwardAdd]->Render(
+						context,
+						this);
+				}
 			}
 		}
 	}
@@ -297,10 +320,14 @@ void CRenderQueueManager::Render(
 		renderer.EndIntermediateTarget();
 		if (isSMAA)
 		{
+			PROFILE_SCOPE("SMAA");
+
 			m_SMAAPass.Render(renderer.GetIntermediateColorTexture());
 		}
 		else if (isFXAA)
 		{
+			PROFILE_SCOPE("FXAA");
+
 			m_FXAAPass.Render(renderer.GetIntermediateColorTexture());
 		}
 		else

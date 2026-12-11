@@ -19,6 +19,7 @@
 #include "renderer/shader/Shader.h"
 #include "renderer/texture/TextureCache.h"
 #include "renderer/RenderQueue.h"
+#include "debug/Profiler.h"
 #include "utils/AssetDatabase.h"
 #include "utils/Utils.h"
 #include "dbg.h"
@@ -334,6 +335,8 @@ void CScene::Update(
 	CRenderQueueManager& renderQueueManager,
 	IRenderer& renderer)
 {
+	PROFILE_SCOPE("Scene Update");
+
 	if (m_pRegistry)
 	{
 		m_pRegistry->UpdateWorldMatrices(m_Entities);
@@ -481,6 +484,8 @@ void CScene::Render(
 	CRenderQueueManager& renderQueueManager,
 	IRenderer& renderer)
 {
+	PROFILE_SCOPE("Scene Render");
+
 	renderQueueManager.Clear();
 
 	Update(renderQueueManager, renderer);

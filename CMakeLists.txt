@@ -89,6 +89,7 @@ set(ENGINE_SRCS
 	thirdparty/gcmgl/src/utils/Time.cpp
 	src/engine/debug/Dbg.cpp
 	src/engine/debug/Debug.cpp
+	src/engine/debug/Profiler.cpp
 	src/engine/debug/ConsoleScreen.cpp
 	thirdparty/mathsfury/Maths.cpp
 	thirdparty/mathsfury/Vector2.cpp
