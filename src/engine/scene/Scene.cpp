@@ -349,6 +349,8 @@ void CScene::Update(
 		return;
 	}
 
+	pCameraComponent->SetAspect(renderer.GetAspectRatio());
+
 	CVector3 cameraPos = pCameraComponent->GetPosition();
 
 	if (m_pSkybox && m_pSkybox->GetMesh())

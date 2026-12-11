@@ -46,7 +46,6 @@ void CCamera::RegisterSchema()
 		SceneComponentProperty_t("target", &CCamera::m_Target),
 		SceneComponentProperty_t("up", &CCamera::m_Up),
 		SceneComponentProperty_t("fov", &CCamera::m_FOV),
-		SceneComponentProperty_t("aspect", &CCamera::m_Aspect),
 		SceneComponentProperty_t("nearPlane", &CCamera::m_NearPlane),
 		SceneComponentProperty_t("farPlane", &CCamera::m_FarPlane),
 		SceneComponentProperty_t(

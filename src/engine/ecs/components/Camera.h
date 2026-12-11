@@ -81,6 +81,11 @@ public:
 		return m_Aspect;
 	}
 
+	void SetAspect(float32 aspect)
+	{
+		m_Aspect = aspect;
+	}
+
 	float32 GetFOV() const WREN_BIND("getFOV")
 	{
 		return m_FOV;
