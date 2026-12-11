@@ -19,6 +19,7 @@
 #include <ctype.h>
 #include <filesystem>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -44,6 +45,8 @@ static const uint32 s_DdsVolumeCap = 0x200000;
 static const uint32 s_Dxt1FourCC = 0x31545844;
 static const uint32 s_Dxt5FourCC = 0x35545844;
 static const uint32 s_Dx10FourCC = 0x30315844;
+static const float32 s_MaxAlphaCoverageScale = 16.0f;
+static const uint32 s_AlphaCoverageIterations = 20;
 
 struct GenerateContext_t
 {
@@ -170,6 +173,102 @@ static void BuildChain(
 			}
 		}
 		outChain.AddToTail(next);
+	}
+}
+
+static float32 ScaledAlphaCoverage(
+	const Level_t& level,
+	float32 cutoff,
+	float32 scale)
+{
+	uint32 coveredCount = 0;
+	const uint32 texelCount = level.m_Width * level.m_Height;
+	for (uint32 i = 0; i < texelCount; i++)
+	{
+		float32 alpha = level.m_Channels[int32(i * 4 + 3)] * scale;
+		if (alpha > 1.0f)
+		{
+			alpha = 1.0f;
+		}
+		if (alpha >= cutoff)
+		{
+			coveredCount++;
+		}
+	}
+
+
+	return texelCount != 0
+		? float32(coveredCount) / float32(texelCount)
+		: 0.0f;
+}
+
+static void ApplyAlphaCoverage(
+	CUtlVector<Level_t>& chain,
+	float32 cutoff)
+{
+	if (chain.Count() <= 1)
+	{
+		return;
+	}
+
+	const float32 referenceCoverage = ScaledAlphaCoverage(
+		chain[0],
+		cutoff,
+		1.0f);
+	for (int32 levelIndex = 1; levelIndex < chain.Count(); levelIndex++)
+	{
+		Level_t& level = chain[levelIndex];
+		float32 lowScale = 0.0f;
+		float32 highScale = s_MaxAlphaCoverageScale;
+		for (uint32 iteration = 0;
+			iteration < s_AlphaCoverageIterations;
+			iteration++)
+		{
+			const float32 scale = (lowScale + highScale) * 0.5f;
+			const float32 coverage = ScaledAlphaCoverage(
+				level,
+				cutoff,
+				scale);
+			if (coverage < referenceCoverage)
+			{
+				lowScale = scale;
+			}
+			else
+			{
+				highScale = scale;
+			}
+		}
+		const float32 lowCoverage = ScaledAlphaCoverage(
+			level,
+			cutoff,
+			lowScale);
+		const float32 highCoverage = ScaledAlphaCoverage(
+			level,
+			cutoff,
+			highScale);
+		float32 lowDistance = lowCoverage - referenceCoverage;
+		if (lowDistance < 0.0f)
+		{
+			lowDistance = -lowDistance;
+		}
+		float32 highDistance = highCoverage - referenceCoverage;
+		if (highDistance < 0.0f)
+		{
+			highDistance = -highDistance;
+		}
+		const float32 scale = highDistance < lowDistance
+			? highScale
+			: lowScale;
+		const uint32 texelCount = level.m_Width * level.m_Height;
+		for (uint32 i = 0; i < texelCount; i++)
+		{
+			float32& alpha = level.m_Channels[int32(i * 4 + 3)];
+			alpha *= scale;
+			if (alpha > 1.0f)
+			{
+				alpha = 1.0f;
+			}
+		}
 	}
 }
 
@@ -403,6 +502,21 @@ static bool BuildImageTexture(
 		return false;
 	}
 
+	if (options.m_AlphaCoverage != 0.0f)
+	{
+		if (!options.m_IsMipsFull)
+		{
+			return Fail(context, "alpha coverage needs full mips");
+		}
+		if (format != TextureFileFormat_t::ARGB8 &&
+			format != TextureFileFormat_t::BC3)
+		{
+			return Fail(
+				context,
+				"alpha coverage needs argb8 or bc3");
+		}
+	}
+
 	const uint32 mipCount = options.m_IsMipsFull
 		? CTextureLayout::GetFullMipCount(uint32(width), uint32(height))
 		: 1;
@@ -431,6 +545,10 @@ static bool BuildImageTexture(
 
 	CUtlVector<Level_t> chain;
 	BuildChain(pixels, uint32(width), uint32(height), options.m_IsSRGB, chain);
+	if (options.m_AlphaCoverage != 0.0f)
+	{
+		ApplyAlphaCoverage(chain, options.m_AlphaCoverage);
+	}
 
 	return BuildImagePayload(chain, desc, format, options.m_IsSRGB, context);
 }
@@ -440,6 +558,13 @@ static bool BuildEquirectTexture(
 	const TextureOptions_t& options,
 	GenerateContext_t& context)
 {
+	if (options.m_AlphaCoverage != 0.0f)
+	{
+		return Fail(
+			context,
+			"alpha coverage is not supported for equirect textures");
+	}
+
 	int32 width = 0;
 	int32 height = 0;
 	int32 channels = 0;
@@ -903,6 +1028,13 @@ bool CTextureGenerator::Generate(
 
 			return ReturnError(context, outData, outError);
 		}
+		if (options.m_AlphaCoverage != 0.0f)
+		{
+			context.m_Error =
+				"alpha coverage is not supported for DDS input";
+
+			return ReturnError(context, outData, outError);
+		}
 		if (!BuildDdsTexture(pPath, options, context))
 		{
 			return ReturnError(context, outData, outError);
@@ -1039,6 +1171,33 @@ static bool ParseUInt32(const char* pText, uint32& outValue)
 	return true;
 }
 
+static bool ParseAlphaCoverage(const char* pText, float32& outValue)
+{
+	if (!pText || !pText[0])
+	{
+		return false;
+	}
+	for (const char* p = pText; *p; p++)
+	{
+		if (!isdigit((unsigned char)*p) && *p != '.' && *p != 'e' &&
+			*p != 'E' && *p != '+' && *p != '-')
+		{
+			return false;
+		}
+	}
+
+	char* pEnd = CF_NULL;
+	const float32 value = strtof(pText, &pEnd);
+	if (pEnd == pText || *pEnd != 0 || value <= 0.0f || value >= 1.0f)
+	{
+		return false;
+	}
+
+	outValue = value;
+
+	return outValue > 0.0f && outValue < 1.0f;
+}
+
 static bool ApplyOption(
 	const char* pArgument,
 	TextureOptions_t& options,
@@ -1155,6 +1314,30 @@ static bool ApplyOption(
 			sizeof(buffer),
 			"equirect face size must be a number");
 	}
+	else if (strcmp(name, "--alpha-coverage") == 0)
+	{
+		if (options.m_AlphaCoverage != 0.0f)
+		{
+			snprintf(
+				buffer,
+				sizeof(buffer),
+				"alpha coverage must be specified once");
+		}
+		else
+		{
+			float32 value;
+			if (ParseAlphaCoverage(pValue, value))
+			{
+				options.m_AlphaCoverage = value;
+
+				return true;
+			}
+			snprintf(
+				buffer,
+				sizeof(buffer),
+				"alpha coverage must be a number in (0,1)");
+		}
+	}
 	else if (strcmp(name, "--wrap") == 0)
 	{
 		if (strcmp(pValue, "repeat") == 0)
@@ -1197,7 +1380,8 @@ static void PrintUsage()
 		"usage: texgen <input.png|jpg|jpeg|dds> <output.tex>"
 		" [--format=auto|argb8|bc1|bc3] [--srgb=on|off]"
 		" [--mips=full|1] [--max-lod=N]"
-		" [--wrap=repeat|mirror|clamp] [--equirect=N]\n"
+		" [--alpha-coverage=C] [--wrap=repeat|mirror|clamp]"
+		" [--equirect=N]\n"
 		"       texgen --dump <file.tex>\n"
 		"       texgen --version\n");
 }

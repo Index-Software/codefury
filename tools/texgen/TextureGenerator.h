@@ -22,6 +22,7 @@ struct TextureOptions_t
 	uint32 m_MaxLod;
 	int m_WrapMode;
 	uint32 m_EquirectFaceSize;
+	float32 m_AlphaCoverage;
 	bool m_IsSRGB;
 	bool m_IsMipsFull;
 
@@ -30,6 +31,7 @@ struct TextureOptions_t
 		m_MaxLod(0),
 		m_WrapMode(0),
 		m_EquirectFaceSize(0),
+		m_AlphaCoverage(0.0f),
 		m_IsSRGB(true),
 		m_IsMipsFull(true)
 	{

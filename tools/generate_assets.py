@@ -17,7 +17,7 @@ MATERIAL_SOURCE_SUFFIX = ".mat.json"
 SCENE_SOURCE_SUFFIX = ".scene.json"
 ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
 OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene")
-ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap")
+ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap", "alphaCoverage")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
 MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode")
@@ -311,6 +311,12 @@ class GenerateAssets:
                 or options["wrap"] not in WRAP_VALUES
             ):
                 raise ValueError(f"invalid wrap for {name}")
+            if "alphaCoverage" in options and (
+                isinstance(options["alphaCoverage"], bool)
+                or not isinstance(options["alphaCoverage"], (int, float))
+                or not 0 < options["alphaCoverage"] < 1
+            ):
+                raise ValueError(f"invalid alphaCoverage for {name}")
             if not (src_dir / name).is_file() or (
                 (src_dir / name).suffix.lower() not in TEXTURE_SUFFIXES
             ):
@@ -390,6 +396,8 @@ class GenerateAssets:
             arguments.append(f"--max-lod={options['maxLod']}")
         if "wrap" in options:
             arguments.append(f"--wrap={options['wrap']}")
+        if "alphaCoverage" in options:
+            arguments.append(f"--alpha-coverage={options['alphaCoverage']}")
 
         return arguments
 
