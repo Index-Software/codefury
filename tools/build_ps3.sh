@@ -60,7 +60,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 	exit 1
 fi
 
-python3 "$ROOT_DIR/tools/build_content.py" --platform ps3 --output "$BUILD_DIR/bin/ps3/USRDIR"
+python3 "$ROOT_DIR/tools/build_content.py" --platform ps3 --output "$BUILD_DIR/bin/ps3/USRDIR" --assets "$ROOT_DIR/content/engine/assets"
 
 echo "Compiling..."
 if ! command -v make >/dev/null 2>&1; then
