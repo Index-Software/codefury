@@ -82,7 +82,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
     float3 albedo_srgb = input.color * AlbedoMap.Sample(input.texCoord).rgb;
 #else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
-#endif // CF_LIT_TEXTURED
+#endif // !CF_LIT_TEXTURED
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         input.lightSpacePos,
