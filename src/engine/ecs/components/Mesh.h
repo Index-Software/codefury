@@ -22,16 +22,19 @@
 class CMesh : public CEntityComponent
 {
 public:
-	CMesh()
+	CMesh() :
+		m_CurrentLod(-1)
 	{
 	}
 
-	CMesh(const CVertexLayout& layout)
+	CMesh(const CVertexLayout& layout) :
+		m_CurrentLod(-1)
 	{
 		SetData(CRef<CModel>::Create(layout).Get());
 	}
 
-	CMesh(CModel* pData) WREN_CONSTRUCTOR("init new(_)")
+	CMesh(CModel* pData) WREN_CONSTRUCTOR("init new(_)") :
+		m_CurrentLod(-1)
 	{
 		SetData(pData);
 	}
@@ -80,6 +83,16 @@ public:
 		return m_pData.IsValid() && m_pData->HasSubMeshes();
 	}
 
+	int32 GetCurrentLod() const
+	{
+		return m_CurrentLod;
+	}
+
+	void SetCurrentLod(int32 lod)
+	{
+		m_CurrentLod = lod;
+	}
+
 	void SetMaterial(CMaterial* pMaterial) WREN_BIND("setMaterial(_)");
 	void SetMaterial(
 		int32 index,
@@ -126,6 +139,7 @@ private:
 	CRefList<CMaterial> m_Materials;
 	CUtlVector<AssetGUID_t> m_MaterialGUIDs;
 	CRef<CModel> m_pData;
+	int32 m_CurrentLod;
 };
 
 #endif // MESH_H

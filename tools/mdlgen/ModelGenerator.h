@@ -11,14 +11,48 @@
 
 #pragma once
 
+#include "platform.h"
+
 struct ModelData_t;
 class CFixedString;
+
+struct ModelLodMode_t
+{
+	enum Enum
+	{
+		Attributes,
+		Prune,
+		Sloppy
+	};
+};
+
+struct ModelGenerateOptions_t
+{
+	float32 m_Ratios[7];
+	float32 m_ScreenSizes[7];
+	int32 m_RatioCount;
+	int32 m_ScreenSizeCount;
+	ModelLodMode_t::Enum m_Mode;
+
+	ModelGenerateOptions_t() :
+		m_RatioCount(0),
+		m_ScreenSizeCount(0),
+		m_Mode(ModelLodMode_t::Attributes)
+	{
+		for (int32 i = 0; i < 7; i++)
+		{
+			m_Ratios[i] = 0.0f;
+			m_ScreenSizes[i] = 0.0f;
+		}
+	}
+};
 
 class CModelGenerator
 {
 public:
 	static bool Generate(
 		const char* pPath,
+		const ModelGenerateOptions_t& options,
 		ModelData_t& outData,
 		CFixedString& outError);
 };

@@ -18,8 +18,9 @@
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 
-static const uint16 s_ModelVersion = 1;
+static const uint16 s_ModelVersion = 2;
 static const uint16 s_ModelStaticStride = 28;
+static const int32 s_MaxModelLods = 8;
 
 static inline bool IsFinite(float32 value)
 {
@@ -54,6 +55,28 @@ struct ModelSubMeshData_t
 	}
 };
 
+struct ModelLodData_t
+{
+	uint32 m_FirstSubMesh;
+	uint32 m_SubMeshCount;
+	uint32 m_FirstVertex;
+	uint32 m_VertexCount;
+	uint32 m_FirstIndex;
+	uint32 m_IndexCount;
+	float32 m_ScreenSize;
+
+	ModelLodData_t() :
+		m_FirstSubMesh(0),
+		m_SubMeshCount(0),
+		m_FirstVertex(0),
+		m_VertexCount(0),
+		m_FirstIndex(0),
+		m_IndexCount(0),
+		m_ScreenSize(0.0f)
+	{
+	}
+};
+
 struct ModelData_t
 {
 	CUtlVector<uint8> m_Vertices;
@@ -66,14 +89,13 @@ struct ModelData_t
 	uint32 m_Flags;
 	uint16 m_VertexLayout;
 	uint16 m_VertexStride;
-	uint16 m_LodCount;
+	CUtlVector<ModelLodData_t> m_Lods;
 
 	ModelData_t() :
 		m_Radius(0.0f),
 		m_Flags(0),
 		m_VertexLayout(ModelVertexLayout_t::Static),
-		m_VertexStride(s_ModelStaticStride),
-		m_LodCount(1)
+		m_VertexStride(s_ModelStaticStride)
 	{
 	}
 

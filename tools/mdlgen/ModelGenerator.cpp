@@ -14,6 +14,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define CGLTF_IMPLEMENTATION
@@ -39,10 +40,24 @@ static_assert(offsetof(GeneratedVertex_t, m_Normal) == 12, "Normal offset");
 static_assert(offsetof(GeneratedVertex_t, m_UV) == 20, "UV offset");
 static_assert(offsetof(GeneratedVertex_t, m_Color) == 24, "Color offset");
 
+struct StoredPrimitive_t
+{
+	CUtlVector<GeneratedVertex_t> m_Vertices;
+	CUtlVector<uint32> m_Indices;
+	uint16 m_MaterialSlot;
+
+	StoredPrimitive_t() :
+		m_MaterialSlot(0)
+	{
+	}
+};
+
 struct GenerateContext_t
 {
 	ModelData_t m_Model;
 	CFixedString m_Error;
+	CUtlVector<StoredPrimitive_t> m_Primitives;
+	bool m_StorePrimitives;
 };
 
 struct Chunk_t
@@ -360,6 +375,98 @@ static void OptimizePrimitive(
 	indices = overdrawIndices;
 }
 
+static float32 DequantizeSnorm16(int16 value)
+{
+	const float32 result = float32(value) / 32767.0f;
+
+	return result < -1.0f ? -1.0f : (result > 1.0f ? 1.0f : result);
+}
+
+static bool SimplifyPrimitive(
+	const StoredPrimitive_t& primitive,
+	float32 ratio,
+	ModelLodMode_t::Enum mode,
+	CUtlVector<GeneratedVertex_t>& outVertices,
+	CUtlVector<uint32>& outIndices)
+{
+	outVertices.RemoveAll();
+	outIndices.RemoveAll();
+	if (primitive.m_Indices.IsEmpty() ||
+		primitive.m_Vertices.IsEmpty())
+	{
+		return true;
+	}
+
+	const float32 targetTriangles = floorf(
+		ratio * float32(primitive.m_Indices.Count()) / 3.0f + 0.5f);
+	const size_t targetIndexCount = size_t(targetTriangles) * 3;
+	if (targetIndexCount == 0)
+	{
+		return true;
+	}
+
+	CUtlVector<uint32> destination;
+	destination.SetCount(primitive.m_Indices.Count());
+	const float32* pPositions = &primitive.m_Vertices[0].m_Position[0];
+	size_t resultCount = 0;
+	if (mode == ModelLodMode_t::Sloppy)
+	{
+		resultCount = meshopt_simplifySloppy(
+			destination.Base(),
+			primitive.m_Indices.Base(),
+			size_t(primitive.m_Indices.Count()),
+			pPositions,
+			size_t(primitive.m_Vertices.Count()),
+			sizeof(GeneratedVertex_t),
+			CF_NULL,
+			targetIndexCount,
+			1.0f,
+			CF_NULL);
+	}
+	else
+	{
+		CUtlVector<float32> attributes;
+		attributes.SetCount(primitive.m_Vertices.Count() * 5);
+		for (int32 i = 0; i < primitive.m_Vertices.Count(); i++)
+		{
+			const GeneratedVertex_t& vertex = primitive.m_Vertices[i];
+			float32* pAttribute = &attributes[i * 5];
+			pAttribute[0] = DequantizeSnorm16(vertex.m_Normal[0]);
+			pAttribute[1] = DequantizeSnorm16(vertex.m_Normal[1]);
+			pAttribute[2] = DequantizeSnorm16(vertex.m_Normal[2]);
+			pAttribute[3] = meshopt_dequantizeHalf(vertex.m_UV[0]);
+			pAttribute[4] = meshopt_dequantizeHalf(vertex.m_UV[1]);
+		}
+
+		const float32 weights[5] = { 0.5f, 0.5f, 0.5f, 1.0f, 1.0f };
+		const unsigned int simplifyOptions =
+			mode == ModelLodMode_t::Prune ? meshopt_SimplifyPrune : 0;
+		resultCount = meshopt_simplifyWithAttributes(
+			destination.Base(),
+			primitive.m_Indices.Base(),
+			size_t(primitive.m_Indices.Count()),
+			pPositions,
+			size_t(primitive.m_Vertices.Count()),
+			sizeof(GeneratedVertex_t),
+			attributes.Base(),
+			sizeof(float32) * 5,
+			weights,
+			5,
+			CF_NULL,
+			targetIndexCount,
+			1.0f,
+			simplifyOptions,
+			CF_NULL);
+	}
+
+	resultCount -= resultCount % 3;
+	destination.SetCount(int32(resultCount));
+	outVertices = primitive.m_Vertices;
+	outIndices = destination;
+
+	return true;
+}
+
 static void WriteUint16(uint8* pData, uint16 value)
 {
 	pData[0] = uint8(value);
@@ -577,6 +684,42 @@ static bool EmitPrimitive(
 	}
 
 	return EmitChunk(context, vertices, chunk, materialSlot);
+}
+
+static bool GenerateLod(
+	const GenerateContext_t& baseContext,
+	float32 ratio,
+	ModelLodMode_t::Enum mode,
+	ModelData_t& outModel,
+	CFixedString& outError)
+{
+	GenerateContext_t context;
+	context.m_StorePrimitives = false;
+	context.m_Model.m_Materials = baseContext.m_Model.m_Materials;
+	for (int32 i = 0; i < baseContext.m_Primitives.Count(); i++)
+	{
+		const StoredPrimitive_t& primitive = baseContext.m_Primitives[i];
+		CUtlVector<GeneratedVertex_t> vertices;
+		CUtlVector<uint32> indices;
+		if (!SimplifyPrimitive(primitive, ratio, mode, vertices, indices) ||
+			indices.IsEmpty())
+		{
+			continue;
+		}
+
+		OptimizePrimitive(vertices, indices);
+		if (indices.IsEmpty() ||
+			!EmitPrimitive(context, vertices, indices, primitive.m_MaterialSlot))
+		{
+			outError = context.m_Error;
+
+			return false;
+		}
+	}
+
+	outModel = context.m_Model;
+
+	return true;
 }
 
 static bool GeneratePrimitive(
@@ -804,6 +947,15 @@ static bool GeneratePrimitive(
 
 	OptimizePrimitive(vertices, filtered);
 
+	if (context.m_StorePrimitives)
+	{
+		StoredPrimitive_t stored;
+		stored.m_Vertices = vertices;
+		stored.m_Indices = filtered;
+		stored.m_MaterialSlot = materialSlot;
+		context.m_Primitives.AddToTail(stored);
+	}
+
 	return EmitPrimitive(context, vertices, filtered, materialSlot);
 }
 
@@ -921,16 +1073,50 @@ static bool FinalizeBounds(GenerateContext_t& context)
 
 bool CModelGenerator::Generate(
 	const char* pPath,
+	const ModelGenerateOptions_t& generateOptions,
 	ModelData_t& outData,
 	CFixedString& outError)
 {
 	GenerateContext_t context;
+	context.m_StorePrimitives = generateOptions.m_RatioCount > 0;
 	if (!pPath || !pPath[0])
 	{
 		outError = "missing input path";
 
 		return false;
 	}
+
+	if (generateOptions.m_RatioCount < 0 || generateOptions.m_RatioCount > 7 ||
+		generateOptions.m_ScreenSizeCount < 0 || generateOptions.m_ScreenSizeCount > 7 ||
+		(generateOptions.m_ScreenSizeCount > 0 &&
+			generateOptions.m_ScreenSizeCount != generateOptions.m_RatioCount))
+	{
+		outError = "invalid LOD options";
+
+		return false;
+	}
+
+	for (int32 i = 0; i < generateOptions.m_RatioCount; i++)
+	{
+		if (generateOptions.m_Ratios[i] <= 0.0f || generateOptions.m_Ratios[i] >= 1.0f ||
+			(i > 0 && generateOptions.m_Ratios[i] >= generateOptions.m_Ratios[i - 1]))
+		{
+			outError = "invalid LOD ratios";
+
+			return false;
+		}
+		if (generateOptions.m_ScreenSizeCount > 0 &&
+			(generateOptions.m_ScreenSizes[i] <= 0.0f ||
+				generateOptions.m_ScreenSizes[i] >= 1.0f ||
+				(i > 0 &&
+					generateOptions.m_ScreenSizes[i] >= generateOptions.m_ScreenSizes[i - 1])))
+		{
+			outError = "invalid LOD screen sizes";
+
+			return false;
+		}
+	}
+
 
 	cgltf_options options = {};
 	CgltfDataGuard_t data;
@@ -1003,7 +1189,108 @@ bool CModelGenerator::Generate(
 		return false;
 	}
 
-	outData = context.m_Model;
+	CUtlVector<ModelData_t> accepted;
+	accepted.AddToTail(context.m_Model);
+	uint32 previousIndexCount = context.m_Model.GetIndexCount();
+	for (int32 i = 0; i < generateOptions.m_RatioCount; i++)
+	{
+		ModelData_t lodModel;
+		CFixedString lodError;
+		if (!GenerateLod(
+			context,
+			generateOptions.m_Ratios[i],
+			generateOptions.m_Mode,
+			lodModel,
+			lodError))
+		{
+			outError = lodError;
+
+			return false;
+		}
+
+		const uint32 indexCount = lodModel.GetIndexCount();
+		if (lodModel.m_SubMeshes.IsEmpty() ||
+			uint64(indexCount) * 100 > uint64(previousIndexCount) * 95)
+		{
+			fprintf(
+				stderr,
+				"warning: mdlgen: LOD %d dropped (%s)\n",
+				i + 1,
+				lodModel.m_SubMeshes.IsEmpty()
+					? "empty"
+					: "insufficient triangle reduction");
+			break;
+		}
+
+		accepted.AddToTail(lodModel);
+		previousIndexCount = indexCount;
+	}
+
+	ModelData_t finalModel;
+	finalModel.m_Materials = context.m_Model.m_Materials;
+	finalModel.m_Center = context.m_Model.m_Center;
+	finalModel.m_Extent = context.m_Model.m_Extent;
+	finalModel.m_Radius = context.m_Model.m_Radius;
+	finalModel.m_Flags = context.m_Model.m_Flags;
+	finalModel.m_VertexLayout = context.m_Model.m_VertexLayout;
+	finalModel.m_VertexStride = context.m_Model.m_VertexStride;
+	for (int32 i = 0; i < accepted.Count(); i++)
+	{
+		ModelData_t& source = accepted[i];
+		ModelLodData_t lod;
+		lod.m_FirstSubMesh = uint32(finalModel.m_SubMeshes.Count());
+		lod.m_SubMeshCount = uint32(source.m_SubMeshes.Count());
+		lod.m_FirstVertex = finalModel.GetVertexCount();
+		lod.m_VertexCount = source.GetVertexCount();
+		lod.m_FirstIndex = finalModel.GetIndexCount();
+		lod.m_IndexCount = source.GetIndexCount();
+		if (i == 0)
+		{
+			lod.m_ScreenSize = 1.0f;
+		}
+		else if (generateOptions.m_ScreenSizeCount > i - 1)
+		{
+			lod.m_ScreenSize = generateOptions.m_ScreenSizes[i - 1];
+		}
+		else
+		{
+			lod.m_ScreenSize = 0.5f * sqrtf(generateOptions.m_Ratios[i - 1]);
+		}
+
+		const int32 vertexOffset = finalModel.m_Vertices.Count();
+		finalModel.m_Vertices.SetCount(
+			vertexOffset + source.m_Vertices.Count());
+		if (source.m_Vertices.Count() > 0)
+		{
+			memcpy(
+				finalModel.m_Vertices.Base() + vertexOffset,
+				source.m_Vertices.Base(),
+				size_t(source.m_Vertices.Count()));
+		}
+
+		const int32 indexOffset = finalModel.m_Indices.Count();
+		finalModel.m_Indices.SetCount(
+			indexOffset + source.m_Indices.Count());
+		if (source.m_Indices.Count() > 0)
+		{
+			memcpy(
+				finalModel.m_Indices.Base() + indexOffset,
+				source.m_Indices.Base(),
+				size_t(source.m_Indices.Count()));
+		}
+
+		for (int32 j = 0; j < source.m_SubMeshes.Count(); j++)
+		{
+			ModelSubMeshData_t subMesh = source.m_SubMeshes[j];
+			subMesh.m_BaseVertex += lod.m_FirstVertex;
+			subMesh.m_FirstIndex += lod.m_FirstIndex;
+			finalModel.m_SubMeshes.AddToTail(subMesh);
+		}
+
+		finalModel.m_Lods.AddToTail(lod);
+	}
+
+	outData = finalModel;
 
 	return true;
 }
@@ -1037,7 +1324,7 @@ static int DumpModel(const char* pPath)
 		"submeshes %d, materials %d, lod count %u\n",
 		model.m_SubMeshes.Count(),
 		model.m_Materials.Count(),
-		unsigned(model.m_LodCount));
+		unsigned(model.m_Lods.Count()));
 	printf(
 		"center %.6g %.6g %.6g, extent %.6g %.6g %.6g, radius %.6g\n",
 		model.m_Center.m_X,
@@ -1048,6 +1335,21 @@ static int DumpModel(const char* pPath)
 		model.m_Extent.m_Z,
 		model.m_Radius);
 
+	for (int32 i = 0; i < model.m_Lods.Count(); i++)
+	{
+		const ModelLodData_t& lod = model.m_Lods[i];
+		printf(
+			"lod %d: first submesh %u, submeshes %u, first vertex %u, "
+			"vertices %u, first index %u, indices %u, screen size %.6g\n",
+			i,
+			unsigned(lod.m_FirstSubMesh),
+			unsigned(lod.m_SubMeshCount),
+			unsigned(lod.m_FirstVertex),
+			unsigned(lod.m_VertexCount),
+			unsigned(lod.m_FirstIndex),
+			unsigned(lod.m_IndexCount),
+			lod.m_ScreenSize);
+	}
 	for (int32 i = 0; i < model.m_Materials.Count(); i++)
 	{
 		const char* pName = model.m_Materials[i].c_str();
@@ -1071,11 +1373,14 @@ static int DumpModel(const char* pPath)
 	return 0;
 }
 
-static int GenerateModel(const char* pInputPath, const char* pOutputPath)
+static int GenerateModel(
+	const char* pInputPath,
+	const char* pOutputPath,
+	const ModelGenerateOptions_t& options)
 {
 	ModelData_t model;
 	CFixedString error;
-	if (!CModelGenerator::Generate(pInputPath, model, error))
+	if (!CModelGenerator::Generate(pInputPath, options, model, error))
 	{
 		return Fail(
 			pInputPath,
@@ -1102,6 +1407,24 @@ static int GenerateModel(const char* pInputPath, const char* pOutputPath)
 		model.m_SubMeshes.Count(),
 		model.m_Materials.Count());
 
+	const uint32 lod0Tris = model.m_Lods.Count() > 0
+		? model.m_Lods[0].m_IndexCount / 3
+		: 0;
+	for (int32 i = 0; i < model.m_Lods.Count(); i++)
+	{
+		const ModelLodData_t& lod = model.m_Lods[i];
+		const uint32 tris = lod.m_IndexCount / 3;
+		const float32 percent = lod0Tris > 0
+			? float32(tris) * 100.0f / float32(lod0Tris)
+			: 0.0f;
+		printf(
+			"LOD %d: tris %u (%.1f%% of LOD0), vertices %u, screen size %.6g\n",
+			i,
+			unsigned(tris),
+			percent,
+			unsigned(lod.m_VertexCount),
+			lod.m_ScreenSize);
+	}
 	return 0;
 }
 
@@ -1109,9 +1432,197 @@ static void PrintUsage()
 {
 	fprintf(
 		stderr,
-		"usage: mdlgen <input.glb|gltf> <output.mdl>\n"
+		"usage: mdlgen <input.glb|gltf> <output.mdl> [--lods=r1,r2,...] "
+		"[--lod-screen-sizes=s1,s2,...] [--lod-mode=MODE]\n"
 		"       mdlgen --dump <file.mdl>\n"
 		"       mdlgen --version\n");
+}
+
+static bool ParseFloatList(
+	const char* pValue,
+	float32* pOutValues,
+	int32& outCount)
+{
+	outCount = 0;
+	if (!pValue || !pValue[0])
+	{
+		return false;
+	}
+
+	const char* pCursor = pValue;
+	while (true)
+	{
+		if (outCount >= 7)
+		{
+			return false;
+		}
+
+		char* pEnd = CF_NULL;
+		const float32 value = strtof(pCursor, &pEnd);
+		if (pEnd == pCursor || !IsFinite(value))
+		{
+			return false;
+		}
+
+		pOutValues[outCount] = value;
+		outCount++;
+		if (*pEnd == 0)
+		{
+			break;
+		}
+		if (*pEnd != ',')
+		{
+			return false;
+		}
+
+		pCursor = pEnd + 1;
+		if (!*pCursor)
+		{
+			return false;
+		}
+	}
+
+	return outCount > 0;
+}
+
+static bool ParseLodOptions(
+	int argc,
+	char* argv[],
+	ModelGenerateOptions_t& outOptions,
+	CFixedString& outError)
+{
+	bool hasLods = false;
+	bool hasScreenSizes = false;
+	bool hasMode = false;
+	for (int32 i = 3; i < argc; i++)
+	{
+		const char* pArgument = argv[i];
+		if (strncmp(pArgument, "--lods=", 7) == 0)
+		{
+			if (hasLods)
+			{
+				outError = "--lods given more than once";
+
+				return false;
+			}
+
+			hasLods = true;
+			if (!ParseFloatList(
+				pArgument + 7,
+				outOptions.m_Ratios,
+				outOptions.m_RatioCount))
+			{
+				outError = "invalid --lods value";
+
+				return false;
+			}
+		}
+		else if (strncmp(pArgument, "--lod-screen-sizes=", 19) == 0)
+		{
+			if (hasScreenSizes)
+			{
+				outError = "--lod-screen-sizes given more than once";
+
+				return false;
+			}
+
+			hasScreenSizes = true;
+			if (!ParseFloatList(
+				pArgument + 19,
+				outOptions.m_ScreenSizes,
+				outOptions.m_ScreenSizeCount))
+			{
+				outError = "invalid --lod-screen-sizes value";
+
+				return false;
+			}
+		}
+		else if (strncmp(pArgument, "--lod-mode=", 11) == 0)
+		{
+			if (hasMode)
+			{
+				outError = "--lod-mode given more than once";
+
+				return false;
+			}
+
+			hasMode = true;
+			const char* pMode = pArgument + 11;
+			if (strcmp(pMode, "attributes") == 0)
+			{
+				outOptions.m_Mode = ModelLodMode_t::Attributes;
+			}
+			else if (strcmp(pMode, "prune") == 0)
+			{
+				outOptions.m_Mode = ModelLodMode_t::Prune;
+			}
+			else if (strcmp(pMode, "sloppy") == 0)
+			{
+				outOptions.m_Mode = ModelLodMode_t::Sloppy;
+			}
+			else
+			{
+				outError = "--lod-mode must be attributes, prune or sloppy";
+
+				return false;
+			}
+		}
+		else
+		{
+			char buffer[512];
+			snprintf(buffer, sizeof(buffer), "unknown argument %s", pArgument);
+			outError = buffer;
+
+			return false;
+		}
+	}
+
+	for (int32 i = 0; i < outOptions.m_RatioCount; i++)
+	{
+		if (outOptions.m_Ratios[i] <= 0.0f ||
+			outOptions.m_Ratios[i] >= 1.0f)
+		{
+			outError = "--lods values must be in (0, 1)";
+
+			return false;
+		}
+		if (i > 0 &&
+			outOptions.m_Ratios[i] >= outOptions.m_Ratios[i - 1])
+		{
+			outError = "--lods values must be strictly decreasing";
+
+			return false;
+		}
+	}
+
+	if (hasScreenSizes &&
+		(!hasLods ||
+			outOptions.m_ScreenSizeCount != outOptions.m_RatioCount))
+	{
+		outError = "--lod-screen-sizes requires --lods with the same count";
+
+		return false;
+	}
+
+	for (int32 i = 0; i < outOptions.m_ScreenSizeCount; i++)
+	{
+		if (outOptions.m_ScreenSizes[i] <= 0.0f ||
+			outOptions.m_ScreenSizes[i] >= 1.0f)
+		{
+			outError = "--lod-screen-sizes values must be in (0, 1)";
+
+			return false;
+		}
+		if (i > 0 &&
+			outOptions.m_ScreenSizes[i] >= outOptions.m_ScreenSizes[i - 1])
+		{
+			outError = "--lod-screen-sizes values must be strictly decreasing";
+
+			return false;
+		}
+	}
+
+	return true;
 }
 
 int main(int argc, char* argv[])
@@ -1131,13 +1642,31 @@ int main(int argc, char* argv[])
 		return 2;
 	}
 
-	if (argc == 3 && strcmp(argv[1], "--dump") == 0)
+	if (argc >= 2 && strcmp(argv[1], "--dump") == 0)
 	{
-		return DumpModel(argv[2]);
+		if (argc == 3)
+		{
+			return DumpModel(argv[2]);
+		}
+
+		PrintUsage();
+
+		return 2;
 	}
-	if (argc == 3)
+
+	if (argc >= 3)
 	{
-		return GenerateModel(argv[1], argv[2]);
+		ModelGenerateOptions_t options;
+		CFixedString error;
+		if (!ParseLodOptions(argc, argv, options, error))
+		{
+			fprintf(stderr, "error: mdlgen: %s\n", error.c_str());
+			PrintUsage();
+
+			return 2;
+		}
+
+		return GenerateModel(argv[1], argv[2], options);
 	}
 
 	PrintUsage();

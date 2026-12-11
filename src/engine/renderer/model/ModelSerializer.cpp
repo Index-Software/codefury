@@ -18,6 +18,7 @@ static const uint32 s_FileMagic =
 	(uint32('L') << 24);
 static const int32 s_FileHeaderSize = 96;
 static const int32 s_SubMeshSize = 48;
+static const int32 s_LodSize = 32;
 static const uint32 s_MaxSubMeshVertices = 65536;
 
 struct ModelHeader_t
@@ -42,6 +43,7 @@ struct ModelHeader_t
 	uint16 m_SubMeshCount;
 	uint16 m_MaterialCount;
 	uint16 m_LodCount;
+	uint32 m_LodOffset;
 };
 
 struct ModelFileLayout_t
@@ -53,6 +55,7 @@ struct ModelFileLayout_t
 	uint32 m_StringSize;
 	uint32 m_VertexOffset;
 	uint32 m_IndexOffset;
+	uint32 m_LodOffset;
 };
 
 static uint64 AlignUp(uint64 value, uint32 alignment)
@@ -114,7 +117,7 @@ static bool ReadHeader(
 		!reader.ReadFloat32(outHeader.m_Radius) ||
 		!reader.ReadUint16(outHeader.m_LodCount) ||
 		!reader.ReadUint16(reserved16) ||
-		!reader.ReadUint32(reserved32) ||
+		!reader.ReadUint32(outHeader.m_LodOffset) ||
 		!reader.ReadUint32(reserved32))
 	{
 		return false;
@@ -165,7 +168,7 @@ static bool IsValidModel(const ModelData_t& data)
 {
 	if (data.m_VertexLayout != ModelVertexLayout_t::Static ||
 		data.m_VertexStride != s_ModelStaticStride ||
-		data.m_Flags != 0 || data.m_LodCount != 1 ||
+		data.m_Flags != 0 ||
 		data.m_Vertices.Count() == 0 ||
 		data.m_Vertices.Count() % data.m_VertexStride != 0 ||
 		data.m_Indices.Count() == 0 || data.m_Indices.Count() % 2 != 0 ||
@@ -218,6 +221,68 @@ static bool IsValidModel(const ModelData_t& data)
 		}
 	}
 
+	if (data.m_Lods.Count() == 0 || data.m_Lods.Count() > s_MaxModelLods)
+	{
+		return false;
+	}
+
+	uint32 nextSubMesh = 0;
+	uint32 nextVertex = 0;
+	uint32 nextIndex = 0;
+	float32 previousScreenSize = 0.0f;
+	for (int32 i = 0; i < data.m_Lods.Count(); i++)
+	{
+		const ModelLodData_t& lod = data.m_Lods[i];
+		if (lod.m_FirstSubMesh != nextSubMesh ||
+			lod.m_FirstVertex != nextVertex ||
+			lod.m_FirstIndex != nextIndex ||
+			lod.m_SubMeshCount == 0 || lod.m_VertexCount == 0 ||
+			lod.m_IndexCount == 0 || lod.m_IndexCount % 3 != 0 ||
+			!IsFinite(lod.m_ScreenSize) ||
+			lod.m_ScreenSize <= 0.0f || lod.m_ScreenSize > 1.0f ||
+			(i > 0 && lod.m_ScreenSize >= previousScreenSize) ||
+			(i == 0 && lod.m_ScreenSize != 1.0f))
+		{
+			return false;
+		}
+
+		previousScreenSize = lod.m_ScreenSize;
+		nextSubMesh += lod.m_SubMeshCount;
+		nextVertex += lod.m_VertexCount;
+		nextIndex += lod.m_IndexCount;
+	}
+
+	if (nextSubMesh != uint32(data.m_SubMeshes.Count()) ||
+		nextVertex != vertexCount || nextIndex != indexCount)
+	{
+		return false;
+	}
+
+	int32 lodIndex = 0;
+	for (int32 i = 0; i < data.m_SubMeshes.Count(); i++)
+	{
+		while (lodIndex + 1 < data.m_Lods.Count() &&
+			uint32(i) >= data.m_Lods[lodIndex].m_FirstSubMesh +
+				data.m_Lods[lodIndex].m_SubMeshCount)
+		{
+			lodIndex++;
+		}
+
+		const ModelLodData_t& lod = data.m_Lods[lodIndex];
+		const ModelSubMeshData_t& subMesh = data.m_SubMeshes[i];
+		if (uint32(i) < lod.m_FirstSubMesh ||
+			uint32(i) >= lod.m_FirstSubMesh + lod.m_SubMeshCount ||
+			subMesh.m_BaseVertex < lod.m_FirstVertex ||
+			uint64(subMesh.m_BaseVertex) + subMesh.m_VertexCount >
+				uint64(lod.m_FirstVertex) + lod.m_VertexCount ||
+			subMesh.m_FirstIndex < lod.m_FirstIndex ||
+			uint64(subMesh.m_FirstIndex) + subMesh.m_IndexCount >
+				uint64(lod.m_FirstIndex) + lod.m_IndexCount)
+		{
+			return false;
+		}
+	}
+
 	return true;
 }
 
@@ -232,8 +297,11 @@ static bool BuildLayout(
 	}
 
 	const uint64 subMeshOffset = s_FileHeaderSize;
-	const uint64 materialOffset = AlignUp(
+	const uint64 lodOffset = AlignUp(
 		subMeshOffset + uint64(data.m_SubMeshes.Count()) * s_SubMeshSize,
+		16);
+	const uint64 materialOffset = AlignUp(
+		lodOffset + uint64(data.m_Lods.Count()) * s_LodSize,
 		16);
 	const uint64 stringOffset = AlignUp(
 		materialOffset + uint64(data.m_Materials.Count()) * 4,
@@ -250,6 +318,7 @@ static bool BuildLayout(
 
 	outLayout.m_FileSize = uint32(fileSize);
 	outLayout.m_SubMeshOffset = uint32(subMeshOffset);
+	outLayout.m_LodOffset = uint32(lodOffset);
 	outLayout.m_MaterialOffset = uint32(materialOffset);
 	outLayout.m_StringOffset = uint32(stringOffset);
 	outLayout.m_StringSize = uint32(stringSize);
@@ -265,6 +334,7 @@ static bool MatchesLayout(
 {
 	return header.m_FileSize == layout.m_FileSize &&
 		header.m_SubMeshOffset == layout.m_SubMeshOffset &&
+		header.m_LodOffset == layout.m_LodOffset &&
 		header.m_MaterialOffset == layout.m_MaterialOffset &&
 		header.m_StringOffset == layout.m_StringOffset &&
 		header.m_StringSize == layout.m_StringSize &&
@@ -312,9 +382,9 @@ bool CModelSerializer::Serialize(
 	WriteVector3(writer, data.m_Center);
 	WriteVector3(writer, data.m_Extent);
 	writer.WriteFloat32(data.m_Radius);
-	writer.WriteUint16(data.m_LodCount);
+	writer.WriteUint16(uint16(data.m_Lods.Count()));
 	writer.WriteUint16(0);
-	writer.WriteUint32(0);
+	writer.WriteUint32(layout.m_LodOffset);
 	writer.WriteUint32(0);
 
 	writer.Seek(int32(layout.m_SubMeshOffset));
@@ -329,6 +399,20 @@ bool CModelSerializer::Serialize(
 		writer.WriteUint16(0);
 		WriteVector3(writer, subMesh.m_Center);
 		WriteVector3(writer, subMesh.m_Extent);
+		writer.WriteUint32(0);
+	}
+
+	writer.Seek(int32(layout.m_LodOffset));
+	for (int32 i = 0; i < data.m_Lods.Count(); i++)
+	{
+		const ModelLodData_t& lod = data.m_Lods[i];
+		writer.WriteUint32(lod.m_FirstSubMesh);
+		writer.WriteUint32(lod.m_SubMeshCount);
+		writer.WriteUint32(lod.m_FirstVertex);
+		writer.WriteUint32(lod.m_VertexCount);
+		writer.WriteUint32(lod.m_FirstIndex);
+		writer.WriteUint32(lod.m_IndexCount);
+		writer.WriteFloat32(lod.m_ScreenSize);
 		writer.WriteUint32(0);
 	}
 
@@ -362,7 +446,9 @@ static bool ParseModel(
 		header.m_VertexLayout != ModelVertexLayout_t::Static ||
 		header.m_VertexStride != s_ModelStaticStride ||
 		header.m_VertexCount == 0 || header.m_IndexCount == 0 ||
-		header.m_SubMeshCount == 0 || header.m_MaterialCount == 0)
+		header.m_SubMeshCount == 0 || header.m_MaterialCount == 0 ||
+		header.m_LodCount == 0 ||
+		header.m_LodCount > uint16(s_MaxModelLods))
 	{
 		return false;
 	}
@@ -371,6 +457,7 @@ static bool ParseModel(
 		uint64(header.m_VertexCount) * header.m_VertexStride;
 	const uint64 indexBytes = uint64(header.m_IndexCount) * 2;
 	const uint64 subMeshBytes = uint64(header.m_SubMeshCount) * s_SubMeshSize;
+	const uint64 lodBytes = uint64(header.m_LodCount) * s_LodSize;
 	const uint64 materialBytes = uint64(header.m_MaterialCount) * 4;
 	const uint64 fileSize = header.m_FileSize;
 	if (vertexBytes > 0x7fffffff || indexBytes > 0x7fffffff ||
@@ -380,7 +467,9 @@ static bool ParseModel(
 		header.m_StringOffset > 0x7fffffff ||
 		header.m_VertexOffset > 0x7fffffff ||
 		header.m_IndexOffset > 0x7fffffff ||
+		header.m_LodOffset > 0x7fffffff ||
 		header.m_SubMeshOffset + subMeshBytes > fileSize ||
+		header.m_LodOffset + lodBytes > fileSize ||
 		header.m_MaterialOffset + materialBytes > fileSize ||
 		header.m_StringOffset + header.m_StringSize > fileSize ||
 		header.m_VertexOffset + vertexBytes > fileSize ||
@@ -392,7 +481,7 @@ static bool ParseModel(
 	outData.m_Flags = header.m_Flags;
 	outData.m_VertexLayout = header.m_VertexLayout;
 	outData.m_VertexStride = header.m_VertexStride;
-	outData.m_LodCount = header.m_LodCount;
+	outData.m_Lods.SetCount(header.m_LodCount);
 	outData.m_Center = header.m_Center;
 	outData.m_Extent = header.m_Extent;
 	outData.m_Radius = header.m_Radius;
@@ -418,6 +507,28 @@ static bool ParseModel(
 			!reader.ReadUint16(reserved16) ||
 			!ReadVector3(reader, subMesh.m_Center) ||
 			!ReadVector3(reader, subMesh.m_Extent) ||
+			!reader.ReadUint32(reserved32))
+		{
+			return false;
+		}
+	}
+
+	if (!reader.Seek(int32(header.m_LodOffset)))
+	{
+		return false;
+	}
+
+	for (int32 i = 0; i < outData.m_Lods.Count(); i++)
+	{
+		ModelLodData_t& lod = outData.m_Lods[i];
+		uint32 reserved32;
+		if (!reader.ReadUint32(lod.m_FirstSubMesh) ||
+			!reader.ReadUint32(lod.m_SubMeshCount) ||
+			!reader.ReadUint32(lod.m_FirstVertex) ||
+			!reader.ReadUint32(lod.m_VertexCount) ||
+			!reader.ReadUint32(lod.m_FirstIndex) ||
+			!reader.ReadUint32(lod.m_IndexCount) ||
+			!reader.ReadFloat32(lod.m_ScreenSize) ||
 			!reader.ReadUint32(reserved32))
 		{
 			return false;

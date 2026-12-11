@@ -9,7 +9,25 @@
 #include "renderer/model/Model.h"
 #include "renderer/model/ModelCache.h"
 #include "renderer/model/ModelData.h"
+#include "application/Application.h"
+#include "config/ConfigVar.h"
 #include "mathsfury/Maths.h"
+
+static CConfigVar s_rModelLod(
+	"r_modelLod",
+	CApplication::GetPlatform() == Platform_t::PS3 ? 1 : 0,
+	ConfigVarArchive,
+	0,
+	16,
+	"Model LOD: 0 full detail, 1-16 first LOD loaded");
+
+static CConfigVar s_rLodBias(
+	"r_lodBias",
+	1.0f,
+	ConfigVarArchive,
+	0.25f,
+	4.0f,
+	"Model LOD bias: higher values keep detail longer");
 
 static CVertexLayout BuildStaticModelLayout()
 {
@@ -44,7 +62,8 @@ CModel::CModel() :
 	m_hVertexBuffer(0),
 	m_hIndexBuffer(0),
 	m_LoadState(AssetLoadState_t::Unloaded),
-	m_HasBoundsOverride(false)
+	m_HasBoundsOverride(false),
+	m_FirstLoadedLod(0)
 {
 }
 
@@ -54,7 +73,8 @@ CModel::CModel(const CVertexLayout& layout) :
 	m_hVertexBuffer(0),
 	m_hIndexBuffer(0),
 	m_LoadState(AssetLoadState_t::Unloaded),
-	m_HasBoundsOverride(false)
+	m_HasBoundsOverride(false),
+	m_FirstLoadedLod(0)
 {
 }
 
@@ -103,6 +123,83 @@ void CModel::AddSubMesh(
 			materialSlot));
 }
 
+int32 CModel::GetLodCount() const
+{
+	return m_Lods.Count() > 0 ? m_Lods.Count() : 1;
+}
+
+int32 CModel::GetFirstLoadedLod() const
+{
+	return m_FirstLoadedLod;
+}
+
+float32 CModel::GetLodBias()
+{
+	return s_rLodBias.GetFloat();
+}
+
+ModelLod_t CModel::GetLod(int32 lod) const
+{
+	if (m_Lods.Count() == 0)
+	{
+		ModelLod_t syntheticLod;
+		syntheticLod.m_FirstSubMesh = 0;
+		syntheticLod.m_SubMeshCount = uint32(m_SubMeshes.Count());
+		syntheticLod.m_ScreenSize = 1.0f;
+
+		return syntheticLod;
+	}
+
+	int32 index = lod;
+	if (index < 0)
+	{
+		index = 0;
+	}
+	if (index >= m_Lods.Count())
+	{
+		index = m_Lods.Count() - 1;
+	}
+
+	return m_Lods[index];
+}
+
+int32 CModel::SelectLod(float32 screenSize, int32 currentLod) const
+{
+	const int32 lodCount = GetLodCount();
+	if (lodCount <= 1)
+	{
+		return 0;
+	}
+
+	int32 candidate = 0;
+	for (int32 i = 0; i < lodCount; i++)
+	{
+		if (GetLod(i).m_ScreenSize > screenSize)
+		{
+			candidate = i;
+		}
+	}
+
+	if (currentLod < 0 || currentLod >= lodCount ||
+		candidate >= currentLod)
+	{
+		return candidate;
+	}
+
+	int32 selected = currentLod;
+	for (int32 i = currentLod - 1; i >= candidate; i--)
+	{
+		if (screenSize < GetLod(i + 1).m_ScreenSize * 1.1f)
+		{
+			break;
+		}
+
+		selected = i;
+	}
+
+	return selected;
+}
+
 const char* CModel::GetMaterialName(int32 index) const
 {
 	if (index < 0 || index >= m_MaterialNames.Count())
@@ -128,6 +225,8 @@ bool CModel::Upload(IRenderer& renderer)
 	ReleaseBuffers();
 
 	m_pRenderer = &renderer;
+	m_Lods.RemoveAll();
+	m_FirstLoadedLod = 0;
 
 	if (m_Vertices.Count() > 0)
 	{
@@ -166,10 +265,41 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 	ReleaseBuffers();
 
 	m_pRenderer = &renderer;
+	m_Lods.RemoveAll();
+	m_FirstLoadedLod = 0;
+
+	uint32 firstSubMesh = 0;
+	uint32 firstVertex = 0;
+	uint32 firstIndex = 0;
+	if (model.m_Lods.Count() > 0)
+	{
+		int32 firstLod = s_rModelLod.GetInt();
+		if (firstLod < 0)
+		{
+			firstLod = 0;
+		}
+		if (firstLod >= model.m_Lods.Count())
+		{
+			firstLod = model.m_Lods.Count() - 1;
+		}
+
+		m_FirstLoadedLod = firstLod;
+		firstSubMesh = model.m_Lods[firstLod].m_FirstSubMesh;
+		firstVertex = model.m_Lods[firstLod].m_FirstVertex;
+		firstIndex = model.m_Lods[firstLod].m_FirstIndex;
+	}
+
+	const uint32 vertexOffset = firstVertex * model.m_VertexStride;
+	const uint32 indexOffset = firstIndex * 2;
+	if (vertexOffset > uint32(model.m_Vertices.Count()) ||
+		indexOffset > uint32(model.m_Indices.Count()))
+	{
+		return false;
+	}
 
 	m_hVertexBuffer = renderer.CreateVertexBuffer(
-		model.m_Vertices.Base(),
-		uint32(model.m_Vertices.Count()),
+		model.m_Vertices.Base() + vertexOffset,
+		uint32(model.m_Vertices.Count()) - vertexOffset,
 		BufferUsage_t::Static);
 	if (!m_hVertexBuffer)
 	{
@@ -177,8 +307,8 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 	}
 
 	m_hIndexBuffer = renderer.CreateIndexBuffer(
-		model.m_Indices.Base(),
-		uint32(model.m_Indices.Count()),
+		model.m_Indices.Base() + indexOffset,
+		uint32(model.m_Indices.Count()) - indexOffset,
 		IndexFormat_t::UInt16,
 		BufferUsage_t::Static);
 	if (!m_hIndexBuffer)
@@ -196,14 +326,26 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 	}
 	m_MaterialNames = model.m_Materials;
 
-	m_SubMeshes.RemoveAll();
-	for (int32 i = 0; i < model.m_SubMeshes.Count(); i++)
+	for (int32 i = m_FirstLoadedLod; i < model.m_Lods.Count(); i++)
 	{
-		const ModelSubMeshData_t& subMesh = model.m_SubMeshes[i];
+		const ModelLodData_t& fileLod = model.m_Lods[i];
+		ModelLod_t lod;
+		lod.m_FirstSubMesh = fileLod.m_FirstSubMesh - firstSubMesh;
+		lod.m_SubMeshCount = fileLod.m_SubMeshCount;
+		lod.m_ScreenSize = fileLod.m_ScreenSize;
+		m_Lods.AddToTail(lod);
+	}
+
+	m_SubMeshes.RemoveAll();
+	for (uint32 i = firstSubMesh;
+		i < uint32(model.m_SubMeshes.Count());
+		i++)
+	{
+		const ModelSubMeshData_t& subMesh = model.m_SubMeshes[int32(i)];
 		AddSubMesh(
-			subMesh.m_BaseVertex,
+			subMesh.m_BaseVertex - firstVertex,
 			subMesh.m_VertexCount,
-			subMesh.m_FirstIndex,
+			subMesh.m_FirstIndex - firstIndex,
 			subMesh.m_IndexCount,
 			subMesh.m_Material);
 	}
@@ -228,10 +370,22 @@ void CModel::Draw(IRenderer& renderer) const
 
 	if (HasSubMeshes())
 	{
+		const ModelLod_t lod = GetLod(0);
+		int32 firstSubMesh = int32(lod.m_FirstSubMesh);
+		int32 subMeshEnd = firstSubMesh + int32(lod.m_SubMeshCount);
+		if (firstSubMesh > m_SubMeshes.Count())
+		{
+			firstSubMesh = m_SubMeshes.Count();
+		}
+		if (subMeshEnd > m_SubMeshes.Count())
+		{
+			subMeshEnd = m_SubMeshes.Count();
+		}
+
 		if (m_hIndexBuffer)
 		{
 			renderer.SetIndexBuffer(m_hIndexBuffer, 0);
-			for (int32 i = 0; i < m_SubMeshes.Count(); i++)
+			for (int32 i = firstSubMesh; i < subMeshEnd; i++)
 			{
 				const SubMesh_t& subMesh = m_SubMeshes[i];
 				renderer.DrawIndexed(
@@ -242,7 +396,7 @@ void CModel::Draw(IRenderer& renderer) const
 		}
 		else
 		{
-			for (int32 i = 0; i < m_SubMeshes.Count(); i++)
+			for (int32 i = firstSubMesh; i < subMeshEnd; i++)
 			{
 				const SubMesh_t& subMesh = m_SubMeshes[i];
 				renderer.Draw(subMesh.m_VertexCount, subMesh.m_VertexOffset);

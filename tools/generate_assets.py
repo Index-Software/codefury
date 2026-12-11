@@ -20,6 +20,8 @@ OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene")
 ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
+MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode")
+LOD_MODE_VALUES = ("attributes", "prune", "sloppy")
 ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
 ENVIRONMENT_FACE_SIZE = 1024
 ENVIRONMENT_MAX_LOD = 1
@@ -258,10 +260,10 @@ class GenerateAssets:
     def _load_texture_options(
         self,
         src_dir: Path,
-    ) -> tuple[Path | None, dict[str, dict]]:
+    ) -> tuple[Path | None, dict[str, dict], dict[str, dict]]:
         assets_path = src_dir / "assets.json"
         if not assets_path.is_file():
-            return None, {}
+            return None, {}, {}
 
         try:
             document = json.loads(assets_path.read_text(encoding="utf-8"))
@@ -270,7 +272,7 @@ class GenerateAssets:
         if not isinstance(document, dict):
             raise ValueError("assets.json must contain an object")
 
-        unknown = sorted(set(document) - {"textures"})
+        unknown = sorted(set(document) - {"textures", "models"})
         if unknown:
             raise ValueError(f"unknown assets.json entries: {', '.join(unknown)}")
 
@@ -314,7 +316,66 @@ class GenerateAssets:
             ):
                 raise ValueError(f"{name} is not a texture in this directory")
 
-        return assets_path, textures
+        models = document.get("models", {})
+        if not isinstance(models, dict):
+            raise ValueError("assets.json models must contain an object")
+
+        for name, options in models.items():
+            if not isinstance(options, dict):
+                raise ValueError(f"options for {name} must be an object")
+            unknown = sorted(set(options) - set(MODEL_OPTIONS))
+            if unknown:
+                raise ValueError(
+                    f"unknown options for {name}: {', '.join(unknown)}"
+                )
+            if "lods" in options:
+                lods = options["lods"]
+                if (
+                    not isinstance(lods, list)
+                    or not lods
+                    or len(lods) > 7
+                    or any(
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not 0 < value < 1
+                        for value in lods
+                    )
+                    or any(
+                        lods[index] >= lods[index - 1]
+                        for index in range(1, len(lods))
+                    )
+                ):
+                    raise ValueError(f"invalid lods for {name}")
+            if "lodScreenSizes" in options:
+                if "lods" not in options:
+                    raise ValueError(f"lodScreenSizes requires lods for {name}")
+                sizes = options["lodScreenSizes"]
+                if (
+                    not isinstance(sizes, list)
+                    or len(sizes) != len(options["lods"])
+                    or any(
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not 0 < value < 1
+                        for value in sizes
+                    )
+                    or any(
+                        sizes[index] >= sizes[index - 1]
+                        for index in range(1, len(sizes))
+                    )
+                ):
+                    raise ValueError(f"invalid lodScreenSizes for {name}")
+            if "lodMode" in options and (
+                not isinstance(options["lodMode"], str)
+                or options["lodMode"] not in LOD_MODE_VALUES
+            ):
+                raise ValueError(f"invalid lodMode for {name}")
+            if not (src_dir / name).is_file() or (
+                (src_dir / name).suffix.lower() not in MODEL_SUFFIXES
+            ):
+                raise ValueError(f"{name} is not a model in this directory")
+
+        return assets_path, textures, models
 
     @staticmethod
     def _texture_arguments(options: dict) -> list[str]:
@@ -329,6 +390,22 @@ class GenerateAssets:
             arguments.append(f"--max-lod={options['maxLod']}")
         if "wrap" in options:
             arguments.append(f"--wrap={options['wrap']}")
+
+        return arguments
+
+    @staticmethod
+    def _model_arguments(options: dict) -> list[str]:
+        arguments = []
+        if "lods" in options:
+            values = ",".join(repr(value) for value in options["lods"])
+            arguments.append(f"--lods={values}")
+        if "lodScreenSizes" in options:
+            values = ','.join(
+                repr(value) for value in options["lodScreenSizes"]
+            )
+            arguments.append(f"--lod-screen-sizes={values}")
+        if "lodMode" in options:
+            arguments.append(f"--lod-mode={options['lodMode']}")
 
         return arguments
 
@@ -448,7 +525,9 @@ class GenerateAssets:
             return True
 
         try:
-            assets_path, texture_options = self._load_texture_options(src_dir)
+            assets_path, texture_options, model_options = (
+                self._load_texture_options(src_dir)
+            )
         except ValueError as error:
             print(f"[ERROR] {src_dir / 'assets.json'}: {error}")
 
@@ -469,8 +548,11 @@ class GenerateAssets:
                 inputs = self._get_material_inputs(source, src_dir)
             elif source.suffix.lower() in MODEL_SUFFIXES:
                 tool_path = self._mdlgen_path
-                extra_arguments = []
+                options = model_options.get(str(relative), {})
+                extra_arguments = self._model_arguments(options)
                 inputs = self._get_source_inputs(source)
+                if assets_path:
+                    inputs.append(assets_path)
             else:
                 tool_path = self._texgen_path
                 options = texture_options.get(str(relative), {})

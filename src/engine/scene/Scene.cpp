@@ -135,6 +135,50 @@ static bool ApplyComponentProperties(
 	return isApplied;
 }
 
+static float32 ComputeScreenSize(
+	const CMesh& mesh,
+	const CTransform* pTransform,
+	const CVector3& cameraPos,
+	float32 tanHalfFOV)
+{
+	CMatrix4 worldMatrix(1.0f);
+	if (pTransform)
+	{
+		worldMatrix = pTransform->GetWorldMatrix();
+	}
+
+	const CVector3& modelCenter = mesh.GetAABBCenter();
+	const CVector4 worldCenter4 = worldMatrix * CVector4(
+		modelCenter.m_X,
+		modelCenter.m_Y,
+		modelCenter.m_Z,
+		1.0f);
+	const CVector3 worldCenter(
+		worldCenter4.m_X,
+		worldCenter4.m_Y,
+		worldCenter4.m_Z);
+	float32 maxScale = 0.0f;
+	for (int32 i = 0; i < 3; i++)
+	{
+		float32 scaleSq = 0.0f;
+		for (int32 j = 0; j < 3; j++)
+		{
+			const float32 component = worldMatrix.m_Data[i * 4 + j];
+			scaleSq += component * component;
+		}
+
+		maxScale = CMaths::Max(maxScale, CMaths::Sqrt(scaleSq));
+	}
+
+	const float32 boundingRadius = mesh.GetAABBExtent().Length() * maxScale;
+	const CVector3 cameraOffsetCenter = worldCenter - cameraPos;
+	const float32 distance = CMaths::Max(
+		cameraOffsetCenter.Length(),
+		0.001f);
+
+	return boundingRadius / (distance * tanHalfFOV);
+}
+
 void CScene::AddEntity(uint32 hID)
 {
 	if (hID == 0)
@@ -437,6 +481,12 @@ void CScene::Update(
 
 	renderQueueManager.SetLightContext(lightContext);
 
+	const float32 lodBias = CModel::GetLodBias();
+	const float32 fov = pCameraComponent->GetFOV();
+	const float32 tanHalfFOV = CMaths::Tan(fov * 0.5f * CMaths::Deg2Rad);
+	const bool hasValidFov =
+		fov > 0.0f && fov < 180.0f && tanHalfFOV > 0.0f;
+
 	for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
 	{
 		uint32 hID = m_Entities[entityIndex];
@@ -457,7 +507,44 @@ void CScene::Update(
 		if (pMesh->HasSubMeshes())
 		{
 			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
-			for (int32 i = 0; i < subMeshes.Count(); i++)
+			CModel* pModel = pMesh->GetData();
+			int32 selectedLod = 0;
+			if (pModel && pModel->GetLodCount() > 1 && hasValidFov)
+			{
+				const float32 screenSize = ComputeScreenSize(
+					*pMesh,
+					pTransform,
+					cameraPos,
+					tanHalfFOV) *
+					lodBias;
+				selectedLod = pModel->SelectLod(
+					screenSize,
+					pMesh->GetCurrentLod());
+			}
+
+			uint32 firstSubMesh = 0;
+			uint32 subMeshCount = uint32(subMeshes.Count());
+			if (pModel)
+			{
+				pMesh->SetCurrentLod(selectedLod);
+				const ModelLod_t lod = pModel->GetLod(selectedLod);
+				firstSubMesh = lod.m_FirstSubMesh;
+				subMeshCount = lod.m_SubMeshCount;
+				if (firstSubMesh > uint32(subMeshes.Count()))
+				{
+					firstSubMesh = uint32(subMeshes.Count());
+				}
+				if (subMeshCount >
+					uint32(subMeshes.Count()) - firstSubMesh)
+				{
+					subMeshCount =
+						uint32(subMeshes.Count()) - firstSubMesh;
+				}
+			}
+
+			for (uint32 i = firstSubMesh;
+				i < firstSubMesh + subMeshCount;
+				i++)
 			{
 				RenderItem_t item(
 					hID,

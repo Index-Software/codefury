@@ -53,6 +53,20 @@ struct SubMesh_t
 	}
 };
 
+struct ModelLod_t
+{
+	uint32 m_FirstSubMesh;
+	uint32 m_SubMeshCount;
+	float32 m_ScreenSize;
+
+	ModelLod_t() :
+		m_FirstSubMesh(0),
+		m_SubMeshCount(0),
+		m_ScreenSize(0.0f)
+	{
+	}
+};
+
 class CModel : public CRefCounted
 {
 public:
@@ -73,6 +87,12 @@ public:
 		uint32 indexOffset,
 		uint32 indexCount,
 		uint32 materialSlot = 0);
+
+	int32 GetLodCount() const;
+	int32 GetFirstLoadedLod() const;
+	static float32 GetLodBias();
+	ModelLod_t GetLod(int32 lod) const;
+	int32 SelectLod(float32 screenSize, int32 currentLod) const;
 
 	const CVertexLayout& GetLayout() const
 	{
@@ -158,6 +178,8 @@ private:
 	BufferHandle m_hIndexBuffer;
 	AssetLoadState_t::Enum m_LoadState;
 	bool m_HasBoundsOverride;
+	CUtlVector<ModelLod_t> m_Lods;
+	int32 m_FirstLoadedLod;
 };
 
 #endif // MODEL_H

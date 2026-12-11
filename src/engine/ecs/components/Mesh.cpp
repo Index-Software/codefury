@@ -133,7 +133,8 @@ CMesh::CMesh(const CMesh& other) :
 	m_ModelGUID(other.m_ModelGUID),
 	m_Materials(other.m_Materials),
 	m_MaterialGUIDs(other.m_MaterialGUIDs),
-	m_pData(other.m_pData)
+	m_pData(other.m_pData),
+	m_CurrentLod(other.m_CurrentLod)
 {
 }
 
@@ -143,6 +144,7 @@ CMesh& CMesh::operator=(const CMesh& other)
 	m_Materials = other.m_Materials;
 	m_MaterialGUIDs = other.m_MaterialGUIDs;
 	m_pData = other.m_pData;
+	m_CurrentLod = other.m_CurrentLod;
 
 	return *this;
 }
@@ -168,6 +170,7 @@ bool CMesh::OnSceneLoaded()
 void CMesh::SetData(CModel* pData)
 {
 	m_pData.Reset(pData);
+	m_CurrentLod = -1;
 	m_Materials.RemoveAll();
 
 	if (!m_pData.IsValid())
