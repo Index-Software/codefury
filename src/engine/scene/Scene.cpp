@@ -217,6 +217,20 @@ bool CScene::LoadScene(const char* pPath)
 		m_pRegistry->SetEntityName(hID, entityData.m_Name.c_str());
 		AddEntity(hID);
 
+		bool hasTransform = false;
+		for (int32 c = 0; c < entityData.m_Components.Count(); c++)
+		{
+			if (entityData.m_Components[c].m_TypeName == "Transform")
+			{
+				hasTransform = true;
+			}
+		}
+
+		if (!hasTransform)
+		{
+			m_pRegistry->AddComponent<CTransform>(hID);
+		}
+
 		for (int32 c = 0; c < entityData.m_Components.Count(); c++)
 		{
 			const SceneComponentData_t& componentData =
