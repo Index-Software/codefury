@@ -20,6 +20,7 @@ class CTransform : public CEntityComponent
 public:
 	CTransform() WREN_CONSTRUCTOR("init new()") :
 		m_Scale(1.0f, 1.0f, 1.0f),
+		m_WorldFrame(0),
 		m_HasWorldMatrix(false)
 	{
 	}
@@ -35,6 +36,7 @@ public:
 	CVector3 m_Position;
 	CVector3 m_Rotation;
 	CVector3 m_Scale;
+	uint32 m_WorldFrame;
 	bool m_HasWorldMatrix;
 
 	CMatrix4 GetMatrix() const WREN_BIND("getMatrix")

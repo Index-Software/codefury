@@ -328,19 +328,7 @@ void CScene::Update(
 {
 	if (m_pRegistry)
 	{
-		for (int32 entityIndex = 0;
-			entityIndex < m_Entities.Count();
-			entityIndex++)
-		{
-			uint32 hID = m_Entities[entityIndex];
-			CTransform* pTransform =
-				m_pRegistry->GetComponent<CTransform>(hID);
-			if (pTransform)
-			{
-				pTransform->SetWorldMatrix(
-					m_pRegistry->GetWorldMatrix(hID));
-			}
-		}
+		m_pRegistry->UpdateWorldMatrices(m_Entities);
 	}
 
 	CCamera* pCameraComponent = GetMainCamera();
@@ -354,10 +342,18 @@ void CScene::Update(
 	uint32 hCamera = GetMainCameraEntity();
 	if (hCamera != 0 && m_pRegistry)
 	{
-		if (m_pRegistry->GetComponent<CTransform>(hCamera))
+		CTransform* pCameraTransform =
+			m_pRegistry->GetComponent<CTransform>(hCamera);
+		if (pCameraTransform)
 		{
+			if (pCameraTransform->m_WorldFrame !=
+				m_pRegistry->GetWorldFrame())
+			{
+				m_pRegistry->UpdateWorldMatrix(hCamera);
+			}
+
 			pCameraComponent->SetWorldMatrix(
-				m_pRegistry->GetWorldMatrix(hCamera));
+				pCameraTransform->GetWorldMatrix());
 		}
 		else if (!m_HasWarnedCameraTransform)
 		{

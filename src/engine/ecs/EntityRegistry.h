@@ -101,17 +101,29 @@ public:
 	const CUtlVector<uint32>* GetChildren(uint32 hID) const
 		WREN_BIND_SINGLETON("getChildren(_)", s_pRegistry);
 	CMatrix4 GetWorldMatrix(uint32 hID) const;
+	void UpdateWorldMatrices(const CUtlVector<uint32>& entities);
+	void UpdateWorldMatrix(uint32 hID);
+	uint32 GetWorldFrame() const
+	{
+		return m_WorldFrameCounter;
+	}
+
 	CVector3 GetWorldPosition(uint32 hID) const
 		WREN_BIND_SINGLETON("getWorldPosition(_)", s_pRegistry);
 	CCamera* GetCameraComponent(uint32 hID);
 	CTransform* GetTransformComponent(uint32 hID);
 private:
+	void BeginWorldFrame();
+
 	CUtlMap<uint32, CFixedString> m_Names;
 	CUtlMap<uint32, CRefList<CEntityComponent> > m_Components;
 	CUtlMap<uint32, uint32> m_Parents;
 	CUtlMap<uint32, CUtlVector<uint32> > m_Children;
+	CUtlVector<CTransform*> m_WorldChainTransforms;
+	mutable CUtlVector<uint32> m_AncestorScratch;
 
 	uint32 m_NextID;
+	uint32 m_WorldFrameCounter;
 };
 
 #endif // ENTITY_REGISTRY_H
