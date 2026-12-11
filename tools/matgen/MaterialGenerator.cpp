@@ -10,8 +10,8 @@
 #include "renderer/material/MaterialData.h"
 #include "renderer/material/MaterialSerializer.h"
 #include "tools/common/FileIO.h"
+#include "tools/common/JSONUtils.h"
 #include "yyjson/yyjson.h"
-#include <float.h>
 #include <filesystem>
 #include <stdio.h>
 #include <string.h>
@@ -22,106 +22,6 @@ struct GenerateContext_t
 {
 	std::filesystem::path m_ContentRoot;
 };
-
-static bool Fail(CFixedString& outError, const char* pMessage)
-{
-	outError = pMessage;
-
-	return false;
-}
-
-static bool FailValue(
-	CFixedString& outError,
-	const char* pMessage,
-	const std::string& value)
-{
-	char buffer[512];
-	snprintf(buffer, sizeof(buffer), "%s '%s'", pMessage, value.c_str());
-	outError = buffer;
-
-	return false;
-}
-
-static bool HasDuplicateKeys(yyjson_val* pObject)
-{
-	std::vector<std::string> keys;
-	yyjson_obj_iter iter = yyjson_obj_iter_with(pObject);
-	yyjson_val* pKey;
-	while ((pKey = yyjson_obj_iter_next(&iter)))
-	{
-		const std::string key(yyjson_get_str(pKey), yyjson_get_len(pKey));
-		for (size_t i = 0; i < keys.size(); i++)
-		{
-			if (keys[i] == key)
-			{
-				return true;
-			}
-		}
-
-		keys.push_back(key);
-	}
-
-	return false;
-}
-
-static bool ConvertString(
-	yyjson_val* pValue,
-	const char* pDescription,
-	std::string& outText,
-	CFixedString& outError)
-{
-	if (!yyjson_is_str(pValue))
-	{
-		return FailValue(outError, "expected a string for", pDescription);
-	}
-
-	outText.assign(yyjson_get_str(pValue), yyjson_get_len(pValue));
-	if (outText.empty())
-	{
-		return FailValue(outError, "empty string for", pDescription);
-	}
-	if (outText.size() > size_t(s_MaterialMaxStringLength))
-	{
-		return FailValue(outError, "string too long for", pDescription);
-	}
-	if (outText.find('\0') != std::string::npos)
-	{
-		return FailValue(outError, "embedded NUL in", pDescription);
-	}
-
-	return true;
-}
-
-static bool ConvertNumber(yyjson_val* pValue, float32& outValue)
-{
-	if (!yyjson_is_num(pValue))
-	{
-		return false;
-	}
-
-	double value;
-	if (yyjson_is_real(pValue))
-	{
-		value = yyjson_get_real(pValue);
-	}
-	else if (yyjson_is_uint(pValue))
-	{
-		value = double(yyjson_get_uint(pValue));
-	}
-	else
-	{
-		value = double(yyjson_get_sint(pValue));
-	}
-
-	if (value != value || value > double(FLT_MAX) || value < -double(FLT_MAX))
-	{
-		return false;
-	}
-
-	outValue = float32(value);
-
-	return true;
-}
 
 static bool AddProperty(
 	MaterialData_t& outData,
@@ -248,7 +148,10 @@ static bool ValidateTexturePath(
 	}
 	if (!IsPathUnder(context.m_ContentRoot, resolved))
 	{
-		return FailValue(outError, "texture path is outside the content root", path);
+		return FailValue(
+			outError,
+			"texture path is outside the content root",
+			path);
 	}
 
 	return true;
@@ -291,25 +194,37 @@ static bool ParsePropertyMap(
 			}
 			if (!ConvertNumber(pValue, values[0]))
 			{
-				return FailValue(outError, "property is out of float range", name);
+				return FailValue(
+					outError,
+					"property is out of float range",
+					name);
 			}
 		}
 		else
 		{
 			if (!yyjson_is_arr(pValue) || yyjson_arr_size(pValue) != 4)
 			{
-				return FailValue(outError, "property is not four numbers", name);
+				return FailValue(
+					outError,
+					"property is not four numbers",
+					name);
 			}
 			for (int32 i = 0; i < 4; i++)
 			{
 				yyjson_val* pElement = yyjson_arr_get(pValue, size_t(i));
 				if (!yyjson_is_num(pElement))
 				{
-					return FailValue(outError, "property is not four numbers", name);
+					return FailValue(
+						outError,
+						"property is not four numbers",
+						name);
 				}
 				if (!ConvertNumber(pElement, values[i]))
 				{
-					return FailValue(outError, "property is out of float range", name);
+					return FailValue(
+						outError,
+						"property is out of float range",
+						name);
 				}
 			}
 		}
@@ -369,6 +284,8 @@ static bool ParseTextureMap(
 		if (!ConvertString(
 				yyjson_obj_iter_get_val(pKey),
 				"texture path",
+				size_t(s_MaterialMaxStringLength),
+				false,
 				path,
 				outError))
 		{
@@ -412,7 +329,13 @@ static bool ParseRoot(
 		if (key == "shader")
 		{
 			std::string shader;
-			if (!ConvertString(pValue, "shader", shader, outError))
+			if (!ConvertString(
+				pValue,
+				"shader",
+				size_t(s_MaterialMaxStringLength),
+				false,
+				shader,
+				outError))
 			{
 				return false;
 			}
@@ -423,7 +346,13 @@ static bool ParseRoot(
 		else if (key == "queue")
 		{
 			std::string queue;
-			if (!ConvertString(pValue, "queue", queue, outError))
+			if (!ConvertString(
+				pValue,
+				"queue",
+				size_t(s_MaterialMaxStringLength),
+				false,
+				queue,
+				outError))
 			{
 				return false;
 			}
@@ -538,28 +467,9 @@ bool CMaterialGenerator::Generate(
 	}
 
 	CUtlVector<uint8> bytes;
-	if (!ReadFile(pPath, bytes))
+	yyjson_doc* pDocument = CF_NULL;
+	if (!ReadJsonFile(pPath, bytes, pDocument, outError))
 	{
-		return Fail(outError, "failed to read file");
-	}
-
-	yyjson_read_err readError;
-	yyjson_doc* pDocument = yyjson_read_opts(
-		reinterpret_cast<char*>(bytes.Base()),
-		size_t(bytes.Count()),
-		YYJSON_READ_NOFLAG,
-		CF_NULL,
-		&readError);
-	if (!pDocument)
-	{
-		char buffer[512];
-		snprintf(
-			buffer,
-			sizeof(buffer),
-			"invalid JSON: %s",
-			readError.msg ? readError.msg : "parse failed");
-		outError = buffer;
-
 		return false;
 	}
 

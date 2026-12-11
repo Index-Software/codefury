@@ -45,6 +45,7 @@ ASSET_TYPE_BY_SUFFIX = {
     ".dds": ASSET_TYPE_TEXTURE,
 }
 GUID_PATTERN = re.compile(r"[0-9a-f]{32}")
+SCENE_SOURCE_SUFFIX = ".scene.json"
 
 
 def _make_source_ignore(
@@ -58,6 +59,9 @@ def _make_source_ignore(
             if not path.is_file():
                 continue
             if path.name.lower().endswith(".meta.json"):
+                ignored.add(name)
+                continue
+            if path.name.lower().endswith(SCENE_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
             if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
@@ -109,6 +113,36 @@ def _get_asset_type(path: Path) -> int | None:
     return ASSET_TYPE_BY_SUFFIX.get(path.suffix.lower())
 
 
+def _get_runtime_path(asset_type: int, relative_path: str) -> str:
+    lower_path = relative_path.lower()
+    if asset_type == ASSET_TYPE_MODEL:
+        if lower_path.endswith(".glb"):
+            return "assets/" + relative_path[:-4] + ".mdl"
+
+        if lower_path.endswith(".gltf"):
+            return "assets/" + relative_path[:-5] + ".mdl"
+    elif asset_type == ASSET_TYPE_MATERIAL:
+        if lower_path.endswith(MATERIAL_SOURCE_SUFFIX):
+            return (
+                "assets/"
+                + relative_path[: -len(MATERIAL_SOURCE_SUFFIX)]
+                + ".mat"
+            )
+
+    return "assets/" + relative_path
+
+
+def _parse_guid(value: object) -> bytes | None:
+    if (
+        not isinstance(value, str)
+        or GUID_PATTERN.fullmatch(value) is None
+        or value == "0" * 32
+    ):
+        return None
+
+    return bytes.fromhex(value)
+
+
 def _read_or_create_guid(path: Path) -> bytes | None:
     sidecar = path.with_name(path.name + ".meta.json")
     if sidecar.is_file():
@@ -119,15 +153,15 @@ def _read_or_create_guid(path: Path) -> bytes | None:
 
             return None
 
-        guid = document.get("guid") if isinstance(document, dict) else None
-        if (
-            not isinstance(guid, str)
-            or GUID_PATTERN.fullmatch(guid) is None
-            or guid == "0" * 32
-        ):
+        guid = _parse_guid(
+            document.get("guid") if isinstance(document, dict) else None
+        )
+        if guid is None:
             print(f"[ERROR] Invalid guid in asset sidecar {sidecar}")
 
             return None
+
+        return guid
     else:
         guid = uuid.uuid4().hex
         try:
@@ -278,17 +312,19 @@ class BuildContent:
 
                 seen[guid] = path
                 relative = path.relative_to(directory).as_posix()
-                entries.append((guid, asset_type, f"assets/{relative}"))
+                entries.append(
+                    (guid, asset_type, _get_runtime_path(asset_type, relative))
+                )
 
         entries.sort(key=lambda entry: entry[0])
         data = bytearray(ASSET_DATABASE_MAGIC)
         data += struct.pack("<II", ASSET_DATABASE_VERSION, len(entries))
-        for guid, asset_type, source_path in entries:
-            path_bytes = source_path.encode("utf-8")
+        for guid, asset_type, asset_path in entries:
+            path_bytes = asset_path.encode("utf-8")
             if not 1 <= len(path_bytes) <= 1023:
                 print(
                     f"[ERROR] Invalid asset path length "
-                    f"{len(path_bytes)} bytes: {source_path}"
+                    f"{len(path_bytes)} bytes: {asset_path}"
                 )
 
                 return False

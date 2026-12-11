@@ -7,7 +7,55 @@
 //===----------------------------------------------------------------------===//
 
 #include "Camera.h"
+#include "scene/SceneComponentRegistry.h"
 #include <math.h>
+
+SCENE_REGISTER_COMPONENT(CCamera);
+
+template<>
+struct ScenePropertyTraits_t<AntialiasingMode_t::Enum> :
+	ScenePropertyRange_t<
+		AntialiasingMode_t::None,
+		AntialiasingMode_t::SubpixelMorphologicalAntialiasing>
+{
+	static bool From(
+		const SceneValue_t& value,
+		AntialiasingMode_t::Enum& outValue)
+	{
+		if (value.m_Type != SceneValueType_t::Int ||
+			value.m_Int < Min ||
+			value.m_Int > Max)
+		{
+			return false;
+		}
+
+		outValue = static_cast<AntialiasingMode_t::Enum>(value.m_Int);
+
+		return true;
+	}
+};
+
+void CCamera::RegisterSchema()
+{
+	const SceneComponentProperty_t properties[] =
+	{
+		SceneComponentProperty_t(
+			"backgroundColor",
+			&CCamera::m_BackgroundColor),
+		SceneComponentProperty_t("position", &CCamera::m_Position),
+		SceneComponentProperty_t("target", &CCamera::m_Target),
+		SceneComponentProperty_t("up", &CCamera::m_Up),
+		SceneComponentProperty_t("fov", &CCamera::m_FOV),
+		SceneComponentProperty_t("aspect", &CCamera::m_Aspect),
+		SceneComponentProperty_t("nearPlane", &CCamera::m_NearPlane),
+		SceneComponentProperty_t("farPlane", &CCamera::m_FarPlane),
+		SceneComponentProperty_t(
+			"msaaSampleCount",
+			&CCamera::m_MSAASampleCount),
+		SceneComponentProperty_t("antialiasing", &CCamera::m_Antialiasing),
+	};
+	CSceneComponentRegistry::Register<CCamera>("Camera", properties);
+}
 
 void CCamera::SetPerspective(
 	float32 fov,

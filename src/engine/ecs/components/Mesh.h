@@ -15,6 +15,7 @@
 #include "WrenBind.h"
 #include "renderer/model/Model.h"
 #include "renderer/material/Material.h"
+#include "utils/AssetDatabase.h"
 #include "utils/UtlVector.h"
 #include "mathsfury/Vector3.h"
 
@@ -38,10 +39,14 @@ public:
 	CMesh(const CMesh&);
 	CMesh& operator=(const CMesh&);
 
+	static void RegisterSchema();
+
 	virtual const char* TypeName() const CF_OVERRIDE
 	{
 		return "CMesh";
 	}
+
+	virtual void OnSceneLoaded() CF_OVERRIDE;
 
 	void SetData(CModel* pData);
 
@@ -117,7 +122,9 @@ private:
 	static const CUtlVector<SubMesh_t> s_EmptySubMeshes;
 	static const CVector3 s_ZeroVector;
 
+	AssetGUID_t m_ModelGUID;
 	CRefList<CMaterial> m_Materials;
+	CUtlVector<AssetGUID_t> m_MaterialGUIDs;
 	CRef<CModel> m_pData;
 };
 

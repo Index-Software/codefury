@@ -22,6 +22,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(ENGINE_SRCS
 	src/engine/scene/Scene.cpp
+	src/engine/scene/SceneSerializer.cpp
+	src/engine/scene/SceneData.cpp
+	src/engine/scene/SceneComponentRegistry.cpp
 	src/engine/renderer/RenderQueue.cpp
 	src/engine/config/ConfigVar.cpp
 	src/engine/config/ConCommand.cpp
@@ -31,6 +34,8 @@ set(ENGINE_SRCS
 	src/engine/ecs/Entity.cpp
 	src/engine/ecs/components/Mesh.cpp
 	src/engine/ecs/components/Camera.cpp
+	src/engine/ecs/components/Transform.cpp
+	src/engine/ecs/components/Light.cpp
 	src/engine/input/InputManager.cpp
 	src/engine/input/InputActions.cpp
 	src/engine/input/controllers/FreeCamera.cpp
@@ -290,7 +295,7 @@ if(BUILD_PS3)
 	)
 
 	add_executable(codefury src/app/Main.cpp src/app/Engine.cpp)
-	target_link_libraries(codefury engine)
+	target_link_libraries(codefury PRIVATE -Wl,--whole-archive engine -Wl,--no-whole-archive)
 
 	set_target_properties(codefury PROPERTIES
 		SUFFIX ".elf"
@@ -375,7 +380,7 @@ else()
 	target_link_directories(engine PUBLIC ${GLFW3_LIBRARY_DIRS})
 
 	add_executable(codefury src/app/Main.cpp src/app/Engine.cpp)
-	target_link_libraries(codefury engine)
+	target_link_libraries(codefury PRIVATE -Wl,--whole-archive engine -Wl,--no-whole-archive)
 
 	add_custom_target(content ALL
 		COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/build_content.py

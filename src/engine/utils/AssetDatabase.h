@@ -52,6 +52,64 @@ struct AssetGUID_t
 
 		return false;
 	}
+
+	void WriteHex(char* pBuffer) const
+	{
+		static const char s_HexDigits[] = "0123456789abcdef";
+
+		for (int32 i = 0; i < int32(sizeof(m_Data)); i++)
+		{
+			pBuffer[i * 2] = s_HexDigits[m_Data[i] >> 4];
+			pBuffer[i * 2 + 1] = s_HexDigits[m_Data[i] & 0x0f];
+		}
+
+		pBuffer[32] = 0;
+	}
+
+	bool ReadHex(const char* pHex)
+	{
+		if (!pHex)
+		{
+			return false;
+		}
+
+		uint8 parsed[16];
+		for (int32 i = 0; i < 32; i++)
+		{
+			const char character = pHex[i];
+			int32 nibble;
+			if (character >= '0' && character <= '9')
+			{
+				nibble = character - '0';
+			}
+			else if (character >= 'a' && character <= 'f')
+			{
+				nibble = character - 'a' + 10;
+			}
+			else
+			{
+				return false;
+			}
+
+			if (i % 2 == 0)
+			{
+				parsed[i / 2] = uint8(nibble << 4);
+			}
+			else
+			{
+				parsed[i / 2] = uint8(parsed[i / 2] | nibble);
+			}
+		}
+
+		if (pHex[32] != 0)
+		{
+			return false;
+		}
+
+		memcpy(m_Data, parsed, sizeof(m_Data));
+
+		return true;
+	}
 };
 
 struct AssetEntry_t

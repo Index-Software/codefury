@@ -14,8 +14,9 @@ from generate_ibl import is_outdated
 MODEL_SUFFIXES = (".glb", ".gltf")
 TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
 MATERIAL_SOURCE_SUFFIX = ".mat.json"
+SCENE_SOURCE_SUFFIX = ".scene.json"
 ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
-OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat")
+OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene")
 ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
@@ -42,6 +43,8 @@ class GenerateAssets:
         self._ibl_dir: Path = self._engine_dir / "renderer" / "ibl"
         self._mdlgen_dir: Path = project_root / "tools" / "mdlgen"
         self._matgen_dir: Path = project_root / "tools" / "matgen"
+        self._scenegen_dir: Path = project_root / "tools" / "scenegen"
+        self._scene_dir: Path = self._engine_dir / "scene"
         self._texgen_dir: Path = project_root / "tools" / "texgen"
         self._meshoptimizer_dir: Path = (
             project_root / "thirdparty" / "meshoptimizer" / "src"
@@ -57,6 +60,7 @@ class GenerateAssets:
         self._yyjson_dir: Path = project_root / "thirdparty" / "yyjson"
         self._mdlgen_path: Path = project_root / "build" / "tools" / "mdlgen"
         self._matgen_path: Path = project_root / "build" / "tools" / "matgen"
+        self._scenegen_path: Path = project_root / "build" / "tools" / "scenegen"
         self._texgen_path: Path = project_root / "build" / "tools" / "texgen"
         self._output_owners: dict[Path, tuple[Path, Path]] = {}
 
@@ -112,6 +116,7 @@ class GenerateAssets:
             self._material_dir / "MaterialData.h",
             self._material_dir / "MaterialSerializer.h",
             self._engine_dir / "renderer" / "RenderQueue.h",
+            self._common_dir / "JSONUtils.h",
             self._yyjson_dir / "yyjson.h",
             self._project_root / "thirdparty" / "wrenbind" / "include" / "WrenBind.h",
             *self._get_support_inputs(),
@@ -120,6 +125,36 @@ class GenerateAssets:
     @staticmethod
     def _is_material_source(path: Path) -> bool:
         return path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX)
+
+    @staticmethod
+    def _is_scene_source(path: Path) -> bool:
+        return path.name.lower().endswith(SCENE_SOURCE_SUFFIX)
+
+    def _get_scenegen_sources(self) -> list[Path]:
+        return [
+            *sorted(self._scenegen_dir.glob("*.cpp")),
+            self._scene_dir / "SceneSerializer.cpp",
+            self._scene_dir / "SceneData.cpp",
+            self._yyjson_dir / "yyjson.c",
+            *self._get_support_sources(),
+        ]
+
+    def _get_scenegen_inputs(self) -> list[Path]:
+        return [
+            *self._get_scenegen_sources(),
+            *sorted(self._scenegen_dir.glob("*.h")),
+            self._common_dir / "FileIO.h",
+            self._common_dir / "JSONUtils.h",
+            self._scene_dir / "SceneSerializer.h",
+            self._scene_dir / "SceneData.h",
+            self._scene_dir / "SceneValue.h",
+            self._engine_dir / "utils" / "AssetDatabase.h",
+            self._engine_dir / "utils" / "ByteStream.h",
+            self._gcmgl_utils_dir / "FixedString.h",
+            self._gcmgl_utils_dir / "UtlVector.h",
+            self._yyjson_dir / "yyjson.h",
+            *self._get_support_inputs(),
+        ]
 
     def _get_texgen_sources(self) -> list[Path]:
         return [
@@ -301,6 +336,8 @@ class GenerateAssets:
     def _get_output_path(relative: Path, dst_dir: Path) -> Path:
         if GenerateAssets._is_material_source(relative):
             return dst_dir / relative.with_suffix("").with_suffix(".mat")
+        if GenerateAssets._is_scene_source(relative):
+            return dst_dir / relative.with_suffix("").with_suffix(".scene")
         if relative.suffix.lower() in MODEL_SUFFIXES:
             return dst_dir / relative.with_suffix(".mdl")
 
@@ -317,6 +354,7 @@ class GenerateAssets:
             if not source.is_file() or not (
                 source.suffix.lower() in MODEL_SUFFIXES + TEXTURE_SUFFIXES
                 or self._is_material_source(source)
+                or self._is_scene_source(source)
             ):
                 continue
 
@@ -421,7 +459,11 @@ class GenerateAssets:
             return False
 
         for source, relative, output in planned:
-            if self._is_material_source(source):
+            if self._is_scene_source(source):
+                tool_path = self._scenegen_path
+                extra_arguments = []
+                inputs = [source, self._scenegen_path]
+            elif self._is_material_source(source):
                 tool_path = self._matgen_path
                 extra_arguments = [f"--content-root={src_dir}"]
                 inputs = self._get_material_inputs(source, src_dir)
@@ -492,6 +534,12 @@ class GenerateAssets:
                 self._texgen_path,
                 self._get_texgen_sources(),
                 self._get_texgen_inputs(),
+            ),
+            (
+                "scenegen",
+                self._scenegen_path,
+                self._get_scenegen_sources(),
+                self._get_scenegen_inputs(),
             ),
         )
         for name, tool_path, sources, inputs in tools:

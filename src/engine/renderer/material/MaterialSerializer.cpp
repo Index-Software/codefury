@@ -8,8 +8,8 @@
 
 #include "renderer/material/MaterialSerializer.h"
 #include "renderer/material/MaterialData.h"
+#include "renderer/model/ModelData.h"
 #include "utils/ByteStream.h"
-#include <float.h>
 #include <string.h>
 
 static const int32 s_MaterialHeaderSize = 10;
@@ -18,11 +18,6 @@ static const uint32 s_FileMagic =
 	(uint32('A') << 8) |
 	(uint32('T') << 16) |
 	(uint32('L') << 24);
-
-static bool IsFiniteValue(float32 value)
-{
-	return value == value && value <= FLT_MAX && value >= -FLT_MAX;
-}
 
 static bool IsValidString(const CFixedString& value)
 {
@@ -70,7 +65,7 @@ static bool IsValidProperty(const MaterialPropertyData_t& property)
 
 	for (int32 i = 0; i < 4; i++)
 	{
-		if (!IsFiniteValue(property.m_Value[i]))
+		if (!IsFinite(property.m_Value[i]))
 		{
 			return false;
 		}

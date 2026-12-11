@@ -50,6 +50,8 @@ public:
 	{
 	}
 
+	static void RegisterSchema();
+
 	virtual const char* TypeName() const CF_OVERRIDE
 	{
 		return "CLight";

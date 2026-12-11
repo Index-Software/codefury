@@ -12,11 +12,17 @@
 static const int32 s_MaxLines = 256;
 
 static ConsoleLine_t s_Lines[s_MaxLines];
-static CThreadMutex s_Mutex;
 static ConsoleLine_t s_PendingLine;
 static int32 s_PendingLength = 0;
 static int32 s_LineCount = 0;
 static int32 s_NextLine = 0;
+
+static CThreadMutex& Mutex()
+{
+	static CThreadMutex s_Mutex;
+
+	return s_Mutex;
+}
 
 static void CommitLine()
 {
@@ -38,7 +44,7 @@ static void CommitLine()
 
 void CConsoleLog::Add(ConsoleLevel_t::Enum level, const char* pText)
 {
-	CThreadAutoLock lock(s_Mutex);
+	CThreadAutoLock lock(Mutex());
 
 	for (; *pText; pText++)
 	{
@@ -60,7 +66,7 @@ void CConsoleLog::Add(ConsoleLevel_t::Enum level, const char* pText)
 
 void CConsoleLog::Clear()
 {
-	CThreadAutoLock lock(s_Mutex);
+	CThreadAutoLock lock(Mutex());
 
 	s_LineCount = 0;
 	s_PendingLength = 0;
@@ -68,14 +74,14 @@ void CConsoleLog::Clear()
 
 int32 CConsoleLog::GetLineCount()
 {
-	CThreadAutoLock lock(s_Mutex);
+	CThreadAutoLock lock(Mutex());
 
 	return s_LineCount;
 }
 
 bool CConsoleLog::GetLine(int32 age, ConsoleLine_t& outLine)
 {
-	CThreadAutoLock lock(s_Mutex);
+	CThreadAutoLock lock(Mutex());
 
 	if (age < 0 || age >= s_LineCount)
 	{

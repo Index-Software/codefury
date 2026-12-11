@@ -7,6 +7,8 @@
 //===----------------------------------------------------------------------===//
 
 #include "Scene.h"
+#include "scene/SceneComponentRegistry.h"
+#include "scene/SceneSerializer.h"
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Mesh.h"
 #include "ecs/components/Transform.h"
@@ -14,7 +16,118 @@
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
 #include "renderer/material/Material.h"
+#include "renderer/shader/Shader.h"
+#include "renderer/texture/TextureCache.h"
 #include "renderer/RenderQueue.h"
+#include "utils/AssetDatabase.h"
+#include "utils/Utils.h"
+#include "dbg.h"
+
+static CRef<CSkybox> CreateSkybox(const AssetGUID_t& guid)
+{
+	const AssetEntry_t* entry = CAssetDatabase::FindByGUID(guid);
+	if (!entry || entry->m_Type != AssetType_t::Texture)
+	{
+		char guidBuffer[33];
+		guid.WriteHex(guidBuffer);
+		Warning("[CScene] Failed to resolve skybox asset %s\n", guidBuffer);
+
+		return CRef<CSkybox>();
+	}
+
+	IRenderer* pRenderer = CWrenBindSingleton<IRenderer>::s_pInstance;
+	if (!pRenderer)
+	{
+		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
+
+		return CRef<CSkybox>();
+	}
+
+	CRef<CShader> shader = CRef<CShader>::Create(pRenderer);
+	if (!shader.IsValid() ||
+		!shader->CreateFromSource("skybox/SkyboxCubemap"))
+	{
+		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
+
+		return CRef<CSkybox>();
+	}
+
+	shader->SetType(ShaderType_t::Skybox);
+
+	CRef<CTexture> texture = CTextureCache::LoadFromFile(
+		pRenderer,
+		entry->m_Path.c_str());
+	if (!texture.IsValid())
+	{
+		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
+
+		return CRef<CSkybox>();
+	}
+
+	shader->AddTexture(texture.Get(), 0);
+
+	CRef<CMaterial> material = CRef<CMaterial>::Create(pRenderer);
+	if (!material.IsValid())
+	{
+		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
+
+		return CRef<CSkybox>();
+	}
+
+	material->SetShader(shader.Get());
+
+	CRef<CSkybox> skybox = CRef<CSkybox>::Create(pRenderer);
+	if (!skybox.IsValid() || !skybox->Init() ||
+		!skybox->SetMaterial(material.Get()))
+	{
+		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
+
+		return CRef<CSkybox>();
+	}
+
+	return skybox;
+}
+
+static void ApplyComponentProperties(
+	CEntityComponent* pComponent,
+	const SceneComponentType_t& type,
+	const SceneComponentData_t& componentData,
+	const char* pEntityName)
+{
+	for (int32 p = 0; p < componentData.m_Properties.Count(); p++)
+	{
+		const ScenePropertyData_t& propertyData =
+			componentData.m_Properties[p];
+		const SceneComponentProperty_t* pProperty =
+			CSceneComponentRegistry::FindProperty(
+				type,
+				propertyData.m_Name.c_str());
+		if (!pProperty)
+		{
+			Warning(
+				"[CScene] Unknown property %s of "
+				"component %s for entity %s\n",
+				propertyData.m_Name.c_str(),
+				componentData.m_TypeName.c_str(),
+				pEntityName);
+
+			continue;
+		}
+
+		if (!CSceneComponentRegistry::ApplyProperty(
+				pComponent,
+				*pProperty,
+				propertyData.m_Value))
+		{
+			Warning(
+				"[CScene] Failed to apply property %s of "
+				"component %s for entity %s\n",
+				propertyData.m_Name.c_str(),
+				componentData.m_TypeName.c_str(),
+				pEntityName);
+		}
+	}
+}
 
 void CScene::AddEntity(uint32 hID)
 {
@@ -53,6 +166,121 @@ void CScene::Clear()
 bool CScene::Contains(uint32 hID) const
 {
 	return m_Entities.Find(hID) != -1;
+}
+
+bool CScene::LoadScene(const char* pPath)
+{
+	if (!pPath)
+	{
+		Warning("[CScene] Failed to load scene\n");
+
+		return false;
+	}
+
+	const CUtlVector<uint8> bytes = CUtils::ReadBinaryFile(
+		CFixedString(pPath));
+	SceneData_t sceneData;
+	if (!CSceneSerializer::Deserialize(bytes, sceneData))
+	{
+		Warning("[CScene] Failed to load scene %s\n", pPath);
+
+		return false;
+	}
+
+	if (!m_pRegistry)
+	{
+		Warning("[CScene] Failed to load scene %s\n", pPath);
+
+		return false;
+	}
+
+	Clear();
+	m_hMainCamera = 0;
+	SetSkybox(CF_NULL);
+
+	CUtlVector<uint32> entityIDs;
+	entityIDs.SetCount(sceneData.m_Entities.Count());
+
+	for (int32 i = 0; i < sceneData.m_Entities.Count(); i++)
+	{
+		const SceneEntityData_t& entityData = sceneData.m_Entities[i];
+		CEntity entity = m_pRegistry->CreateEntity();
+		const uint32 hID = entity.GetID();
+		entityIDs[i] = hID;
+		m_pRegistry->SetEntityName(hID, entityData.m_Name.c_str());
+		AddEntity(hID);
+
+		for (int32 c = 0; c < entityData.m_Components.Count(); c++)
+		{
+			const SceneComponentData_t& componentData =
+				entityData.m_Components[c];
+			const SceneComponentType_t* pType =
+				CSceneComponentRegistry::FindType(
+					componentData.m_TypeName.c_str());
+			if (!pType)
+			{
+				Warning(
+					"[CScene] Unknown component type %s for entity %s\n",
+					componentData.m_TypeName.c_str(),
+					entityData.m_Name.c_str());
+
+				continue;
+			}
+
+			CRef<CEntityComponent> component;
+			if (pType->m_Factory)
+			{
+				component = pType->m_Factory();
+			}
+
+			if (!component.IsValid())
+			{
+				Warning(
+					"[CScene] Failed to create component %s "
+					"for entity %s\n",
+					componentData.m_TypeName.c_str(),
+					entityData.m_Name.c_str());
+
+				continue;
+			}
+
+			ApplyComponentProperties(
+				component.Get(),
+				*pType,
+				componentData,
+				entityData.m_Name.c_str());
+
+			m_pRegistry->AddComponent(hID, component.Get());
+			component->OnSceneLoaded();
+		}
+	}
+
+	for (int32 i = 0; i < sceneData.m_Entities.Count(); i++)
+	{
+		const int32 parentIndex = sceneData.m_Entities[i].m_ParentIndex;
+		if (parentIndex < 0)
+		{
+			continue;
+		}
+
+		const uint32 hParentID = entityIDs[parentIndex];
+		m_pRegistry->SetParent(entityIDs[i], hParentID);
+		if (m_pRegistry->GetParent(entityIDs[i]) != hParentID)
+		{
+			Warning(
+				"[CScene] Failed to set parent for entity %s\n",
+				sceneData.m_Entities[i].m_Name.c_str());
+		}
+	}
+
+	if (sceneData.m_SkyboxGUID.IsValid())
+	{
+		CRef<CSkybox> skybox = CreateSkybox(sceneData.m_SkyboxGUID);
+
+		SetSkybox(skybox.IsValid() ? skybox.Get() : CF_NULL);
+	}
+
+	return true;
 }
 
 void CScene::SetSkybox(CSkybox* pSkybox)

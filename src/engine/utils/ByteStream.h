@@ -69,6 +69,19 @@ struct ByteReader_t
 		return true;
 	}
 
+	bool ReadInt32(int32& outValue)
+	{
+		uint32 bits;
+		if (!ReadUint32(bits))
+		{
+			return false;
+		}
+
+		outValue = static_cast<int32>(bits);
+
+		return true;
+	}
+
 	bool ReadFloat32(float32& outValue)
 	{
 		uint32 bits;

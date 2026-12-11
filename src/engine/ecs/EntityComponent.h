@@ -31,6 +31,10 @@ public:
 	{
 		return strcmp(TypeName(), pTypeName) == 0;
 	}
+
+	virtual void OnSceneLoaded()
+	{
+	}
 };
 
 #endif // ENTITY_COMPONENT_H

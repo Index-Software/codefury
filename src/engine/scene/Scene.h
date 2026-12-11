@@ -47,6 +47,8 @@ public:
 	void Clear() WREN_BIND_SINGLETON("clear()", s_pScene);
 	bool Contains(uint32 hID) const
 		WREN_BIND_SINGLETON("contains(_)", s_pScene);
+	bool LoadScene(const char* pPath)
+		WREN_BIND_SINGLETON("loadScene(_)", s_pScene);
 
 	void SetSkybox(CSkybox* pSkybox)
 		WREN_BIND_SINGLETON("setSkybox(_)", s_pScene);

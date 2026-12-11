@@ -737,6 +737,11 @@ static void WrenBindForward_CScene_contains_1param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<CScene>::s_pInstance->Contains(static_cast<uint32>(wrenGetSlotDouble(pVM, 1))));
 }
 
+static void WrenBindForward_CScene_loadScene_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<CScene>::s_pInstance->LoadScene(wrenGetSlotString(pVM, 1)));
+}
+
 static void WrenBindForward_CScene_setSkybox_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2241,6 +2246,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "removeEntity(_)", WrenBindForward_CScene_removeEntity_1param, true),
 	BIND("CScene", "clear()", WrenBindForward_CScene_clear_0param, true),
 	BIND("CScene", "contains(_)", WrenBindForward_CScene_contains_1param, true),
+	BIND("CScene", "loadScene(_)", WrenBindForward_CScene_loadScene_1param, true),
 	BIND("CScene", "setSkybox(_)", WrenBindForward_CScene_setSkybox_1param, true),
 	BIND("CScene", "getSkybox", WrenBindForward_CScene_getSkybox_0param, true),
 	BIND("CScene", "setMainCamera(_)", WrenBindForward_CScene_setMainCamera_1param, true),
