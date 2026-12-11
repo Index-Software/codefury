@@ -165,22 +165,28 @@ static bool ReadString(ByteReader_t& reader, CFixedString& outString)
 		return false;
 	}
 
-	char buffer[s_MaterialMaxStringLength + 1];
-	if (!reader.ReadBytes(buffer, int32(length)))
+	if (!reader.CanRead(int32(length)))
 	{
 		return false;
 	}
 
-	buffer[length] = 0;
+	const char* pString =
+		reinterpret_cast<const char*>(
+			reader.m_pData + reader.m_Offset);
 	for (int32 i = 0; i < int32(length); i++)
 	{
-		if (buffer[i] == 0)
+		if (pString[i] == 0)
 		{
 			return false;
 		}
 	}
 
-	outString = buffer;
+	if (!reader.Seek(reader.m_Offset + int32(length)))
+	{
+		return false;
+	}
+
+	outString.Assign(pString, size_t(length));
 
 	return true;
 }

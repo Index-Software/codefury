@@ -150,9 +150,6 @@ bool CAssetDatabase::Load(const char* pPath)
 			continue;
 		}
 
-		char pathBuffer[s_MaxAssetPathLength];
-		memcpy(pathBuffer, pPathData, size_t(pathLength));
-		pathBuffer[pathLength] = 0;
 		bool isValidPath = true;
 		for (int32 j = 0; j < int32(pathLength); j++)
 		{
@@ -177,7 +174,7 @@ bool CAssetDatabase::Load(const char* pPath)
 		}
 
 		entry.m_Type = AssetType_t::Enum(type);
-		entry.m_Path = pathBuffer;
+		entry.m_Path.Assign(pPathData, size_t(pathLength));
 
 		bool hasDuplicateGUID = false;
 		int32 insertIndex = entries.Count();

@@ -66,23 +66,23 @@ static bool ReadString16(
 		return false;
 	}
 
-	CUtlVector<char> buffer;
-	buffer.SetCount(int32(length) + 1);
-	if (!reader.ReadBytes(buffer.Base(), int32(length)))
-	{
-		return false;
-	}
-
+	const char* pString =
+		reinterpret_cast<const char*>(
+			reader.m_pData + reader.m_Offset);
 	for (int32 i = 0; i < int32(length); i++)
 	{
-		if (buffer[i] == 0)
+		if (pString[i] == 0)
 		{
 			return false;
 		}
 	}
 
-	buffer[length] = 0;
-	outString = buffer.Base();
+	if (!reader.Seek(reader.m_Offset + int32(length)))
+	{
+		return false;
+	}
+
+	outString.Assign(pString, size_t(length));
 
 	return true;
 }
