@@ -22,6 +22,9 @@ struct VertexInput_t
 struct VertexOutput_t
 {
     float4 position : SV_Position;
+#ifdef CF_SHADOW_CUTOUT
+    [vk::location(0)] float2 texCoord : TEXCOORD0;
+#endif // CF_SHADOW_CUTOUT
 };
 
 [shader("vertex")]
@@ -31,12 +34,35 @@ VertexOutput_t vertMain(VertexInput_t input)
 
     float3 worldPos = mul(float4(input.position, 1.0), g_Model).xyz;
     output.position = mul(float4(worldPos, 1.0), g_LightSpaceMatrix);
+#ifdef CF_SHADOW_CUTOUT
+    output.texCoord = input.texCoord;
+#endif // CF_SHADOW_CUTOUT
 
     return output;
 }
 
+#ifdef CF_SHADOW_CUTOUT
+[vk::binding(6, 0)] cbuffer CutoffParams
+{
+    float Cutoff;
+};
+[vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
+#endif // CF_SHADOW_CUTOUT
+
 [shader("fragment")]
 float4 fragMain(VertexOutput_t input) : SV_Target
 {
+#ifdef CF_SHADOW_CUTOUT
+    float cutoff = Cutoff;
+    if (cutoff == 0.0)
+    {
+        cutoff = 0.5;
+    }
+    if (AlbedoMap.Sample(input.texCoord).a < cutoff)
+    {
+        discard;
+    }
+#endif // CF_SHADOW_CUTOUT
+
     return float4(1.0, 1.0, 1.0, 1.0);
 }

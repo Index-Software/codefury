@@ -17,6 +17,9 @@ struct VertexInput_t
 struct VertexOutput_t
 {
     float4 position : POSITION;
+#ifdef CF_SHADOW_CUTOUT
+    float2 texCoord : TEXCOORD0;
+#endif // CF_SHADOW_CUTOUT
 };
 
 VertexOutput_t main(
@@ -33,6 +36,9 @@ VertexOutput_t main(
 
     float3 worldPos = mul(g_Model, float4(position, 1.0)).xyz;
     output.position = mul(g_LightSpaceMatrix, float4(worldPos, 1.0));
+#ifdef CF_SHADOW_CUTOUT
+    output.texCoord = texCoord;
+#endif // CF_SHADOW_CUTOUT
 
     return output;
 }

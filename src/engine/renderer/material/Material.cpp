@@ -241,6 +241,18 @@ void CMaterial::SetVector(const char* pName, const CVector4& value)
 	m_Properties.Insert(CFixedString(pName), prop);
 }
 
+float32 CMaterial::GetFloat(const char* pName, float32 defaultValue) const
+{
+	const int32 index = m_Properties.Find(CFixedString(pName));
+	if (index == m_Properties.InvalidIndex() ||
+		m_Properties.Element(index).m_Type != MaterialProperty_t::Float)
+	{
+		return defaultValue;
+	}
+
+	return m_Properties.Element(index).m_Value.m_X;
+}
+
 void CMaterial::FlushProperties() const
 {
 	for (int32 i = m_Properties.FirstInorder();

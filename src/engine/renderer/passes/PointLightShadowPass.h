@@ -28,11 +28,19 @@ private:
 	{
 		CMatrix4 m_Model;
 		CMesh* m_pMesh;
+		CMaterial* m_pMaterial;
+		CTexture* m_pTexture;
+		float32 m_Cutoff;
+		CullMode_t::Enum m_CullMode;
 		int32 m_SubMeshIndex;
 
 		ShadowCaster_t() :
 			m_Model(1.0f),
 			m_pMesh(CF_NULL),
+			m_pMaterial(CF_NULL),
+			m_pTexture(CF_NULL),
+			m_Cutoff(0.5f),
+			m_CullMode(CullMode_t::Back),
 			m_SubMeshIndex(-1)
 		{
 		}

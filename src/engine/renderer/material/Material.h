@@ -75,6 +75,7 @@ public:
 	void SetVector(
 		const char* pName,
 		const CVector4& value) WREN_BIND("setVector(_,_)");
+	float32 GetFloat(const char* pName, float32 defaultValue) const;
 	void FlushProperties() const WREN_BIND("flushProperties()");
 
 	const CUtlMap<CFixedString, MaterialProperty_t>& GetProperties() const

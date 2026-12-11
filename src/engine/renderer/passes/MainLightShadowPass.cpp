@@ -154,7 +154,7 @@ void CMainLightShadowPass::Render(
 		{
 			RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
 			if (queueEntry.m_QueueID == RenderQueue_t::Background ||
-				queueEntry.m_QueueID >= RenderQueue_t::Cutoff)
+				queueEntry.m_QueueID >= RenderQueue_t::Transparent)
 			{
 				continue;
 			}
@@ -169,12 +169,17 @@ void CMainLightShadowPass::Render(
 			for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
 			{
 				const RenderItem_t& renderItem = queueEntry.m_Items[j];
+				CMaterial* pMaterial = ::GetMaterialForRenderItem(
+					renderItem,
+					*context.m_pRenderer);
+
 				::DrawRenderItem(
 					renderItem,
 					*context.m_pRenderer,
 					*context.m_pConstantBuffers,
 					context.m_LightSpaceMatrix,
-					context.m_pShadowResources->GetCastMaterial());
+					context.m_pShadowResources->GetCastMaterialFor(
+						pMaterial));
 			}
 		}
 	}

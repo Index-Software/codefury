@@ -6,13 +6,40 @@
 //
 //===----------------------------------------------------------------------===//
 
+#ifdef CF_SHADOW_CUTOUT
+struct FragmentInput_t
+{
+    float2 texCoord : TEXCOORD0;
+};
+#endif // CF_SHADOW_CUTOUT
+
 struct FragmentOutput_t
 {
     float4 color : COLOR;
 };
 
-FragmentOutput_t main()
+#ifdef CF_SHADOW_CUTOUT
+uniform sampler2D AlbedoMap : TEXUNIT0;
+#endif // CF_SHADOW_CUTOUT
+
+FragmentOutput_t main(
+#ifdef CF_SHADOW_CUTOUT
+    FragmentInput_t input,
+    uniform float Cutoff
+#endif // CF_SHADOW_CUTOUT
+)
 {
+#ifdef CF_SHADOW_CUTOUT
+    float cutoff = Cutoff;
+    if (cutoff == 0.0)
+    {
+        cutoff = 0.5;
+    }
+    if (tex2D(AlbedoMap, input.texCoord).a < cutoff)
+    {
+        discard;
+    }
+#endif // CF_SHADOW_CUTOUT
     FragmentOutput_t output;
     output.color = float4(1.0, 1.0, 1.0, 1.0);
 

@@ -12,6 +12,7 @@
 #include "renderer/material/Material.h"
 #include "config/ConfigVar.h"
 #include "dbg.h"
+#include <string.h>
 
 static CConfigVar s_rShadows("r_shadows", true, ConfigVarArchive);
 
@@ -94,6 +95,20 @@ bool CShadowResources::Init(IRenderer& renderer)
 		m_pCastMaterial->SetShader(pDepthShader.Get());
 	}
 
+	CRef<CShader> pCutoutDepthShader = CRef<CShader>::Create(&renderer);
+	if (pCutoutDepthShader.IsValid() &&
+		pCutoutDepthShader->CreateFromSource("lighting/ShadowCastCutout"))
+	{
+		m_pCutoutCastMaterial = CRef<CMaterial>::Create(&renderer);
+		m_pCutoutCastMaterial->SetShader(pCutoutDepthShader.Get());
+		m_pCutoutCastMaterial->SetFloat("Cutoff", 0.5f);
+	}
+	else
+	{
+		Warning(
+			"[CShadowResources] Failed to create cutout shadow caster\n");
+	}
+
 	if (!HasMainShadow() || !HasPointShadow())
 	{
 		Error("[CShadowResources] Failed to create shadow resources\n");
@@ -126,6 +141,39 @@ void CShadowResources::Shutdown()
 	m_hMainTexture = 0;
 	m_hPointTexture = 0;
 	m_pCastMaterial.Reset();
+	m_pCutoutCastMaterial.Reset();
+}
+
+CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
+{
+	CMaterial* pCastMaterial = m_pCastMaterial.Get();
+	if (!pMaterial || !pCastMaterial)
+	{
+		return pCastMaterial;
+	}
+
+	pCastMaterial->SetCullMode(pMaterial->GetCullMode());
+	if (!m_pCutoutCastMaterial.IsValid() ||
+		pMaterial->GetRenderQueue() != RenderQueue_t::Cutoff ||
+		!pMaterial->GetShader().IsValid() ||
+		strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/LitTexturedCutout") != 0 ||
+		!pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).IsValid())
+	{
+		return pCastMaterial;
+	}
+
+	CMaterial* pCutoutCastMaterial = m_pCutoutCastMaterial.Get();
+	pCutoutCastMaterial->SetCullMode(pMaterial->GetCullMode());
+	pCutoutCastMaterial->SetTexture(
+		MaterialTextureSlot_t::BaseColor,
+		pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).Get());
+	pCutoutCastMaterial->SetFloat(
+		"Cutoff",
+		pMaterial->GetFloat("Cutoff", 0.5f));
+
+	return pCutoutCastMaterial;
 }
 
 bool CShadowResources::IsEnabled()

@@ -62,6 +62,8 @@ public:
 		return m_pCastMaterial.Get();
 	}
 
+	CMaterial* GetCastMaterialFor(CMaterial* pMaterial) const;
+
 	uint32 GetMainSize() const
 	{
 		return m_MainSize;
@@ -71,6 +73,7 @@ private:
 	CShadowResources& operator=(const CShadowResources&);
 
 	CRef<CMaterial> m_pCastMaterial;
+	CRef<CMaterial> m_pCutoutCastMaterial;
 	IRenderer* m_pRenderer;
 	RenderTargetHandle m_hMainRenderTarget;
 	RenderTargetHandle m_hPointRenderTarget;

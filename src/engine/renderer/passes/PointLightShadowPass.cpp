@@ -9,6 +9,8 @@
 #include "PointLightShadowPass.h"
 #include "renderer/RenderQueue.h"
 #include "renderer/RenderItem.h"
+#include "renderer/material/Material.h"
+#include "renderer/texture/Texture.h"
 #include "renderer/ShadowLayout.h"
 #include "ecs/components/Light.h"
 #include "mathsfury/Vector3.h"
@@ -29,7 +31,7 @@ static const int32 s_ShadowCacheRedrawFrames = 60;
 static bool IsShadowCasterQueue(int32 queueID)
 {
 	return queueID != RenderQueue_t::Background &&
-		queueID < RenderQueue_t::Cutoff;
+		queueID < RenderQueue_t::Transparent;
 }
 
 CPointLightShadowPass::CPointLightShadowPass() :
@@ -181,12 +183,17 @@ void CPointLightShadowPass::Render(
 			for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
 			{
 				const RenderItem_t& renderItem = queueEntry.m_Items[j];
+				CMaterial* pMaterial = ::GetMaterialForRenderItem(
+					renderItem,
+					*context.m_pRenderer);
+
 				::DrawRenderItem(
 					renderItem,
 					*context.m_pRenderer,
 					*context.m_pConstantBuffers,
 					faceLightSpaceMatrix,
-					context.m_pShadowResources->GetCastMaterial());
+					context.m_pShadowResources->GetCastMaterialFor(
+						pMaterial));
 			}
 		}
 	}
@@ -227,13 +234,35 @@ bool CPointLightShadowPass::UpdateCache(
 				m_Casters.AddToTail(ShadowCaster_t());
 			}
 
+			CMaterial* pMaterial = ::GetMaterialForRenderItem(
+				renderItem,
+				*context.m_pRenderer);
+			CTexture* pTexture = pMaterial
+				? pMaterial->GetTexture(
+					MaterialTextureSlot_t::BaseColor).Get()
+				: CF_NULL;
+			const float32 cutoff = pMaterial
+				? pMaterial->GetFloat("Cutoff", 0.5f)
+				: 0.5f;
+			const CullMode_t::Enum cullMode = pMaterial
+				? pMaterial->GetCullMode()
+				: CullMode_t::Back;
+
 			ShadowCaster_t& caster = m_Casters[casterCount];
 			if (caster.m_pMesh != renderItem.m_pMesh ||
+				caster.m_pMaterial != pMaterial ||
+				caster.m_pTexture != pTexture ||
+				caster.m_Cutoff != cutoff ||
+				caster.m_CullMode != cullMode ||
 				caster.m_SubMeshIndex != renderItem.m_SubMeshIndex ||
 				caster.m_Model != model)
 			{
 				caster.m_Model = model;
 				caster.m_pMesh = renderItem.m_pMesh;
+				caster.m_pMaterial = pMaterial;
+				caster.m_pTexture = pTexture;
+				caster.m_Cutoff = cutoff;
+				caster.m_CullMode = cullMode;
 				caster.m_SubMeshIndex = renderItem.m_SubMeshIndex;
 				hasChanged = true;
 			}
