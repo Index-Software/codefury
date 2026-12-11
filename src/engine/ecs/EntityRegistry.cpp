@@ -16,7 +16,8 @@
 
 CEntityRegistry::CEntityRegistry() :
 	m_NextID(1),
-	m_WorldFrameCounter(1)
+	m_WorldFrameCounter(1),
+	m_RecomputeCounter(0)
 {
 }
 
@@ -51,9 +52,9 @@ CEntity CEntityRegistry::CreateEntity(
 	CTransform* pTransform = GetTransformComponent(entity.GetID());
 	if (pTransform)
 	{
-		pTransform->m_Position = position;
-		pTransform->m_Rotation = rotation;
-		pTransform->m_Scale = scale;
+		pTransform->SetPosition(position);
+		pTransform->SetRotation(rotation);
+		pTransform->SetScale(scale);
 	}
 
 	return entity;
@@ -357,9 +358,12 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 		return;
 	}
 
+	m_WorldChain.RemoveAll();
 	m_WorldChainTransforms.RemoveAll();
 
 	CMatrix4 parentWorld;
+	uint32 parentStamp = 0;
+	uint32 stampedAncestorID = 0;
 	uint32 hCurrentID = hID;
 	int32 steps = 0;
 	while (hCurrentID != 0 && steps <= m_Parents.Count())
@@ -370,15 +374,18 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 		if (pTransform && pTransform->m_WorldFrame == m_WorldFrameCounter)
 		{
 			parentWorld = pTransform->m_WorldMatrix;
+			parentStamp = pTransform->m_RecomputeStamp;
+			stampedAncestorID = hCurrentID;
 
 			break;
 		}
 
+		m_WorldChain.AddToTail(hCurrentID);
 		m_WorldChainTransforms.AddToTail(pTransform);
 		hCurrentID = GetParent(hCurrentID);
 	}
 
-	for (int32 i = m_WorldChainTransforms.Count() - 1; i >= 0; i--)
+	for (int32 i = m_WorldChain.Count() - 1; i >= 0; i--)
 	{
 		CTransform* pTransform = m_WorldChainTransforms[i];
 		if (!pTransform)
@@ -386,12 +393,38 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 			continue;
 		}
 
+		uint32 parentID = (i + 1 < m_WorldChain.Count())
+			? m_WorldChain[i + 1]
+			: stampedAncestorID;
+		bool isClean = pTransform->m_HasWorldMatrix &&
+			pTransform->m_CachedPosition == pTransform->m_Position &&
+			pTransform->m_CachedRotation == pTransform->m_Rotation &&
+			pTransform->m_CachedScale == pTransform->m_Scale &&
+			pTransform->m_ConsumedParentID == parentID &&
+			pTransform->m_ConsumedParentStamp == parentStamp;
+		if (isClean)
+		{
+			pTransform->m_WorldFrame = m_WorldFrameCounter;
+			parentWorld = pTransform->m_WorldMatrix;
+			parentStamp = pTransform->m_RecomputeStamp;
+
+			continue;
+		}
+
 		CMatrix4 worldMatrix = parentWorld * pTransform->GetMatrix();
 		pTransform->SetWorldMatrix(worldMatrix);
 		pTransform->m_WorldFrame = m_WorldFrameCounter;
+		pTransform->m_CachedPosition = pTransform->m_Position;
+		pTransform->m_CachedRotation = pTransform->m_Rotation;
+		pTransform->m_CachedScale = pTransform->m_Scale;
+		pTransform->m_ConsumedParentID = parentID;
+		pTransform->m_ConsumedParentStamp = parentStamp;
+		pTransform->m_RecomputeStamp = AllocateRecomputeStamp();
 		parentWorld = worldMatrix;
+		parentStamp = pTransform->m_RecomputeStamp;
 	}
 
+	m_WorldChain.RemoveAll();
 	m_WorldChainTransforms.RemoveAll();
 }
 
@@ -485,4 +518,34 @@ void CEntityRegistry::BeginWorldFrame()
 	}
 
 	m_WorldFrameCounter = 1;
+}
+
+uint32 CEntityRegistry::AllocateRecomputeStamp()
+{
+	m_RecomputeCounter++;
+	if (m_RecomputeCounter != 0)
+	{
+		return m_RecomputeCounter;
+	}
+
+	for (int32 i = 0; i < m_Components.Count(); i++)
+	{
+		const CUtlVector<CEntityComponent*>& components =
+			m_Components.Element(i).Items();
+		for (int32 j = 0; j < components.Count(); j++)
+		{
+			CEntityComponent* pComponent = components[j];
+			if (pComponent && pComponent->TypeName() &&
+				strcmp(pComponent->TypeName(), "CTransform") == 0)
+			{
+				CTransform* pTransform = static_cast<CTransform*>(pComponent);
+				pTransform->m_RecomputeStamp = 0;
+				pTransform->m_ConsumedParentStamp = 0;
+			}
+		}
+	}
+
+	m_RecomputeCounter = 1;
+
+	return m_RecomputeCounter;
 }

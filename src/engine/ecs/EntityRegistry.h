@@ -114,16 +114,19 @@ public:
 	CTransform* GetTransformComponent(uint32 hID);
 private:
 	void BeginWorldFrame();
+	uint32 AllocateRecomputeStamp();
 
 	CUtlMap<uint32, CFixedString> m_Names;
 	CUtlMap<uint32, CRefList<CEntityComponent> > m_Components;
 	CUtlMap<uint32, uint32> m_Parents;
 	CUtlMap<uint32, CUtlVector<uint32> > m_Children;
+	CUtlVector<uint32> m_WorldChain;
 	CUtlVector<CTransform*> m_WorldChainTransforms;
 	mutable CUtlVector<uint32> m_AncestorScratch;
 
 	uint32 m_NextID;
 	uint32 m_WorldFrameCounter;
+	uint32 m_RecomputeCounter;
 };
 
 #endif // ENTITY_REGISTRY_H

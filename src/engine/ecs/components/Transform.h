@@ -21,6 +21,9 @@ public:
 	CTransform() WREN_CONSTRUCTOR("init new()") :
 		m_Scale(1.0f, 1.0f, 1.0f),
 		m_WorldFrame(0),
+		m_RecomputeStamp(0),
+		m_ConsumedParentID(0),
+		m_ConsumedParentStamp(0),
 		m_HasWorldMatrix(false)
 	{
 	}
@@ -36,7 +39,13 @@ public:
 	CVector3 m_Position;
 	CVector3 m_Rotation;
 	CVector3 m_Scale;
+	CVector3 m_CachedPosition;
+	CVector3 m_CachedRotation;
+	CVector3 m_CachedScale;
 	uint32 m_WorldFrame;
+	uint32 m_RecomputeStamp;
+	uint32 m_ConsumedParentID;
+	uint32 m_ConsumedParentStamp;
 	bool m_HasWorldMatrix;
 
 	CMatrix4 GetMatrix() const WREN_BIND("getMatrix")
@@ -118,6 +127,7 @@ public:
 	void SetPosition(const CVector3& v) WREN_BIND("setPosition(_)")
 	{
 		m_Position = v;
+		m_HasWorldMatrix = false;
 	}
 
 	const CVector3& GetRotation() const WREN_BIND("getRotation")
@@ -128,6 +138,7 @@ public:
 	void SetRotation(const CVector3& v) WREN_BIND("setRotation(_)")
 	{
 		m_Rotation = v;
+		m_HasWorldMatrix = false;
 	}
 
 	const CVector3& GetScale() const WREN_BIND("getScale")
@@ -138,6 +149,7 @@ public:
 	void SetScale(const CVector3& v) WREN_BIND("setScale(_)")
 	{
 		m_Scale = v;
+		m_HasWorldMatrix = false;
 	}
 
 	void LookAt(
