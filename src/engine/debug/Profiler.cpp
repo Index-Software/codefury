@@ -11,7 +11,7 @@
 #include "config/ConfigVar.h"
 #include "renderer/ui/UI.h"
 #include "utils/Color.h"
-#include "utils/PerfTimer.h"
+#include "utils/Time.h"
 #include "dbg.h"
 #include <stdio.h>
 #include <string.h>
@@ -19,6 +19,11 @@
 static CConfigVar s_clShowProfile("cl_showprofile", false, ConfigVarArchive);
 
 static const uint64 s_WindowLengthUs = 1000000;
+
+static uint64 GetTimeMicroseconds()
+{
+	return uint64(CTime::GetTimeSinceStartup() * 1000000.0);
+}
 
 static void FormatTriangles(char* pBuffer, uint32 bufferSize, float32 triangles)
 {
@@ -109,7 +114,7 @@ void CProfiler::Init(IRenderer* pRenderer)
 	s_FrameAvgDraws = 0.0f;
 	s_FrameAvgTris = 0.0f;
 	s_MemorySnapshot = RendererMemoryStats_t();
-	s_WindowStartUs = PerfTimer_Now();
+	s_WindowStartUs = GetTimeMicroseconds();
 	s_FrameStartUs = s_WindowStartUs;
 	s_FrameStartDraws = 0;
 	s_FrameStartTriangles = 0;
@@ -133,7 +138,7 @@ void CProfiler::BeginFrame()
 		return;
 	}
 
-	s_FrameStartUs = PerfTimer_Now();
+	s_FrameStartUs = GetTimeMicroseconds();
 
 	const RendererStats_t& stats = s_pRenderer->GetStats();
 	s_FrameStartDraws = stats.m_DrawCalls;
@@ -147,7 +152,7 @@ void CProfiler::EndFrame()
 		return;
 	}
 
-	const uint64 nowUs = PerfTimer_Now();
+	const uint64 nowUs = GetTimeMicroseconds();
 	const RendererStats_t& stats = s_pRenderer->GetStats();
 
 	s_AccumFrameUs += nowUs - s_FrameStartUs;
@@ -198,7 +203,7 @@ void CProfiler::BeginScope(const char* pName)
 
 	Scope_t& scope = s_Scopes[s_ScopeCount++];
 	scope.m_SectionIndex = sectionIndex;
-	scope.m_StartUs = PerfTimer_Now();
+	scope.m_StartUs = GetTimeMicroseconds();
 
 	const RendererStats_t& stats = s_pRenderer->GetStats();
 	scope.m_StartDraws = stats.m_DrawCalls;
@@ -220,7 +225,7 @@ void CProfiler::EndScope()
 	}
 
 	const Scope_t& scope = s_Scopes[s_ScopeCount - 1];
-	const uint64 nowUs = PerfTimer_Now();
+	const uint64 nowUs = GetTimeMicroseconds();
 	const RendererStats_t& stats = s_pRenderer->GetStats();
 
 	Section_t& section = s_Sections[scope.m_SectionIndex];
