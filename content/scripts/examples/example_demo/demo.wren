@@ -1,11 +1,7 @@
-import "engine/renderer/shader" for CShader, ShaderType_t
+import "engine/renderer/shader" for CShader
 import "engine/renderer/material" for CMaterial
-import "engine/renderer/texture" for CTexture
-import "engine/renderer/skybox" for CSkybox
 import "engine/ecs/entity_registry" for CEntityRegistry
-import "engine/ecs/components/camera" for CCamera, AntialiasingMode_t
 import "engine/renderer/mesh_builder" for CMeshBuilder, FaceOrientation_t
-import "engine/ecs/components/light" for CLight, LightType_t
 import "engine/scene/scene" for CScene
 import "engine/renderer/renderer" for IRenderer
 import "engine/input/controllers/free_camera" for CFreeCamera
@@ -18,7 +14,6 @@ class App {
   construct new() {
     _camera = 0
     _freeCamera = 0
-    _skybox = 0
   }
 
   init() {
@@ -28,21 +23,9 @@ class App {
     var gridShader = CShader.new()
     gridShader.createFromSource("Grid")
 
-    var skyboxShader = CShader.new()
-    skyboxShader.createFromSource("skybox/SkyboxCubemap")
-    skyboxShader.setType(ShaderType_t.Skybox)
-
-    var skyboxTexture = CTexture.new()
-    skyboxTexture.loadFromFile("assets/textures/environment/day_sky.jpg")
-    skyboxShader.addTexture(skyboxTexture, 0)
-
-    var skyboxMaterial = CMaterial.new()
-    skyboxMaterial.setShader(skyboxShader)
-
-    _skybox = CSkybox.new()
-    _skybox.init
-    _skybox.setMaterial(skyboxMaterial)
-    CScene.setSkybox(_skybox)
+    if (!CScene.loadScene("assets/scenes/demo.scene")) {
+      print("warning: failed to load assets/scenes/demo.scene")
+    }
 
     var floorMaterial = CMaterial.new()
     floorMaterial.setShader(gridShader)
@@ -91,36 +74,15 @@ class App {
     CEntityRegistry.addComponent(cubeEntity, cubeMesh)
     CScene.addEntity(cubeEntity)
 
-    var directionalLightEntity = CEntityRegistry.createEntity(
-      "DirectionalLight")
-    var directionalLight = CLight.new()
-    directionalLight.setType(LightType_t.Directional)
-    directionalLight.setDirection(CVector3.new(-1.0, -1.0, -0.6))
-    CEntityRegistry.addComponent(directionalLightEntity, directionalLight)
-    CScene.addEntity(directionalLightEntity)
-
-    var pointLightEntity = CEntityRegistry.createEntity(
-      "PointLight",
-      CVector3.new(-2.5, 4.0, 3.0))
-    var pointLight = CLight.new()
-    pointLight.setColor(CColor.new(0.55, 0.72, 1.0, 1.0))
-    pointLight.setIntensity(12.0)
-    pointLight.setShadowStrength(0.35)
-    CEntityRegistry.addComponent(pointLightEntity, pointLight)
-    CScene.addEntity(pointLightEntity)
-
-    var cameraEntity = CEntityRegistry.createEntity(
-      "Camera",
-      CVector3.new(1.5, 3.0, 12.0),
-      CVector3.new(-0.85, -90.0, 0.0))
-    _camera = CCamera.new()
-    _camera.setPerspective(45.0, IRenderer.getAspectRatio(), 0.1, 2000.0)
-    _camera.setAntialiasing(AntialiasingMode_t.FastApproximateAntialiasing)
-    CEntityRegistry.addComponent(cameraEntity, _camera)
+    var cameraEntity = CEntityRegistry.findEntityByName("Camera")
+    _camera = CEntityRegistry.getComponent(cameraEntity, "CCamera")
+    var cameraTransform = CEntityRegistry.getComponent(
+      cameraEntity,
+      "CTransform")
 
     _freeCamera = CFreeCamera.new()
-    _freeCamera.setPosition(CVector3.new(1.5, 3.0, 12.0))
-    _freeCamera.setRotation(CVector3.new(-0.85, -90.0, 0.0))
+    _freeCamera.setPosition(cameraTransform.getPosition)
+    _freeCamera.setRotation(cameraTransform.getRotation)
   }
 
   update(dt) {

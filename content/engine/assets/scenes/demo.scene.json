@@ -1,0 +1,63 @@
+{
+  "skybox": "adc7ea8a703a4172b289ef0b6bb00bfc",
+  "entities": [
+    {
+      "name": "DirectionalLight",
+      "components": {
+        "Light": {
+          "type": 1,
+          "direction": [
+            -1,
+            -1,
+            -0.6
+          ]
+        }
+      }
+    },
+    {
+      "name": "PointLight",
+      "components": {
+        "Transform": {
+          "position": [
+            -2.5,
+            4,
+            3
+          ]
+        },
+        "Light": {
+          "color": [
+            0.55,
+            0.72,
+            1,
+            1
+          ],
+          "intensity": 12,
+          "shadowStrength": 0.35
+        }
+      }
+    },
+    {
+      "name": "Camera",
+      "components": {
+        "Transform": {
+          "position": [
+            1.5,
+            3,
+            12
+          ],
+          "rotation": [
+            -0.85,
+            -90,
+            0
+          ]
+        },
+        "Camera": {
+          "fov": 45,
+          "nearPlane": 0.1,
+          "farPlane": 2000,
+          "antialiasing": 1
+        }
+      }
+    }
+  ]
+}
