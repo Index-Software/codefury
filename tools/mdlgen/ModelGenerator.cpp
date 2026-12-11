@@ -1116,11 +1116,19 @@ static void PrintUsage()
 
 int main(int argc, char* argv[])
 {
-	if (argc == 2 && strcmp(argv[1], "--version") == 0)
+	if (argc >= 2 && strcmp(argv[1], "--version") == 0)
 	{
-		printf("mdlgen 1\nmodel %u\n", unsigned(s_ModelVersion));
+		if (argc == 2)
+		{
+			printf("mdlgen 1\nmodel %u\n", unsigned(s_ModelVersion));
 
-		return 0;
+			return 0;
+		}
+
+		fprintf(stderr, "error: mdlgen: --version takes no arguments\n");
+		PrintUsage();
+
+		return 2;
 	}
 
 	if (argc == 3 && strcmp(argv[1], "--dump") == 0)
