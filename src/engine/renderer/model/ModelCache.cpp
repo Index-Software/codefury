@@ -154,10 +154,7 @@ static void ApplyCompletions(bool isUnlimited)
 		if (pModel && s_Pending.Find(pJob->m_Path).Get() == pModel)
 		{
 			s_Pending.Release(pModel);
-			if (isLoaded)
-			{
-				s_Cache.Add(pJob->m_Path, pModel);
-			}
+			s_Cache.Add(pJob->m_Path, pModel);
 		}
 
 		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(pJob);
@@ -199,18 +196,28 @@ CRef<CModel> CModelCache::LoadFromFile(
 		return s_Cache.Find(path);
 	}
 
+	CRef<CModel> pData = CRef<CModel>::Create();
+	if (!pData.IsValid())
+	{
+		return pData;
+	}
+
 	ModelData_t model;
 	if (!ReadModel(pPath, model))
 	{
-		return CRef<CModel>::Create();
+		pData->SetLoadState(AssetLoadState_t::Failed);
+		s_Cache.Add(path, pData.Get());
+
+		return pData;
 	}
 
-	CRef<CModel> pData = CRef<CModel>::Create();
-	if (!pData.IsValid() || !pData->UploadModel(renderer, model))
+	if (!pData->UploadModel(renderer, model))
 	{
 		Error("[CModelCache] Failed to upload %s\n", pPath);
+		pData->SetLoadState(AssetLoadState_t::Failed);
+		s_Cache.Add(path, pData.Get());
 
-		return CRef<CModel>::Create();
+		return pData;
 	}
 
 	pData->SetLoadState(AssetLoadState_t::Loaded);
@@ -255,10 +262,13 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 	ModelLoadJob_t* pJob = s_LoadQueue.CreateJob();
 	if (!pJob)
 	{
-		Error("[CModelCache] Failed to queue model %s\n", pPath);
+		Warning(
+			"[CModelCache] Failed to queue model %s, loading synchronously\n",
+			pPath);
 		s_Pending.Release(pData.Get());
+		pData.Reset();
 
-		return CRef<CModel>::Create();
+		return LoadFromFile(pRenderer, pPath);
 	}
 
 	pJob->m_Model = pData;
@@ -272,11 +282,14 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 			LoadModelJob) ||
 		!s_LoadQueue.Push(pJob))
 	{
-		Error("[CModelCache] Failed to queue model %s\n", pPath);
+		Warning(
+			"[CModelCache] Failed to queue model %s, loading synchronously\n",
+			pPath);
 		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(pJob);
 		s_Pending.Release(pData.Get());
+		pData.Reset();
 
-		return CRef<CModel>::Create();
+		return LoadFromFile(pRenderer, pPath);
 	}
 
 	return pData;
