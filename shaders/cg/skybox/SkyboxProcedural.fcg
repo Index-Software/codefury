@@ -6,14 +6,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-float4 main(
-    float2 ndc : TEXCOORD0,
+#include "../Fog.cginc"
 
-    uniform float4 g_CameraRight,
-    uniform float4 g_CameraUp,
-    uniform float4 g_CameraForward,
-    uniform float g_TanHalfFOV,
-    uniform float g_AspectRatio) : COLOR
+float4 main(
+    float2 ndc : TEXCOORD0) : COLOR
 {
     float3 forward = g_CameraForward.xyz;
     float3 right = g_CameraRight.xyz;
@@ -29,5 +25,7 @@ float4 main(
     float3 zenith = float3(0.1, 0.3, 0.7);
     float3 horizon = float3(0.6, 0.75, 0.9);
 
-    return float4(lerp(horizon, zenith, t), 1.0);
+    float3 worldPos = g_CameraPos.xyz + rayDir * g_CameraClip.y;
+
+    return float4(ApplyFog(lerp(horizon, zenith, t), worldPos), 1.0);
 }

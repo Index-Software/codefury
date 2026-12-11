@@ -87,7 +87,8 @@ void CForwardBasePass::Render(
 		baseLightContext,
 		pDirLight,
 		false,
-		-1);
+		-1,
+		context.m_pCamera);
 
 	TextureHandle hShadowMapTexture =
 		context.m_pShadowResources->GetMainTexture();

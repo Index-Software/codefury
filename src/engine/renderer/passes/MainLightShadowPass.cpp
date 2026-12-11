@@ -134,7 +134,8 @@ void CMainLightShadowPass::Render(
 			*context.m_pLightContext,
 			&dirLight,
 			false,
-			-1);
+			-1,
+			context.m_pCamera);
 
 		context.m_pRenderer->SetRenderTarget(
 			context.m_pShadowResources->GetMainRenderTarget());

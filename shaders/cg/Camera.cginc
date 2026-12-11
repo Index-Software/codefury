@@ -17,5 +17,6 @@ uniform float4 g_CameraUp;
 uniform float4 g_CameraForward;
 uniform float g_TanHalfFOV;
 uniform float g_AspectRatio;
+uniform float4 g_CameraClip;
 
 #endif // CAMERA_CGINC

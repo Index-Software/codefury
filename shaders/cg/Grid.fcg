@@ -15,6 +15,7 @@
 #include "Model.cginc"
 #include "Camera.cginc"
 #include "Scene.cginc"
+#include "Fog.cginc"
 #include "Dither.cginc"
 
 #ifdef LIT_PASS_ADD
@@ -89,8 +90,10 @@ FragmentOutput_t main(
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
+    finalColor = ApplyFog(finalColor, input.worldPos);
     finalColor = LinearToSRGB(finalColor);
 #else // LIT_PASS_BASE
+    finalColor *= 1.0 - ComputeFogFactor(input.worldPos);
     finalColor = AddToColorTarget(finalColor, input.clipPos);
 #endif // !LIT_PASS_BASE
     finalColor = Dither(finalColor, input.position.xy);

@@ -8,6 +8,19 @@ class CScene {
   foreign static setSkybox(skybox)
   foreign static getSkybox
 
+  foreign static setFogColor(color)
+  foreign static getFogColor
+  foreign static setFogDensity(density)
+  foreign static getFogDensity
+  foreign static setFogHeightFalloff(heightFalloff)
+  foreign static getFogHeightFalloff
+  foreign static setFogHeight(height)
+  foreign static getFogHeight
+  foreign static setFogStartDistance(startDistance)
+  foreign static getFogStartDistance
+  foreign static setFogMaxOpacity(maxOpacity)
+  foreign static getFogMaxOpacity
+
   foreign static setMainCamera(entity)
 
   foreign static getMainCamera

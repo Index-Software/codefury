@@ -170,6 +170,11 @@ void CRenderQueueManager::SetLightContext(const LightContext_t& lights)
 	m_LightContext = lights;
 }
 
+void CRenderQueueManager::SetFog(const Fog_t& fog)
+{
+	m_Fog = fog;
+}
+
 void CRenderQueueManager::SetGlobalEnvironmentMap(CTexture* pTexture)
 {
 	if (pTexture != m_pGlobalEnvironmentMap.Get())
@@ -342,15 +347,19 @@ void CRenderQueueManager::UpdateGlobalBuffers(
 	const LightContext_t& lights,
 	const Light_t* pDirLight,
 	bool isAddPass,
-	int32 currentLightIndex)
+	int32 currentLightIndex,
+	const CCamera* pCamera)
 {
 	float32 shadowMapResolution = float32(m_ShadowResources.GetMainSize());
 
+	const float32 cameraY = pCamera ? pCamera->GetPosition().m_Y : 0.0f;
 	m_ConstantBuffers.UpdateScene(
 		*m_pRenderer,
 		lightSpaceMatrix,
 		pDirLight,
-		shadowMapResolution);
+		shadowMapResolution,
+		m_Fog,
+		cameraY);
 	m_ConstantBuffers.UpdateLighting(
 		*m_pRenderer,
 		lights,

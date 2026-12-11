@@ -24,6 +24,8 @@ static CConfigVar s_rIBLLuminance(
 	0.0f,
 	16.0f);
 
+static CConfigVar s_rFog("r_fog", true, ConfigVarArchive);
+
 static CConfigVar s_rSpecularAA(
 	"r_specularaa",
 	true,
@@ -76,7 +78,9 @@ void CConstantBuffers::UpdateScene(
 	IRenderer& renderer,
 	const CMatrix4& lightSpaceMatrix,
 	const Light_t* pDirLight,
-	float32 shadowMapResolution)
+	float32 shadowMapResolution,
+	const Fog_t& fog,
+	float32 cameraY)
 {
 	if (m_hSceneConstantBuffer == 0)
 	{
@@ -146,6 +150,20 @@ void CConstantBuffers::UpdateScene(
 		0.5f * (pLightSpace[6] + pLightSpace[7]),
 		0.5f * (pLightSpace[10] + pLightSpace[11]),
 		0.5f * (pLightSpace[14] + pLightSpace[15]));
+
+	const bool fogEnabled = s_rFog.GetBool();
+	const float32 fogHeightFactor =
+		expf(-fog.m_HeightFalloff * (cameraY - fog.m_Height));
+	sceneData.m_FogColor = CVector4(
+		fog.m_Color.m_R,
+		fog.m_Color.m_G,
+		fog.m_Color.m_B,
+		fogEnabled ? fog.m_MaxOpacity : 0.0f);
+	sceneData.m_FogParams = CVector4(
+		fogEnabled ? fog.m_Density * fogHeightFactor : 0.0f,
+		fog.m_HeightFalloff,
+		0.0f,
+		fog.m_StartDistance);
 
 	renderer.UpdateBuffer(
 		m_hSceneConstantBuffer,
@@ -308,6 +326,13 @@ void CConstantBuffers::UpdateCamera(IRenderer& renderer, const CCamera* pCamera)
 		0.0f);
 	cameraData.m_TanHalfFOV = tanHalfFOV;
 	cameraData.m_AspectRatio = aspect;
+	cameraData.m_Padding[0] = 0.0f;
+	cameraData.m_Padding[1] = 0.0f;
+	cameraData.m_Clip = CVector4(
+		pCamera->GetNearPlane(),
+		pCamera->GetFarPlane(),
+		0.0f,
+		0.0f);
 
 	renderer.UpdateBuffer(
 		m_hCameraConstantBuffer,

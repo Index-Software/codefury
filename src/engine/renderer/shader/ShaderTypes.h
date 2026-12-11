@@ -27,7 +27,9 @@ struct CfScene_t
 	CVector4 m_ShadowProjX;
 	CVector4 m_ShadowProjY;
 	CVector4 m_ShadowProjZ;
-}; // 176 bytes
+	CVector4 m_FogColor;
+	CVector4 m_FogParams;
+}; // 208 bytes
 
 // CF_BINDING_LIGHTING
 struct CfLighting_t
@@ -59,7 +61,8 @@ struct CfCamera_t
 	float32 m_TanHalfFOV;
 	float32 m_AspectRatio;
 	float32 m_Padding[2];
-}; // 80 bytes
+	CVector4 m_Clip;
+}; // 96 bytes
 
 // CF_BINDING_MODEL
 struct CfModel_t
@@ -82,6 +85,8 @@ public:
 		layout.m_UniformNames.AddToTail("g_ShadowProjX");
 		layout.m_UniformNames.AddToTail("g_ShadowProjY");
 		layout.m_UniformNames.AddToTail("g_ShadowProjZ");
+		layout.m_UniformNames.AddToTail("g_FogColor");
+		layout.m_UniformNames.AddToTail("g_FogParams");
 		layout.m_UniformOffsets.AddToTail(0);
 		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(80);
@@ -90,7 +95,11 @@ public:
 		layout.m_UniformOffsets.AddToTail(128);
 		layout.m_UniformOffsets.AddToTail(144);
 		layout.m_UniformOffsets.AddToTail(160);
+		layout.m_UniformOffsets.AddToTail(176);
+		layout.m_UniformOffsets.AddToTail(192);
 		layout.m_UniformSizes.AddToTail(64);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
@@ -152,18 +161,21 @@ public:
 		layout.m_UniformNames.AddToTail("g_CameraForward");
 		layout.m_UniformNames.AddToTail("g_TanHalfFOV");
 		layout.m_UniformNames.AddToTail("g_AspectRatio");
+		layout.m_UniformNames.AddToTail("g_CameraClip");
 		layout.m_UniformOffsets.AddToTail(0);
 		layout.m_UniformOffsets.AddToTail(16);
 		layout.m_UniformOffsets.AddToTail(32);
 		layout.m_UniformOffsets.AddToTail(48);
 		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(68);
+		layout.m_UniformOffsets.AddToTail(80);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(4);
 		layout.m_UniformSizes.AddToTail(4);
+		layout.m_UniformSizes.AddToTail(16);
 		layout.m_Binding = CF_BINDING_CAMERA;
 		layout.m_Size = sizeof(CfCamera_t);
 

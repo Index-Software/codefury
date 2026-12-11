@@ -15,6 +15,7 @@
 #include "../Model.slangh"
 #include "../Camera.slangh"
 #include "../Scene.slangh"
+#include "../Fog.slangh"
 #include "../Dither.slangh"
 
 struct VertexInput_t
@@ -118,7 +119,10 @@ float4 fragMain(
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
+    finalColor = ApplyFog(finalColor, input.worldPos);
     finalColor = Dither(LinearToSRGB(finalColor), input.position.xy);
+#else // LIT_PASS_BASE
+    finalColor *= 1.0 - ComputeFogFactor(input.worldPos);
 #endif // LIT_PASS_BASE
 
     return float4(finalColor, 1.0);

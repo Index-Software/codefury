@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "../Bindings.cginc"
+#include "../Fog.cginc"
 
 struct FragmentInput_t
 {
@@ -17,12 +18,6 @@ struct FragmentOutput_t
 {
     float4 color : COLOR;
 };
-
-uniform float4 g_CameraRight;
-uniform float4 g_CameraUp;
-uniform float4 g_CameraForward;
-uniform float g_TanHalfFOV;
-uniform float g_AspectRatio;
 
 uniform samplerCUBE EnvironmentMap : CF_BINDING_GLOBAL_ENV_MAP;
 
@@ -35,7 +30,9 @@ FragmentOutput_t main(FragmentInput_t input)
         g_CameraRight.xyz * input.ndc.x * g_TanHalfFOV * g_AspectRatio +
         g_CameraUp.xyz * input.ndc.y * g_TanHalfFOV);
 
-    output.color = texCUBE(EnvironmentMap, rayDir);
+    float4 color = texCUBE(EnvironmentMap, rayDir);
+    float3 worldPos = g_CameraPos.xyz + rayDir * g_CameraClip.y;
+    output.color = float4(ApplyFog(color.rgb, worldPos), color.a);
 
     return output;
 }

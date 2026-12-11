@@ -7,16 +7,12 @@
 //===----------------------------------------------------------------------===//
 
 #include "../Constants.cginc"
+#include "../Fog.cginc"
 
 float4 main(
     float2 ndc : TEXCOORD0,
 
-    uniform sampler2D EnvironmentMap,
-    uniform float4 g_CameraRight,
-    uniform float4 g_CameraUp,
-    uniform float4 g_CameraForward,
-    uniform float g_TanHalfFOV,
-    uniform float g_AspectRatio) : COLOR
+    uniform sampler2D EnvironmentMap) : COLOR
 {
     float3 rayDir = normalize(
         g_CameraForward.xyz +
@@ -26,5 +22,8 @@ float4 main(
     float u = 0.5 + atan2(rayDir.z, rayDir.x) / CF_TWO_PI;
     float v = 0.5 - asin(rayDir.y) / CF_PI;
 
-    return tex2D(EnvironmentMap, float2(u, v));
+    float4 color = tex2D(EnvironmentMap, float2(u, v));
+    float3 worldPos = g_CameraPos.xyz + rayDir * g_CameraClip.y;
+
+    return float4(ApplyFog(color.rgb, worldPos), color.a);
 }

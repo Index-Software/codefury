@@ -77,6 +77,26 @@ struct Light_t
 	}
 };
 
+struct Fog_t
+{
+	CColor m_Color;
+	float32 m_Density;
+	float32 m_HeightFalloff;
+	float32 m_Height;
+	float32 m_StartDistance;
+	float32 m_MaxOpacity;
+
+	Fog_t() :
+		m_Color(0.6f, 0.7f, 0.8f),
+		m_Density(0.0f),
+		m_HeightFalloff(0.0f),
+		m_Height(0.0f),
+		m_StartDistance(0.0f),
+		m_MaxOpacity(1.0f)
+	{
+	}
+};
+
 struct LightContext_t
 {
 	Light_t m_Lights[CF_MAX_LIGHTS];
@@ -156,6 +176,7 @@ public:
 	void AddItem(int32 queueID, const RenderItem_t& renderItem);
 	void SortQueues();
 	void SetLightContext(const LightContext_t& lights);
+	void SetFog(const Fog_t& fog);
 	void SetGlobalEnvironmentMap(CTexture* pTexture) WREN_BIND_SINGLETON(
 		"setGlobalEnvironmentMap(_)",
 		s_pRenderQueue);
@@ -170,10 +191,12 @@ public:
 		const LightContext_t& lights,
 		const Light_t* pDirLight,
 		bool isAddPass = false,
-		int32 currentLightIndex = -1);
+		int32 currentLightIndex = -1,
+		const CCamera* pCamera = CF_NULL);
 
 private:
 	LightContext_t m_LightContext;
+	Fog_t m_Fog;
 	CEnvironmentLighting m_EnvironmentLighting;
 	CRadixSort m_RadixSort;
 	CShadowResources m_ShadowResources;

@@ -21,6 +21,8 @@
     float4 g_ShadowProjX;
     float4 g_ShadowProjY;
     float4 g_ShadowProjZ;
+    float4 g_FogColor;
+    float4 g_FogParams;
 };
 
 #endif // SCENE_SLANGH

@@ -375,6 +375,76 @@ void CScene::SetSkybox(CSkybox* pSkybox)
 	m_pSkybox.Reset(pSkybox);
 }
 
+void CScene::SetFogColor(const CColor& color)
+{
+	m_Fog.m_Color = color;
+}
+
+const CColor& CScene::GetFogColor() const
+{
+	return m_Fog.m_Color;
+}
+
+void CScene::SetFogDensity(float32 density)
+{
+	m_Fog.m_Density = density < 0.0f ? 0.0f : density;
+}
+
+float32 CScene::GetFogDensity() const
+{
+	return m_Fog.m_Density;
+}
+
+void CScene::SetFogHeightFalloff(float32 heightFalloff)
+{
+	m_Fog.m_HeightFalloff = heightFalloff < 0.0f ? 0.0f : heightFalloff;
+}
+
+float32 CScene::GetFogHeightFalloff() const
+{
+	return m_Fog.m_HeightFalloff;
+}
+
+void CScene::SetFogHeight(float32 height)
+{
+	m_Fog.m_Height = height;
+}
+
+float32 CScene::GetFogHeight() const
+{
+	return m_Fog.m_Height;
+}
+
+void CScene::SetFogStartDistance(float32 startDistance)
+{
+	m_Fog.m_StartDistance = startDistance < 0.0f ? 0.0f : startDistance;
+}
+
+float32 CScene::GetFogStartDistance() const
+{
+	return m_Fog.m_StartDistance;
+}
+
+void CScene::SetFogMaxOpacity(float32 maxOpacity)
+{
+	if (maxOpacity < 0.0f)
+	{
+		maxOpacity = 0.0f;
+	}
+
+	if (maxOpacity > 1.0f)
+	{
+		maxOpacity = 1.0f;
+	}
+
+	m_Fog.m_MaxOpacity = maxOpacity;
+}
+
+float32 CScene::GetFogMaxOpacity() const
+{
+	return m_Fog.m_MaxOpacity;
+}
+
 void CScene::Update(
 	CRenderQueueManager& renderQueueManager,
 	IRenderer& renderer)
@@ -480,6 +550,7 @@ void CScene::Update(
 	}
 
 	renderQueueManager.SetLightContext(lightContext);
+	renderQueueManager.SetFog(m_Fog);
 
 	const float32 lodBias = CModel::GetLodBias();
 	const float32 fov = pCameraComponent->GetFOV();

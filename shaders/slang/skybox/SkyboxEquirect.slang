@@ -30,6 +30,7 @@ VertexOutput_t vertMain(VertexInput_t input)
 #include "../Bindings.slangh"
 #include "../Camera.slangh"
 #include "../Constants.slangh"
+#include "../Fog.slangh"
 
 [vk::binding(13, 0)] uniform Sampler2D EnvironmentMap;
 
@@ -44,5 +45,8 @@ float4 fragMain(VertexOutput_t input) : SV_Target
     float u = 0.5 + atan2(rayDir.z, rayDir.x) / CF_TWO_PI;
     float v = 0.5 - asin(rayDir.y) / CF_PI;
 
-    return EnvironmentMap.Sample(float2(u, v));
+    float4 color = EnvironmentMap.Sample(float2(u, v));
+    float3 worldPos = g_CameraPos.xyz + rayDir * g_CameraClip.y;
+
+    return float4(ApplyFog(color.rgb, worldPos), color.a);
 }

@@ -775,6 +775,72 @@ static void WrenBindForward_CScene_getSkybox_0param(WrenVM* pVM)
 	CWrenBindArg<CRef<CSkybox> >::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->GetSkybox());
 }
 
+static void WrenBindForward_CScene_setFogColor_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetFogColor(( *static_cast<CColor*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
+static void WrenBindForward_CScene_getFogColor_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CColor>::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->GetFogColor());
+}
+
+static void WrenBindForward_CScene_setFogDensity_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetFogDensity(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getFogDensity_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetFogDensity()));
+}
+
+static void WrenBindForward_CScene_setFogHeightFalloff_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetFogHeightFalloff(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getFogHeightFalloff_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetFogHeightFalloff()));
+}
+
+static void WrenBindForward_CScene_setFogHeight_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetFogHeight(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getFogHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetFogHeight()));
+}
+
+static void WrenBindForward_CScene_setFogStartDistance_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetFogStartDistance(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getFogStartDistance_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetFogStartDistance()));
+}
+
+static void WrenBindForward_CScene_setFogMaxOpacity_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetFogMaxOpacity(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getFogMaxOpacity_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetFogMaxOpacity()));
+}
+
 static void WrenBindForward_CScene_setMainCamera_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2243,6 +2309,18 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "loadScene(_)", WrenBindForward_CScene_loadScene_1param, true),
 	BIND("CScene", "setSkybox(_)", WrenBindForward_CScene_setSkybox_1param, true),
 	BIND("CScene", "getSkybox", WrenBindForward_CScene_getSkybox_0param, true),
+	BIND("CScene", "setFogColor(_)", WrenBindForward_CScene_setFogColor_1param, true),
+	BIND("CScene", "getFogColor", WrenBindForward_CScene_getFogColor_0param, true),
+	BIND("CScene", "setFogDensity(_)", WrenBindForward_CScene_setFogDensity_1param, true),
+	BIND("CScene", "getFogDensity", WrenBindForward_CScene_getFogDensity_0param, true),
+	BIND("CScene", "setFogHeightFalloff(_)", WrenBindForward_CScene_setFogHeightFalloff_1param, true),
+	BIND("CScene", "getFogHeightFalloff", WrenBindForward_CScene_getFogHeightFalloff_0param, true),
+	BIND("CScene", "setFogHeight(_)", WrenBindForward_CScene_setFogHeight_1param, true),
+	BIND("CScene", "getFogHeight", WrenBindForward_CScene_getFogHeight_0param, true),
+	BIND("CScene", "setFogStartDistance(_)", WrenBindForward_CScene_setFogStartDistance_1param, true),
+	BIND("CScene", "getFogStartDistance", WrenBindForward_CScene_getFogStartDistance_0param, true),
+	BIND("CScene", "setFogMaxOpacity(_)", WrenBindForward_CScene_setFogMaxOpacity_1param, true),
+	BIND("CScene", "getFogMaxOpacity", WrenBindForward_CScene_getFogMaxOpacity_0param, true),
 	BIND("CScene", "setMainCamera(_)", WrenBindForward_CScene_setMainCamera_1param, true),
 	BIND("CScene", "getMainCamera", WrenBindForward_CScene_getMainCamera_0param, true),
 	BIND("CScene", "update()", WrenBindForward_CScene_update_0param, true),

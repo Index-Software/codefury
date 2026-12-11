@@ -29,6 +29,7 @@ VertexOutput_t vertMain(VertexInput_t input)
 
 #include "../Bindings.slangh"
 #include "../Camera.slangh"
+#include "../Fog.slangh"
 
 [vk::binding(13, 0)] uniform SamplerCube EnvironmentMap;
 
@@ -40,5 +41,8 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         g_CameraRight.xyz * input.ndc.x * g_TanHalfFOV * g_AspectRatio +
         g_CameraUp.xyz * input.ndc.y * g_TanHalfFOV);
 
-    return EnvironmentMap.Sample(rayDir);
+    float4 color = EnvironmentMap.Sample(rayDir);
+    float3 worldPos = g_CameraPos.xyz + rayDir * g_CameraClip.y;
+
+    return float4(ApplyFog(color.rgb, worldPos), color.a);
 }

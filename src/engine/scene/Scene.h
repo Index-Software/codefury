@@ -13,6 +13,7 @@
 
 #include "renderer/Renderer.h"
 #include "WrenBind.h"
+#include "renderer/RenderQueue.h"
 #include "renderer/Skybox.h"
 #include "utils/UtlVector.h"
 
@@ -26,6 +27,7 @@ class CScene : public CWrenBindSingleton<CScene>
 public:
 	CScene() :
 		m_pRegistry(CF_NULL),
+		m_Fog(),
 		m_hMainCamera(0),
 		m_HasWarnedCameraTransform(false)
 	{
@@ -33,6 +35,7 @@ public:
 
 	explicit CScene(CEntityRegistry* pRegistry) :
 		m_pRegistry(pRegistry),
+		m_Fog(),
 		m_hMainCamera(0),
 		m_HasWarnedCameraTransform(false)
 	{
@@ -58,6 +61,31 @@ public:
 	{
 		return m_pSkybox;
 	}
+
+	void SetFogColor(const CColor& color)
+		WREN_BIND_SINGLETON("setFogColor(_)", s_pScene);
+	const CColor& GetFogColor() const
+		WREN_BIND_SINGLETON("getFogColor", s_pScene);
+	void SetFogDensity(float32 density)
+		WREN_BIND_SINGLETON("setFogDensity(_)", s_pScene);
+	float32 GetFogDensity() const
+		WREN_BIND_SINGLETON("getFogDensity", s_pScene);
+	void SetFogHeightFalloff(float32 heightFalloff)
+		WREN_BIND_SINGLETON("setFogHeightFalloff(_)", s_pScene);
+	float32 GetFogHeightFalloff() const
+		WREN_BIND_SINGLETON("getFogHeightFalloff", s_pScene);
+	void SetFogHeight(float32 height)
+		WREN_BIND_SINGLETON("setFogHeight(_)", s_pScene);
+	float32 GetFogHeight() const
+		WREN_BIND_SINGLETON("getFogHeight", s_pScene);
+	void SetFogStartDistance(float32 startDistance)
+		WREN_BIND_SINGLETON("setFogStartDistance(_)", s_pScene);
+	float32 GetFogStartDistance() const
+		WREN_BIND_SINGLETON("getFogStartDistance", s_pScene);
+	void SetFogMaxOpacity(float32 maxOpacity)
+		WREN_BIND_SINGLETON("setFogMaxOpacity(_)", s_pScene);
+	float32 GetFogMaxOpacity() const
+		WREN_BIND_SINGLETON("getFogMaxOpacity", s_pScene);
 
 	void SetMainCamera(uint32 hEntity) WREN_BIND_SINGLETON(
 		"setMainCamera(_)",
@@ -87,6 +115,7 @@ private:
 	CUtlVector<uint32> m_Entities;
 	CEntityRegistry* m_pRegistry;
 	CRef<CSkybox> m_pSkybox;
+	Fog_t m_Fog;
 	uint32 m_hMainCamera;
 	bool m_HasWarnedCameraTransform;
 };

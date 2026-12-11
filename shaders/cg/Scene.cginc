@@ -19,5 +19,7 @@ uniform float4 g_ShadowLightDir;
 uniform float4 g_ShadowProjX;
 uniform float4 g_ShadowProjY;
 uniform float4 g_ShadowProjZ;
+uniform float4 g_FogColor;
+uniform float4 g_FogParams;
 
 #endif // SCENE_CGINC

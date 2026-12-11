@@ -28,6 +28,7 @@ VertexOutput_t vertMain(VertexInput_t input)
 }
 
 #include "../Camera.slangh"
+#include "../Fog.slangh"
 
 [shader("fragment")]
 float4 fragMain(VertexOutput_t input) : SV_Target
@@ -46,5 +47,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
     float3 zenith = float3(0.1, 0.3, 0.7);
     float3 horizon = float3(0.6, 0.75, 0.9);
 
-    return float4(lerp(horizon, zenith, t), 1.0);
+    float3 worldPos = g_CameraPos.xyz + rayDir * g_CameraClip.y;
+
+    return float4(ApplyFog(lerp(horizon, zenith, t), worldPos), 1.0);
 }

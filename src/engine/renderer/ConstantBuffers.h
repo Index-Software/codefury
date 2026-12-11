@@ -18,6 +18,7 @@ class CEnvironmentLighting;
 struct CMatrix4;
 struct Light_t;
 struct LightContext_t;
+struct Fog_t;
 
 class CConstantBuffers
 {
@@ -30,7 +31,9 @@ public:
 		IRenderer& renderer,
 		const CMatrix4& lightSpaceMatrix,
 		const Light_t* pDirLight,
-		float32 shadowMapResolution);
+		float32 shadowMapResolution,
+		const Fog_t& fog,
+		float32 cameraY);
 	void UpdateLighting(
 		IRenderer& renderer,
 		const LightContext_t& lights,

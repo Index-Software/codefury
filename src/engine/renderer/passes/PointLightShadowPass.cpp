@@ -137,7 +137,8 @@ void CPointLightShadowPass::Render(
 			*context.m_pLightContext,
 			CF_NULL,
 			false,
-			context.m_CurrentLightIndex);
+			context.m_CurrentLightIndex,
+			context.m_pCamera);
 
 #ifdef CF_POINT_SHADOW_ATLAS
 		const float32 tileSize = float32(s_PointShadowTileSize);

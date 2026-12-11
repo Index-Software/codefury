@@ -230,7 +230,8 @@ void CForwardAddPass::Render(
 		addLightContext,
 		CF_NULL,
 		true,
-		0);
+		0,
+		context.m_pCamera);
 
 	TextureHandle hPointShadowMapTexture =
 		context.m_pShadowResources->GetPointTexture();
