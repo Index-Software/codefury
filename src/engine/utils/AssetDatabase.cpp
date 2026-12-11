@@ -20,13 +20,18 @@ static const uint32 s_AssetDatabaseMagic =
 	(uint32('B') << 24);
 static const uint32 s_AssetDatabaseVersion = 1;
 static const int32 s_MaxAssetPathLength = 1024;
+static const int32 s_AssetDatabaseHeaderSize = int32(sizeof(uint32)) * 3;
+static const int32 s_MinAssetEntrySize =
+	int32(sizeof(AssetGUID_t)) +
+	int32(sizeof(uint8)) +
+	int32(sizeof(uint16));
 
 static CUtlVector<AssetEntry_t> s_Entries;
 static bool s_IsLoaded = false;
 
 static bool FailLoad(const char* pPath)
 {
-	Warning("[CAssetDatabase] Failed to load %s\n", pPath);
+	Error("[CAssetDatabase] Failed to load %s\n", pPath);
 	s_Entries.RemoveAll();
 	s_IsLoaded = false;
 
@@ -39,7 +44,7 @@ bool CAssetDatabase::Load(const char* pPath)
 	s_IsLoaded = false;
 	if (!pPath)
 	{
-		Warning("[CAssetDatabase] Failed to load asset database\n");
+		Error("[CAssetDatabase] Failed to load asset database\n");
 
 		return false;
 	}
@@ -62,18 +67,20 @@ bool CAssetDatabase::Load(const char* pPath)
 		return FailLoad(pPath);
 	}
 
-	if (magic != s_AssetDatabaseMagic ||
+	if (bytes.Count() < s_AssetDatabaseHeaderSize ||
+		magic != s_AssetDatabaseMagic ||
 		version != s_AssetDatabaseVersion ||
-		entryCount > uint32(bytes.Count() / 20))
+		entryCount > uint32(
+			(bytes.Count() - s_AssetDatabaseHeaderSize) /
+			s_MinAssetEntrySize))
 	{
 		return FailLoad(pPath);
 	}
 
 	CUtlVector<AssetEntry_t> entries;
-	entries.SetCount(int32(entryCount));
 	for (int32 i = 0; i < int32(entryCount); i++)
 	{
-		AssetEntry_t& entry = entries[i];
+		AssetEntry_t entry;
 		uint8 type = 0;
 		uint16 pathLength = 0;
 		if (!reader.ReadBytes(entry.m_GUID.m_Data, 16) ||
@@ -83,40 +90,160 @@ bool CAssetDatabase::Load(const char* pPath)
 			return FailLoad(pPath);
 		}
 
-		if (!entry.m_GUID.IsValid() ||
-			type > uint8(AssetType_t::Material) ||
-			pathLength == 0 ||
-			pathLength >= s_MaxAssetPathLength)
+		if (!reader.CanRead(int32(pathLength)))
 		{
 			return FailLoad(pPath);
 		}
 
-		if (i > 0 &&
-			memcmp(
-				entries[i - 1].m_GUID.m_Data,
-				entry.m_GUID.m_Data,
-				sizeof(entry.m_GUID.m_Data)) >= 0)
+		const char* pPathData = reinterpret_cast<const char*>(
+			reader.m_pData + reader.m_Offset);
+		if (!reader.Seek(reader.m_Offset + int32(pathLength)))
 		{
 			return FailLoad(pPath);
+		}
+
+		if (!entry.m_GUID.IsValid())
+		{
+			char guidBuffer[33];
+			entry.m_GUID.WriteHex(guidBuffer);
+			Warning(
+				"[CAssetDatabase] Invalid entry %d (GUID %s): zero GUID\n",
+				i,
+				guidBuffer);
+
+			continue;
+		}
+
+		if (type > uint8(AssetType_t::Material))
+		{
+			char guidBuffer[33];
+			entry.m_GUID.WriteHex(guidBuffer);
+			Warning(
+				"[CAssetDatabase] Invalid entry %d (GUID %s): unknown type\n",
+				i,
+				guidBuffer);
+
+			continue;
+		}
+
+		if (pathLength == 0)
+		{
+			char guidBuffer[33];
+			entry.m_GUID.WriteHex(guidBuffer);
+			Warning(
+				"[CAssetDatabase] Invalid entry %d (GUID %s): empty path\n",
+				i,
+				guidBuffer);
+
+			continue;
+		}
+
+		if (pathLength >= s_MaxAssetPathLength)
+		{
+			char guidBuffer[33];
+			entry.m_GUID.WriteHex(guidBuffer);
+			Warning(
+				"[CAssetDatabase] Invalid entry %d (GUID %s): path too long\n",
+				i,
+				guidBuffer);
+
+			continue;
 		}
 
 		char pathBuffer[s_MaxAssetPathLength];
-		if (!reader.ReadBytes(pathBuffer, int32(pathLength)))
-		{
-			return FailLoad(pPath);
-		}
-
+		memcpy(pathBuffer, pPathData, size_t(pathLength));
 		pathBuffer[pathLength] = 0;
+		bool isValidPath = true;
 		for (int32 j = 0; j < int32(pathLength); j++)
 		{
-			if (pathBuffer[j] == 0)
+			if (pPathData[j] == 0)
 			{
-				return FailLoad(pPath);
+				isValidPath = false;
+
+				break;
 			}
+		}
+
+		if (!isValidPath)
+		{
+			char guidBuffer[33];
+			entry.m_GUID.WriteHex(guidBuffer);
+			Warning(
+				"[CAssetDatabase] Invalid entry %d (GUID %s): NUL in path\n",
+				i,
+				guidBuffer);
+
+			continue;
 		}
 
 		entry.m_Type = AssetType_t::Enum(type);
 		entry.m_Path = pathBuffer;
+
+		bool hasDuplicateGUID = false;
+		int32 insertIndex = entries.Count();
+		if (entries.Count() > 0)
+		{
+			const int32 lastComparison = memcmp(
+				entry.m_GUID.m_Data,
+				entries[entries.Count() - 1].m_GUID.m_Data,
+				sizeof(entry.m_GUID.m_Data));
+			if (lastComparison == 0)
+			{
+				hasDuplicateGUID = true;
+			}
+			else if (lastComparison < 0)
+			{
+				int32 low = 0;
+				int32 high = entries.Count();
+				while (low < high)
+				{
+					const int32 middle = low + (high - low) / 2;
+					const int32 comparison = memcmp(
+						entry.m_GUID.m_Data,
+						entries[middle].m_GUID.m_Data,
+						sizeof(entry.m_GUID.m_Data));
+					if (comparison <= 0)
+					{
+						high = middle;
+					}
+					else
+					{
+						low = middle + 1;
+					}
+				}
+
+				insertIndex = low;
+				if (insertIndex < entries.Count() &&
+					memcmp(
+						entry.m_GUID.m_Data,
+						entries[insertIndex].m_GUID.m_Data,
+						sizeof(entry.m_GUID.m_Data)) == 0)
+				{
+					hasDuplicateGUID = true;
+				}
+			}
+		}
+
+		if (hasDuplicateGUID)
+		{
+			char guidBuffer[33];
+			entry.m_GUID.WriteHex(guidBuffer);
+			Warning(
+				"[CAssetDatabase] Invalid entry %d (GUID %s): duplicate GUID\n",
+				i,
+				guidBuffer);
+
+			continue;
+		}
+
+		if (insertIndex == entries.Count())
+		{
+			entries.AddToTail(entry);
+		}
+		else
+		{
+			entries.InsertBefore(insertIndex, entry);
+		}
 	}
 
 	if (reader.m_Offset != bytes.Count())
