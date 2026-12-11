@@ -153,11 +153,11 @@ private:
 	CUtlVector<CFixedString> m_MaterialNames;
 	CVector3 m_AABBCenter;
 	CVector3 m_AABBExtent;
-	AssetLoadState_t::Enum m_LoadState;
-	bool m_HasBoundsOverride;
 	IRenderer* m_pRenderer;
 	BufferHandle m_hVertexBuffer;
 	BufferHandle m_hIndexBuffer;
+	AssetLoadState_t::Enum m_LoadState;
+	bool m_HasBoundsOverride;
 };
 
 #endif // MODEL_H

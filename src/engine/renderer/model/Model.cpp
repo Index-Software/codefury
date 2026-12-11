@@ -40,21 +40,21 @@ static CVertexLayout BuildStaticModelLayout()
 }
 
 CModel::CModel() :
-	m_LoadState(AssetLoadState_t::Unloaded),
-	m_HasBoundsOverride(false),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
-	m_hIndexBuffer(0)
+	m_hIndexBuffer(0),
+	m_LoadState(AssetLoadState_t::Unloaded),
+	m_HasBoundsOverride(false)
 {
 }
 
 CModel::CModel(const CVertexLayout& layout) :
 	m_Layout(layout),
-	m_LoadState(AssetLoadState_t::Unloaded),
-	m_HasBoundsOverride(false),
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
-	m_hIndexBuffer(0)
+	m_hIndexBuffer(0),
+	m_LoadState(AssetLoadState_t::Unloaded),
+	m_HasBoundsOverride(false)
 {
 }
 
