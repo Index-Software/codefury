@@ -26,13 +26,15 @@ class CScene : public CWrenBindSingleton<CScene>
 public:
 	CScene() :
 		m_pRegistry(CF_NULL),
-		m_hMainCamera(0)
+		m_hMainCamera(0),
+		m_HasWarnedCameraTransform(false)
 	{
 	}
 
 	explicit CScene(CEntityRegistry* pRegistry) :
 		m_pRegistry(pRegistry),
-		m_hMainCamera(0)
+		m_hMainCamera(0),
+		m_HasWarnedCameraTransform(false)
 	{
 	}
 
@@ -79,12 +81,14 @@ public:
 		IRenderer& renderer) WREN_BIND_SINGLETON("render()", s_pScene);
 
 private:
+	uint32 GetMainCameraEntity() const;
 	CCamera* GetMainCamera() const;
 
 	CUtlVector<uint32> m_Entities;
 	CEntityRegistry* m_pRegistry;
 	CRef<CSkybox> m_pSkybox;
 	uint32 m_hMainCamera;
+	bool m_HasWarnedCameraTransform;
 };
 
 #endif // SCENE_H

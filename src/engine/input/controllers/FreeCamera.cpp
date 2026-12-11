@@ -7,7 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "FreeCamera.h"
-#include "ecs/components/Camera.h"
+#include "ecs/components/Transform.h"
 #include "input/Input.h"
 #include "utils/Time.h"
 #include "mathsfury/Maths.h"
@@ -17,7 +17,7 @@ static const float32 s_LookSpeed = 0.1f;
 
 CFreeCamera::CFreeCamera()
 	: m_Position(0.0f, 5.0f, 9.33f)
-	, m_Yaw(-90.0f)
+	, m_Yaw(180.0f)
 	, m_Pitch(0.0f)
 	, m_Speed(20.0f)
 {
@@ -27,7 +27,10 @@ CFreeCamera::~CFreeCamera()
 {
 }
 
-void CFreeCamera::Update(CCamera& camera, IInput* pInput, float32 deltaTime)
+void CFreeCamera::Update(
+	CTransform& transform,
+	IInput* pInput,
+	float32 deltaTime)
 {
 	if (!pInput)
 	{
@@ -48,7 +51,7 @@ void CFreeCamera::Update(CCamera& camera, IInput* pInput, float32 deltaTime)
 	float32 cosPitch = cosf(m_Pitch * CMaths::Deg2Rad);
 	float32 sinPitch = sinf(m_Pitch * CMaths::Deg2Rad);
 
-	CVector3 forward(cosYaw * cosPitch, sinPitch, sinYaw * cosPitch);
+	CVector3 forward(-sinYaw * cosPitch, sinPitch, cosYaw * cosPitch);
 	forward = CMaths::Normalise(forward);
 	CVector3 right = CMaths::Normalise(
 		CMaths::Cross(forward, CVector3(0.0f, 1.0f, 0.0f)));
@@ -56,8 +59,25 @@ void CFreeCamera::Update(CCamera& camera, IInput* pInput, float32 deltaTime)
 	m_Position += right * moveX * m_Speed * deltaTime;
 	m_Position += forward * moveY * m_Speed * deltaTime;
 
-	camera.SetPosition(m_Position);
-	camera.SetRotation(CVector3(m_Pitch, m_Yaw, 0.0f));
+	transform.SetPosition(m_Position);
+	transform.LookAt(
+		m_Position + forward,
+		CVector3(0.0f, 1.0f, 0.0f));
+}
+
+void CFreeCamera::SetFromTransform(const CTransform& transform)
+{
+	m_Position = transform.GetPosition();
+
+	CVector3 forward = transform.GetForward();
+	m_Pitch = CMaths::ASin(
+		CMaths::Clamp(forward.m_Y, -1.0f, 1.0f)) *
+		CMaths::Rad2Deg;
+	if (CMaths::Abs(forward.m_Y) < 0.9999f)
+	{
+		m_Yaw = CMaths::ATan2(-forward.m_X, forward.m_Z) *
+			CMaths::Rad2Deg;
+	}
 }
 
 void CFreeCamera::SetPosition(const CVector3& position)

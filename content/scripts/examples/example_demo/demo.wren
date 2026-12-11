@@ -13,6 +13,7 @@ import "engine/maths/vector3" for CVector3
 class App {
   construct new() {
     _camera = 0
+    _cameraTransform = 0
     _freeCamera = 0
   }
 
@@ -76,19 +77,16 @@ class App {
 
     var cameraEntity = CEntityRegistry.findEntityByName("Camera")
     _camera = CEntityRegistry.getComponent(cameraEntity, "CCamera")
-    var cameraTransform = CEntityRegistry.getComponent(
+    _cameraTransform = CEntityRegistry.getComponent(
       cameraEntity,
       "CTransform")
 
     _freeCamera = CFreeCamera.new()
-    _freeCamera.setPosition(cameraTransform.getPosition)
-    _freeCamera.setRotation(cameraTransform.getRotation)
+    _freeCamera.setFromTransform(_cameraTransform)
   }
 
   update(dt) {
-    _freeCamera.update(_camera, dt)
-    _camera.setPosition(_freeCamera.getPosition)
-    _camera.setRotation(_freeCamera.getRotation)
+    _freeCamera.update(_cameraTransform, dt)
     _camera.setPerspective(45.0, IRenderer.getAspectRatio(), 0.1, 2000.0)
 
     CScene.render()

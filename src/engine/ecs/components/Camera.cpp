@@ -8,7 +8,6 @@
 
 #include "Camera.h"
 #include "scene/SceneComponentRegistry.h"
-#include <math.h>
 
 SCENE_REGISTER_COMPONENT(CCamera);
 
@@ -42,9 +41,6 @@ void CCamera::RegisterSchema()
 		SceneComponentProperty_t(
 			"backgroundColor",
 			&CCamera::m_BackgroundColor),
-		SceneComponentProperty_t("position", &CCamera::m_Position),
-		SceneComponentProperty_t("target", &CCamera::m_Target),
-		SceneComponentProperty_t("up", &CCamera::m_Up),
 		SceneComponentProperty_t("fov", &CCamera::m_FOV),
 		SceneComponentProperty_t("nearPlane", &CCamera::m_NearPlane),
 		SceneComponentProperty_t("farPlane", &CCamera::m_FarPlane),
@@ -68,50 +64,6 @@ void CCamera::SetPerspective(
 	m_FarPlane = farPlane;
 }
 
-void CCamera::SetPosition(const CVector3& position)
-{
-	m_Position = position;
-}
-
-void CCamera::LookAt(const CVector3& target, const CVector3& up)
-{
-	m_Target = target;
-	m_Up = up;
-}
-
-void CCamera::SetRotation(const CVector3& rotation)
-{
-	float32 pitchRad = rotation.m_X * CMaths::Deg2Rad;
-	float32 yawRad = rotation.m_Y * CMaths::Deg2Rad;
-	float32 rollRad = rotation.m_Z * CMaths::Deg2Rad;
-
-	CVector3 forward;
-	forward.m_X = cosf(yawRad) * cosf(pitchRad);
-	forward.m_Y = sinf(pitchRad);
-	forward.m_Z = sinf(yawRad) * cosf(pitchRad);
-	forward = CMaths::Normalise(forward);
-
-	CVector3 right = CMaths::Normalise(
-		CMaths::Cross(forward, CVector3(0.0f, 1.0f, 0.0f)));
-
-	CVector3 up = CMaths::Normalise(CMaths::Cross(right, forward));
-
-	if (rollRad != 0.0f)
-	{
-		CMatrix4 rollMatrix = CMaths::Rotate(CMatrix4(1.0f), rollRad, forward);
-
-		CVector4 upVector4(up.m_X, up.m_Y, up.m_Z, 0.0f);
-		CVector4 upRotated = rollMatrix * upVector4;
-
-		up = CMaths::Normalise(
-			CVector3(upRotated.m_X, upRotated.m_Y, upRotated.m_Z));
-	}
-
-	CVector3 target = m_Position + forward;
-
-	LookAt(target, up);
-}
-
 void CCamera::GetFrustumSliceSphere(
 	float32 nearDepth,
 	float32 farDepth,
@@ -124,11 +76,12 @@ void CCamera::GetFrustumSliceSphere(
 	const float32 tanHalfDiagonalSq = tanHalfDiagonal * tanHalfDiagonal;
 	const float32 depthSum = farDepth + nearDepth;
 	const float32 depthDiff = farDepth - nearDepth;
-	const CVector3 forward = CMaths::Normalise(m_Target - m_Position);
+	const CVector3 position = GetPosition();
+	const CVector3 forward = GetForward();
 
 	if (tanHalfDiagonalSq >= depthDiff / depthSum)
 	{
-		outCenter = m_Position + forward * farDepth;
+		outCenter = position + forward * farDepth;
 		outRadius = farDepth * tanHalfDiagonal;
 
 		return;
@@ -136,7 +89,7 @@ void CCamera::GetFrustumSliceSphere(
 
 	const float32 centerDepth =
 		0.5f * depthSum * (1.0f + tanHalfDiagonalSq);
-	outCenter = m_Position + forward * centerDepth;
+	outCenter = position + forward * centerDepth;
 	outRadius = 0.5f * CMaths::Sqrt(
 		depthDiff * depthDiff +
 		2.0f * (farDepth * farDepth + nearDepth * nearDepth) *
@@ -146,7 +99,9 @@ void CCamera::GetFrustumSliceSphere(
 
 CMatrix4 CCamera::GetViewMatrix() const
 {
-	return CMaths::LookAt(m_Position, m_Target, m_Up);
+	const CVector3 position = GetPosition();
+
+	return CMaths::LookAt(position, position + GetForward(), GetUp());
 }
 
 CMatrix4 CCamera::GetProjectionMatrix() const

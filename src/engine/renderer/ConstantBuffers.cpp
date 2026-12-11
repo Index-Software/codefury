@@ -289,11 +289,9 @@ void CConstantBuffers::UpdateCamera(IRenderer& renderer, const CCamera* pCamera)
 	}
 
 	CVector3 pos = pCamera->GetPosition();
-	CVector3 target = pCamera->GetTarget();
-	CVector3 forward = CMaths::Normalise(target - pos);
-	CVector3 right = CMaths::Normalise(
-		CMaths::Cross(forward, CVector3(0.0f, 1.0f, 0.0f)));
-	CVector3 up = CMaths::Normalise(CMaths::Cross(right, forward));
+	CVector3 forward = pCamera->GetForward();
+	CVector3 right = pCamera->GetRight();
+	CVector3 up = pCamera->GetUp();
 
 	float32 tanHalfFOV = tanf(pCamera->GetFOV() * 0.5f * CMaths::Deg2Rad);
 	float32 aspect = pCamera->GetAspect();

@@ -351,6 +351,23 @@ void CScene::Update(
 
 	pCameraComponent->SetAspect(renderer.GetAspectRatio());
 
+	uint32 hCamera = GetMainCameraEntity();
+	if (hCamera != 0 && m_pRegistry)
+	{
+		if (m_pRegistry->GetComponent<CTransform>(hCamera))
+		{
+			pCameraComponent->SetWorldMatrix(
+				m_pRegistry->GetWorldMatrix(hCamera));
+		}
+		else if (!m_HasWarnedCameraTransform)
+		{
+			Warning(
+				"[CScene] Camera entity has no transform, "
+				"keeping the default view\n");
+			m_HasWarnedCameraTransform = true;
+		}
+	}
+
 	CVector3 cameraPos = pCameraComponent->GetPosition();
 
 	if (m_pSkybox && m_pSkybox->GetMesh())
@@ -476,23 +493,19 @@ void CScene::Render(
 	}
 }
 
-CCamera* CScene::GetMainCamera() const
+uint32 CScene::GetMainCameraEntity() const
 {
 	if (m_hMainCamera != 0)
 	{
-		return m_pRegistry
-			? m_pRegistry->GetCameraComponent(m_hMainCamera)
-			: CF_NULL;
+		return m_hMainCamera;
 	}
 
 	for (int32 i = 0; i < m_Entities.Count(); i++)
 	{
-		CCamera* pCamera = m_pRegistry
-			? m_pRegistry->GetCameraComponent(m_Entities[i])
-			: CF_NULL;
-		if (pCamera)
+		if (m_pRegistry &&
+			m_pRegistry->GetCameraComponent(m_Entities[i]))
 		{
-			return pCamera;
+			return m_Entities[i];
 		}
 	}
 
@@ -501,9 +514,18 @@ CCamera* CScene::GetMainCamera() const
 		CEntity cameraEntity = m_pRegistry->FindEntityByName("Camera");
 		if (cameraEntity.IsValid())
 		{
-			return m_pRegistry->GetCameraComponent(cameraEntity.GetID());
+			return cameraEntity.GetID();
 		}
 	}
 
-	return CF_NULL;
+	return 0;
+}
+
+CCamera* CScene::GetMainCamera() const
+{
+	uint32 hCamera = GetMainCameraEntity();
+
+	return hCamera != 0 && m_pRegistry
+		? m_pRegistry->GetCameraComponent(hCamera)
+		: CF_NULL;
 }

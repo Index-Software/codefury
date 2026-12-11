@@ -52,7 +52,7 @@ static CMatrix4 BuildLightSpaceMatrix(
 		if (pCamera)
 		{
 			const CVector3 camPos = pCamera->GetPosition();
-			center = camPos + CMaths::Normalise(pCamera->GetTarget() - camPos) *
+			center = camPos + pCamera->GetForward() *
 				dirLight.m_ShadowCenterOffset;
 		}
 	}

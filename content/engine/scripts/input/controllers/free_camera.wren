@@ -1,8 +1,9 @@
 foreign class CFreeCamera {
   foreign construct new()
 
-  foreign update(camera, deltaTime)
+  foreign update(transform, deltaTime)
 
+  foreign setFromTransform(transform)
   foreign setPosition(position)
   foreign setRotation(rotation)
   foreign setSpeed(speed)

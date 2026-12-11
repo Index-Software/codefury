@@ -999,7 +999,13 @@ static void WrenBindForward_CFreeCamera_init_new_0param(WrenVM* pVM)
 static void WrenBindForward_CFreeCamera_update_2param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->Update(( *static_cast<CCamera*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), CWrenBindSingleton<IInput>::s_pInstance, static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
+	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->Update(( *static_cast<CTransform*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), CWrenBindSingleton<IInput>::s_pInstance, static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_CFreeCamera_setFromTransform_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetFromTransform(( *static_cast<CTransform*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
 static void WrenBindForward_CFreeCamera_setPosition_1param(WrenVM* pVM)
@@ -1065,34 +1071,6 @@ static void WrenBindForward_CCamera_setPerspective_4param(WrenVM* pVM)
 {
 	(void)pVM;
 	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPerspective(static_cast<float32>(wrenGetSlotDouble(pVM, 1)), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<float32>(wrenGetSlotDouble(pVM, 4)));
-}
-
-static void WrenBindForward_CCamera_setPosition_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
-}
-
-static void WrenBindForward_CCamera_lookAt_2param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->LookAt(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
-}
-
-static void WrenBindForward_CCamera_setRotation_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetRotation(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
-}
-
-static void WrenBindForward_CCamera_getPosition_0param(WrenVM* pVM)
-{
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
-}
-
-static void WrenBindForward_CCamera_getTarget_0param(WrenVM* pVM)
-{
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetTarget());
 }
 
 static void WrenBindForward_CCamera_getAspect_0param(WrenVM* pVM)
@@ -2308,6 +2286,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("IAudio", "setSoundVolume(_,_)", WrenBindForward_IAudio_setSoundVolume_2param, true),
 	BIND("CFreeCamera", "init new()", WrenBindForward_CFreeCamera_init_new_0param, false),
 	BIND("CFreeCamera", "update(_,_)", WrenBindForward_CFreeCamera_update_2param, false),
+	BIND("CFreeCamera", "setFromTransform(_)", WrenBindForward_CFreeCamera_setFromTransform_1param, false),
 	BIND("CFreeCamera", "setPosition(_)", WrenBindForward_CFreeCamera_setPosition_1param, false),
 	BIND("CFreeCamera", "setRotation(_)", WrenBindForward_CFreeCamera_setRotation_1param, false),
 	BIND("CFreeCamera", "setSpeed(_)", WrenBindForward_CFreeCamera_setSpeed_1param, false),
@@ -2319,11 +2298,6 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTextureCache", "releaseUnused()", WrenBindForward_CTextureCache_releaseUnused_0param, true),
 	BIND("CCamera", "init new()", WrenBindForward_CCamera_init_new_0param, false),
 	BIND("CCamera", "setPerspective(_,_,_,_)", WrenBindForward_CCamera_setPerspective_4param, false),
-	BIND("CCamera", "setPosition(_)", WrenBindForward_CCamera_setPosition_1param, false),
-	BIND("CCamera", "lookAt(_,_)", WrenBindForward_CCamera_lookAt_2param, false),
-	BIND("CCamera", "setRotation(_)", WrenBindForward_CCamera_setRotation_1param, false),
-	BIND("CCamera", "getPosition", WrenBindForward_CCamera_getPosition_0param, false),
-	BIND("CCamera", "getTarget", WrenBindForward_CCamera_getTarget_0param, false),
 	BIND("CCamera", "getAspect", WrenBindForward_CCamera_getAspect_0param, false),
 	BIND("CCamera", "getFOV", WrenBindForward_CCamera_getFOV_0param, false),
 	BIND("CCamera", "setAntialiasing(_)", WrenBindForward_CCamera_setAntialiasing_1param, false),

@@ -15,7 +15,7 @@
 #include "WrenBind.h"
 
 class IInput;
-class CCamera;
+class CTransform;
 
 class CFreeCamera
 {
@@ -24,10 +24,12 @@ public:
 	~CFreeCamera();
 
 	void Update(
-		CCamera& camera,
+		CTransform& transform,
 		IInput* pInput,
 		float32 deltaTime) WREN_BIND("update(_,_)");
 
+	void SetFromTransform(const CTransform& transform)
+		WREN_BIND("setFromTransform(_)");
 	void SetPosition(const CVector3& position) WREN_BIND("setPosition(_)");
 	void SetRotation(const CVector3& rotation) WREN_BIND("setRotation(_)");
 	void SetSpeed(float32 speed) WREN_BIND("setSpeed(_)");
