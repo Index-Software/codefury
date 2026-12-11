@@ -25,7 +25,7 @@ class App {
     gridShader.createFromSource("Grid")
 
     if (!CScene.loadScene("assets/scenes/demo.scene")) {
-      print("warning: failed to load assets/scenes/demo.scene")
+      System.print("warning: failed to load assets/scenes/demo.scene")
     }
 
     var floorMaterial = CMaterial.new()
