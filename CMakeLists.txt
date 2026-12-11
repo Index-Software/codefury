@@ -306,6 +306,7 @@ if(BUILD_PS3)
 		COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/build_content.py
 			--platform ps3
 			--output ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+			--assets ${CMAKE_SOURCE_DIR}/content/engine/assets
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		COMMENT "Building content"
 	)
@@ -386,6 +387,7 @@ else()
 		COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/build_content.py
 			--platform linux
 			--output ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+			--assets ${CMAKE_SOURCE_DIR}/content/engine/assets
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		COMMENT "Building content"
 	)
