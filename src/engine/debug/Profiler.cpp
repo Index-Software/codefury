@@ -382,6 +382,17 @@ bool CProfiler::FormatLine(int32 lineIndex, char* pBuffer, uint32 bufferSize)
 {
 	if (lineIndex == 0)
 	{
+		if (!s_IsRendererStatsEnabled)
+		{
+			snprintf(
+				pBuffer,
+				bufferSize,
+				"Frame  %.2f ms",
+				static_cast<double>(s_FrameAvgMs));
+
+			return true;
+		}
+
 		char tris[16];
 		FormatTriangles(tris, uint32(sizeof(tris)), s_FrameAvgTris);
 
@@ -414,6 +425,19 @@ bool CProfiler::FormatLine(int32 lineIndex, char* pBuffer, uint32 bufferSize)
 		}
 		indent[indentLength] = '\0';
 
+		if (!s_IsRendererStatsEnabled)
+		{
+			snprintf(
+				pBuffer,
+				bufferSize,
+				"%s%s  %.2f ms",
+				indent,
+				section.m_pName,
+				static_cast<double>(section.m_AvgMs));
+
+			return true;
+		}
+
 		snprintf(
 			pBuffer,
 			bufferSize,
@@ -428,6 +452,21 @@ bool CProfiler::FormatLine(int32 lineIndex, char* pBuffer, uint32 bufferSize)
 	}
 
 	lineIndex -= s_SnapshotCount;
+
+	if (!s_IsRendererStatsEnabled)
+	{
+		if (lineIndex == 0)
+		{
+			snprintf(
+				pBuffer,
+				bufferSize,
+				"Renderer stats disabled (GCMGL_STATS)");
+
+			return true;
+		}
+
+		return false;
+	}
 
 	if (s_MemorySnapshot.m_HeapSizeBytes > 0)
 	{

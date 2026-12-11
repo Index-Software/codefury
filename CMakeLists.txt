@@ -20,6 +20,10 @@ set(CMAKE_CXX_STANDARD 98)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -frtti")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+if(GCMGL_STATS)
+	add_definitions(-DGCMGL_STATS)
+endif()
+
 set(ENGINE_SRCS
 	src/engine/scene/Scene.cpp
 	src/engine/scene/SceneSerializer.cpp

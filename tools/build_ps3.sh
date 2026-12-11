@@ -31,6 +31,7 @@ export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
 export PSL1GHT="${PSL1GHT:-/usr/local/ps3dev}"
 export APP="$APP"
 export BUILD_TYPE=Release
+export GCMGL_STATS="${GCMGL_STATS:-0}"
 
 echo "Cleaning previous build..."
 rm -rf "$BUILD_DIR/bin/ps3" "$BUILD_DIR/obj/ps3" || true
