@@ -461,6 +461,118 @@ static bool ParseEntity(
 	return true;
 }
 
+static bool ParseFog(
+	yyjson_val* pValue,
+	SceneData_t& outData,
+	CFixedString& outError)
+{
+	outData.m_HasFog = false;
+	if (yyjson_is_null(pValue))
+	{
+		return true;
+	}
+
+	if (!yyjson_is_obj(pValue))
+	{
+		return Fail(outError, "scene fog must be an object");
+	}
+
+	if (HasDuplicateKeys(pValue))
+	{
+		return Fail(outError, "duplicate fog key");
+	}
+
+	SceneFog_t fog;
+	yyjson_obj_iter iter = yyjson_obj_iter_with(pValue);
+	yyjson_val* pKey;
+	while ((pKey = yyjson_obj_iter_next(&iter)))
+	{
+		const std::string key(yyjson_get_str(pKey), yyjson_get_len(pKey));
+		yyjson_val* pField = yyjson_obj_iter_get_val(pKey);
+		if (key == "color")
+		{
+			if (!yyjson_is_arr(pField) || yyjson_arr_size(pField) != 3)
+			{
+				return Fail(outError, "fog color must be an array of 3 numbers");
+			}
+
+			float32 channels[3];
+			for (size_t i = 0; i < 3; i++)
+			{
+				if (!ConvertNumber(yyjson_arr_get(pField, i), channels[i]))
+				{
+					return Fail(
+						outError,
+						"fog color must be an array of 3 numbers");
+				}
+			}
+
+			fog.m_R = channels[0];
+			fog.m_G = channels[1];
+			fog.m_B = channels[2];
+		}
+		else if (key == "density")
+		{
+			if (!ConvertNumber(pField, fog.m_Density))
+			{
+				return Fail(outError, "fog density must be a number");
+			}
+		}
+		else if (key == "heightFalloff")
+		{
+			if (!ConvertNumber(pField, fog.m_HeightFalloff))
+			{
+				return Fail(
+					outError,
+					"fog heightFalloff must be a number");
+			}
+		}
+		else if (key == "height")
+		{
+			if (!ConvertNumber(pField, fog.m_Height))
+			{
+				return Fail(outError, "fog height must be a number");
+			}
+		}
+		else if (key == "startDistance")
+		{
+			if (!ConvertNumber(pField, fog.m_StartDistance))
+			{
+				return Fail(
+					outError,
+					"fog startDistance must be a number");
+			}
+		}
+		else if (key == "maxOpacity")
+		{
+			if (!ConvertNumber(pField, fog.m_MaxOpacity))
+			{
+				return Fail(
+					outError,
+					"fog maxOpacity must be a number");
+			}
+		}
+		else
+		{
+			return FailValue(outError, "unknown fog key", key);
+		}
+	}
+
+	if (fog.m_Density < 0.0f ||
+		fog.m_HeightFalloff < 0.0f ||
+		fog.m_StartDistance < 0.0f ||
+		fog.m_MaxOpacity < 0.0f ||
+		fog.m_MaxOpacity > 1.0f)
+	{
+		return Fail(outError, "fog value is out of range");
+	}
+
+	outData.m_Fog = fog;
+	outData.m_HasFog = true;
+
+	return true;
+}
+
 static bool ParseRoot(
 	yyjson_val* pRoot,
 	SceneData_t& outData,
@@ -486,6 +598,13 @@ static bool ParseRoot(
 		if (key == "skybox")
 		{
 			if (!ConvertSkyboxGUID(pValue, outData.m_SkyboxGUID, outError))
+			{
+				return false;
+			}
+		}
+		else if (key == "fog")
+		{
+			if (!ParseFog(pValue, outData, outError))
 			{
 				return false;
 			}
@@ -681,6 +800,24 @@ static int DumpScene(const char* pPath)
 	else
 	{
 		printf("skybox null\n");
+	}
+	if (scene.m_HasFog)
+	{
+		const SceneFog_t& fog = scene.m_Fog;
+		printf(
+			"fog %g %g %g %g %g %g %g %g\n",
+			double(fog.m_R),
+			double(fog.m_G),
+			double(fog.m_B),
+			double(fog.m_Density),
+			double(fog.m_HeightFalloff),
+			double(fog.m_Height),
+			double(fog.m_StartDistance),
+			double(fog.m_MaxOpacity));
+	}
+	else
+	{
+		printf("fog none\n");
 	}
 	printf("file size %d\n", int(bytes.Count()));
 

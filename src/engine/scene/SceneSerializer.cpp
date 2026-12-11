@@ -275,6 +275,34 @@ static bool ParseScene(
 		}
 	}
 
+	uint8 hasFog = 0;
+	if (!reader.ReadBytes(&hasFog, 1) || hasFog > 1)
+	{
+		return false;
+	}
+
+	outScene.m_HasFog = hasFog != 0;
+	if (outScene.m_HasFog)
+	{
+		SceneFog_t& fog = outScene.m_Fog;
+		if (!ReadFloat32(reader, fog.m_R) ||
+			!ReadFloat32(reader, fog.m_G) ||
+			!ReadFloat32(reader, fog.m_B) ||
+			!ReadFloat32(reader, fog.m_Density) ||
+			!ReadFloat32(reader, fog.m_HeightFalloff) ||
+			!ReadFloat32(reader, fog.m_Height) ||
+			!ReadFloat32(reader, fog.m_StartDistance) ||
+			!ReadFloat32(reader, fog.m_MaxOpacity) ||
+			fog.m_Density < 0.0f ||
+			fog.m_HeightFalloff < 0.0f ||
+			fog.m_StartDistance < 0.0f ||
+			fog.m_MaxOpacity < 0.0f ||
+			fog.m_MaxOpacity > 1.0f)
+		{
+			return false;
+		}
+	}
+
 	if (reader.m_Offset != bytes.Count() ||
 		outScene.HasParentCycle())
 	{
@@ -375,6 +403,27 @@ static bool IsValidScene(const SceneData_t& data)
 		}
 	}
 
+	if (data.m_HasFog)
+	{
+		const SceneFog_t& fog = data.m_Fog;
+		if (!IsFinite(fog.m_R) ||
+			!IsFinite(fog.m_G) ||
+			!IsFinite(fog.m_B) ||
+			!IsFinite(fog.m_Density) ||
+			!IsFinite(fog.m_HeightFalloff) ||
+			!IsFinite(fog.m_Height) ||
+			!IsFinite(fog.m_StartDistance) ||
+			!IsFinite(fog.m_MaxOpacity) ||
+			fog.m_Density < 0.0f ||
+			fog.m_HeightFalloff < 0.0f ||
+			fog.m_StartDistance < 0.0f ||
+			fog.m_MaxOpacity < 0.0f ||
+			fog.m_MaxOpacity > 1.0f)
+		{
+			return false;
+		}
+	}
+
 	return !data.HasParentCycle();
 }
 
@@ -434,6 +483,12 @@ static bool BuildFileSize(const SceneData_t& data, uint32& outSize)
 					ValueSize(property.m_Value);
 			}
 		}
+	}
+
+	size += 1;
+	if (data.m_HasFog)
+	{
+		size += 32;
 	}
 
 	if (size > 0x7fffffff)
@@ -559,6 +614,21 @@ bool CSceneSerializer::Serialize(
 				WritePropertyValue(writer, property.m_Value);
 			}
 		}
+	}
+
+	const uint8 hasFog = data.m_HasFog ? 1 : 0;
+	writer.WriteBytes(&hasFog, 1);
+	if (data.m_HasFog)
+	{
+		const SceneFog_t& fog = data.m_Fog;
+		writer.WriteFloat32(fog.m_R);
+		writer.WriteFloat32(fog.m_G);
+		writer.WriteFloat32(fog.m_B);
+		writer.WriteFloat32(fog.m_Density);
+		writer.WriteFloat32(fog.m_HeightFalloff);
+		writer.WriteFloat32(fog.m_Height);
+		writer.WriteFloat32(fog.m_StartDistance);
+		writer.WriteFloat32(fog.m_MaxOpacity);
 	}
 
 	return true;

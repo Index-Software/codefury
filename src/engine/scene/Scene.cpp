@@ -247,6 +247,20 @@ bool CScene::LoadScene(const char* pPath)
 	Clear();
 	m_hMainCamera = 0;
 	SetSkybox(CF_NULL);
+	m_Fog = Fog_t();
+
+	if (sceneData.m_HasFog)
+	{
+		SetFogColor(CColor(
+			sceneData.m_Fog.m_R,
+			sceneData.m_Fog.m_G,
+			sceneData.m_Fog.m_B));
+		SetFogDensity(sceneData.m_Fog.m_Density);
+		SetFogHeightFalloff(sceneData.m_Fog.m_HeightFalloff);
+		SetFogHeight(sceneData.m_Fog.m_Height);
+		SetFogStartDistance(sceneData.m_Fog.m_StartDistance);
+		SetFogMaxOpacity(sceneData.m_Fog.m_MaxOpacity);
+	}
 
 	bool hasFailed = false;
 
