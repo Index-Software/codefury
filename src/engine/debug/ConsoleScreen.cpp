@@ -66,7 +66,8 @@ CConsoleScreen::CConsoleScreen() :
 	m_MatchCount(0),
 	m_MatchIndex(-1),
 	m_Scroll(0),
-	m_IsOpen(false)
+	m_IsOpen(false),
+	m_IsMouseCapturedBeforeOpen(false)
 {
 	memset(m_pMatches, 0, sizeof(m_pMatches));
 	memset(m_Input, 0, sizeof(m_Input));
@@ -77,7 +78,12 @@ void CConsoleScreen::Update(IInput& input)
 {
 	if (!s_conEnable.GetBool())
 	{
-		m_IsOpen = false;
+		if (m_IsOpen)
+		{
+			m_IsOpen = false;
+			input.SetMouseCaptured(m_IsMouseCapturedBeforeOpen);
+			input.DiscardInput();
+		}
 
 		return;
 	}
@@ -110,6 +116,20 @@ void CConsoleScreen::Update(IInput& input)
 		{
 			HandleEvent(event);
 		}
+	}
+
+	if (m_IsOpen && !wasOpen)
+	{
+		m_IsMouseCapturedBeforeOpen = input.GetMouseCaptured();
+		input.SetMouseCaptured(false);
+	}
+	else if (!m_IsOpen && wasOpen)
+	{
+		input.SetMouseCaptured(m_IsMouseCapturedBeforeOpen);
+	}
+	else if (m_IsOpen && input.GetMouseCaptured())
+	{
+		input.SetMouseCaptured(false);
 	}
 
 	if (m_IsOpen || wasOpen)

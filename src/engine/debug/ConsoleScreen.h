@@ -54,6 +54,7 @@ private:
 	int32 m_MatchIndex;
 	int32 m_Scroll;
 	bool m_IsOpen;
+	bool m_IsMouseCapturedBeforeOpen;
 };
 
 #endif // CONSOLESCREEN_H
