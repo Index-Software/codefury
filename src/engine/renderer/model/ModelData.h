@@ -30,8 +30,7 @@ struct ModelVertexLayout_t
 {
 	enum Enum
 	{
-		Static = 1,
-		StaticTangent = 2
+		Static = 1
 	};
 };
 
