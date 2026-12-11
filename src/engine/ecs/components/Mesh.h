@@ -46,7 +46,7 @@ public:
 		return "CMesh";
 	}
 
-	virtual void OnSceneLoaded() CF_OVERRIDE;
+	virtual bool OnSceneLoaded() CF_OVERRIDE;
 
 	void SetData(CModel* pData);
 

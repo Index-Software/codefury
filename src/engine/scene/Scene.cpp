@@ -88,12 +88,13 @@ static CRef<CSkybox> CreateSkybox(const AssetGUID_t& guid)
 	return skybox;
 }
 
-static void ApplyComponentProperties(
+static bool ApplyComponentProperties(
 	CEntityComponent* pComponent,
 	const SceneComponentType_t& type,
 	const SceneComponentData_t& componentData,
 	const char* pEntityName)
 {
+	bool isApplied = true;
 	for (int32 p = 0; p < componentData.m_Properties.Count(); p++)
 	{
 		const ScenePropertyData_t& propertyData =
@@ -110,6 +111,7 @@ static void ApplyComponentProperties(
 				propertyData.m_Name.c_str(),
 				componentData.m_TypeName.c_str(),
 				pEntityName);
+			isApplied = false;
 
 			continue;
 		}
@@ -125,8 +127,11 @@ static void ApplyComponentProperties(
 				propertyData.m_Name.c_str(),
 				componentData.m_TypeName.c_str(),
 				pEntityName);
+			isApplied = false;
 		}
 	}
+
+	return isApplied;
 }
 
 void CScene::AddEntity(uint32 hID)
@@ -198,6 +203,8 @@ bool CScene::LoadScene(const char* pPath)
 	m_hMainCamera = 0;
 	SetSkybox(CF_NULL);
 
+	bool hasFailed = false;
+
 	CUtlVector<uint32> entityIDs;
 	entityIDs.SetCount(sceneData.m_Entities.Count());
 
@@ -223,6 +230,7 @@ bool CScene::LoadScene(const char* pPath)
 					"[CScene] Unknown component type %s for entity %s\n",
 					componentData.m_TypeName.c_str(),
 					entityData.m_Name.c_str());
+				hasFailed = true;
 
 				continue;
 			}
@@ -240,18 +248,25 @@ bool CScene::LoadScene(const char* pPath)
 					"for entity %s\n",
 					componentData.m_TypeName.c_str(),
 					entityData.m_Name.c_str());
+				hasFailed = true;
 
 				continue;
 			}
 
-			ApplyComponentProperties(
-				component.Get(),
-				*pType,
-				componentData,
-				entityData.m_Name.c_str());
+			if (!ApplyComponentProperties(
+					component.Get(),
+					*pType,
+					componentData,
+					entityData.m_Name.c_str()))
+			{
+				hasFailed = true;
+			}
 
 			m_pRegistry->AddComponent(hID, component.Get());
-			component->OnSceneLoaded();
+			if (!component->OnSceneLoaded())
+			{
+				hasFailed = true;
+			}
 		}
 	}
 
@@ -270,17 +285,22 @@ bool CScene::LoadScene(const char* pPath)
 			Warning(
 				"[CScene] Failed to set parent for entity %s\n",
 				sceneData.m_Entities[i].m_Name.c_str());
+			hasFailed = true;
 		}
 	}
 
 	if (sceneData.m_SkyboxGUID.IsValid())
 	{
 		CRef<CSkybox> skybox = CreateSkybox(sceneData.m_SkyboxGUID);
+		if (!skybox.IsValid())
+		{
+			hasFailed = true;
+		}
 
 		SetSkybox(skybox.IsValid() ? skybox.Get() : CF_NULL);
 	}
 
-	return true;
+	return !hasFailed;
 }
 
 void CScene::SetSkybox(CSkybox* pSkybox)

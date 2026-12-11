@@ -13,11 +13,11 @@
 #include "utils/AssetDatabase.h"
 #include "dbg.h"
 
-static void LoadModel(CMesh* pMesh, const AssetGUID_t& modelGUID)
+static bool LoadModel(CMesh* pMesh, const AssetGUID_t& modelGUID)
 {
 	if (!modelGUID.IsValid())
 	{
-		return;
+		return true;
 	}
 
 	const AssetEntry_t* entry = CAssetDatabase::FindByGUID(modelGUID);
@@ -27,14 +27,14 @@ static void LoadModel(CMesh* pMesh, const AssetGUID_t& modelGUID)
 		modelGUID.WriteHex(guidBuffer);
 		Warning("[CMesh] Failed to resolve model %s\n", guidBuffer);
 
-		return;
+		return false;
 	}
 
 	if (entry->m_Type != AssetType_t::Model)
 	{
 		Warning("[CMesh] Failed to resolve model %s\n", entry->m_Path.c_str());
 
-		return;
+		return false;
 	}
 
 	IRenderer* pRenderer = CWrenBindSingleton<IRenderer>::s_pInstance;
@@ -42,7 +42,7 @@ static void LoadModel(CMesh* pMesh, const AssetGUID_t& modelGUID)
 	{
 		Warning("[CMesh] Failed to load model %s\n", entry->m_Path.c_str());
 
-		return;
+		return false;
 	}
 
 	CRef<CModel> model = CModelCache::LoadFromFile(
@@ -52,13 +52,15 @@ static void LoadModel(CMesh* pMesh, const AssetGUID_t& modelGUID)
 	{
 		Warning("[CMesh] Failed to load model %s\n", entry->m_Path.c_str());
 
-		return;
+		return false;
 	}
 
 	pMesh->SetData(model.Get());
+
+	return true;
 }
 
-static void LoadMaterials(
+static bool LoadMaterials(
 	CMesh* pMesh,
 	const CUtlVector<AssetGUID_t>& materialGUIDs)
 {
@@ -67,8 +69,10 @@ static void LoadMaterials(
 	{
 		Warning("[CMesh] Failed to load material\n");
 
-		return;
+		return false;
 	}
+
+	bool isLoaded = true;
 
 	for (int32 i = 0; i < materialGUIDs.Count(); i++)
 	{
@@ -84,6 +88,7 @@ static void LoadMaterials(
 			char guidBuffer[33];
 			materialGUID.WriteHex(guidBuffer);
 			Warning("[CMesh] Failed to resolve material %s\n", guidBuffer);
+			isLoaded = false;
 
 			continue;
 		}
@@ -93,6 +98,7 @@ static void LoadMaterials(
 			Warning(
 				"[CMesh] Failed to resolve material %s\n",
 				entry->m_Path.c_str());
+			isLoaded = false;
 
 			continue;
 		}
@@ -105,12 +111,15 @@ static void LoadMaterials(
 			Warning(
 				"[CMesh] Failed to load material %s\n",
 				entry->m_Path.c_str());
+			isLoaded = false;
 
 			continue;
 		}
 
 		pMesh->SetMaterial(i, material.Get());
 	}
+
+	return isLoaded;
 }
 
 const CVertexLayout CMesh::s_EmptyLayout;
@@ -148,10 +157,12 @@ void CMesh::RegisterSchema()
 	CSceneComponentRegistry::Register<CMesh>("Mesh", properties);
 }
 
-void CMesh::OnSceneLoaded()
+bool CMesh::OnSceneLoaded()
 {
-	LoadModel(this, m_ModelGUID);
-	LoadMaterials(this, m_MaterialGUIDs);
+	const bool isModelLoaded = LoadModel(this, m_ModelGUID);
+	const bool areMaterialsLoaded = LoadMaterials(this, m_MaterialGUIDs);
+
+	return isModelLoaded && areMaterialsLoaded;
 }
 
 void CMesh::SetData(CModel* pData)
