@@ -1,5 +1,17 @@
 {
   "skybox": "adc7ea8a703a4172b289ef0b6bb00bfc",
+  "fog": {
+    "color": [
+      0.62,
+      0.7,
+      0.8
+    ],
+    "density": 0.015,
+    "heightFalloff": 0.1,
+    "height": -1,
+    "startDistance": 6,
+    "maxOpacity": 1
+  },
   "entities": [
     {
       "name": "DirectionalLight",

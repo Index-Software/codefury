@@ -60,7 +60,7 @@ FragmentOutput_t main(
 {
     FragmentOutput_t output;
 
-    float3 normal = normalize(input.normal) * (input.isFrontFace * 2.0 - 1.0);
+    float3 normal = normalize(input.normal) * sign(input.isFrontFace);
 #ifdef LIT_PASS_ADD
     float4 shadowPos = float4(0.0, 0.0, 0.0, 0.0);
 #else // LIT_PASS_ADD
