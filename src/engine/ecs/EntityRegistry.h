@@ -113,13 +113,15 @@ public:
 	CCamera* GetCameraComponent(uint32 hID);
 	CTransform* GetTransformComponent(uint32 hID);
 private:
+	static const int32 s_MaxEntities = 8192;
+
 	void BeginWorldFrame();
 	uint32 AllocateRecomputeStamp();
 
-	CUtlMap<uint32, CFixedString> m_Names;
-	CUtlMap<uint32, CRefList<CEntityComponent> > m_Components;
-	CUtlMap<uint32, uint32> m_Parents;
-	CUtlMap<uint32, CUtlVector<uint32> > m_Children;
+	CUtlMap<uint32, CFixedString, s_MaxEntities> m_Names;
+	CUtlMap<uint32, CRefList<CEntityComponent>, s_MaxEntities> m_Components;
+	CUtlMap<uint32, uint32, s_MaxEntities> m_Parents;
+	CUtlMap<uint32, CUtlVector<uint32>, s_MaxEntities> m_Children;
 	CUtlVector<uint32> m_WorldChain;
 	CUtlVector<CTransform*> m_WorldChainTransforms;
 	mutable CUtlVector<uint32> m_AncestorScratch;

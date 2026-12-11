@@ -14,6 +14,8 @@
 #include "dbg.h"
 #include <string.h>
 
+const int32 CEntityRegistry::s_MaxEntities;
+
 CEntityRegistry::CEntityRegistry() :
 	m_NextID(1),
 	m_WorldFrameCounter(1),
@@ -23,6 +25,17 @@ CEntityRegistry::CEntityRegistry() :
 
 CEntity CEntityRegistry::CreateEntity()
 {
+	if (m_Names.IsFull() || m_Components.IsFull() ||
+		m_Parents.IsFull() || m_Children.IsFull())
+	{
+		Error(
+			"[CEntityRegistry::CreateEntity] Maximum entity count "
+			"exceeded: %d\n",
+			s_MaxEntities);
+
+		return CEntity();
+	}
+
 	uint32 hID = m_NextID++;
 	m_Names.Insert(hID, CFixedString(""));
 	m_Components.Insert(hID, CRefList<CEntityComponent>());
@@ -35,6 +48,11 @@ CEntity CEntityRegistry::CreateEntity()
 CEntity CEntityRegistry::CreateEntity(const char* pName)
 {
 	CEntity entity = CreateEntity();
+	if (!entity.IsValid())
+	{
+		return entity;
+	}
+
 	SetEntityName(entity.GetID(), pName);
 
 	AddComponent<CTransform>(entity.GetID());
@@ -166,13 +184,17 @@ void CEntityRegistry::DestroyEntity(uint32 hID)
 
 void CEntityRegistry::AddComponent(uint32 hID, CEntityComponent* pComp)
 {
-	if (pComp)
+	if (pComp && hID != 0)
 	{
 		int32 index = m_Components.Find(hID);
 		if (index == m_Components.InvalidIndex())
 		{
 			m_Components.Insert(hID, CRefList<CEntityComponent>());
 			index = m_Components.Find(hID);
+			if (index == m_Components.InvalidIndex())
+			{
+				return;
+			}
 		}
 
 		m_Components.Element(index).Add(pComp);
@@ -246,6 +268,11 @@ const CEntityComponent* CEntityRegistry::GetComponentByType(
 
 void CEntityRegistry::SetParent(uint32 hID, uint32 hParentID)
 {
+	if (hID == 0)
+	{
+		return;
+	}
+
 	uint32 hAncestorID = hParentID;
 	for (int32 step = 0;
 		hAncestorID != 0 && step <= m_Parents.Count();

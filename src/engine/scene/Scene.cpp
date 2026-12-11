@@ -212,6 +212,14 @@ bool CScene::LoadScene(const char* pPath)
 	{
 		const SceneEntityData_t& entityData = sceneData.m_Entities[i];
 		CEntity entity = m_pRegistry->CreateEntity();
+		if (!entity.IsValid())
+		{
+			entityIDs[i] = 0;
+			hasFailed = true;
+
+			continue;
+		}
+
 		const uint32 hID = entity.GetID();
 		entityIDs[i] = hID;
 		m_pRegistry->SetEntityName(hID, entityData.m_Name.c_str());
@@ -287,7 +295,7 @@ bool CScene::LoadScene(const char* pPath)
 	for (int32 i = 0; i < sceneData.m_Entities.Count(); i++)
 	{
 		const int32 parentIndex = sceneData.m_Entities[i].m_ParentIndex;
-		if (parentIndex < 0)
+		if (parentIndex < 0 || entityIDs[i] == 0)
 		{
 			continue;
 		}
