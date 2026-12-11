@@ -383,7 +383,16 @@ bool CTexture::LoadFromFileAsync(const char* pFilename)
 
 	CTextureCache::Poll();
 
-	return CTextureCache::EnqueueLoad(this, pFilename, false);
+	if (!CTextureCache::EnqueueLoad(this, pFilename, false))
+	{
+		Warning(
+			"[CTexture] Failed to queue texture %s, loading synchronously\n",
+			pFilename);
+
+		return LoadFromFile(pFilename);
+	}
+
+	return true;
 }
 
 CRef<CTexture> CTexture::LoadFromFile(IRenderer* pRenderer, const char* pPath)

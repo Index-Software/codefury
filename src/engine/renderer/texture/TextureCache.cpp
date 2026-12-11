@@ -252,9 +252,13 @@ CRef<CTexture> CTextureCache::LoadFromFileAsync(
 	s_Pending.Add(path, pData.Get());
 	if (!EnqueueLoad(pData.Get(), pPath, true))
 	{
+		Warning(
+			"[CTextureCache] Failed to queue texture %s, loading synchronously\n",
+			pPath);
 		s_Pending.Release(pData.Get());
+		pData.Reset();
 
-		return CRef<CTexture>();
+		return LoadFromFile(pRenderer, pPath);
 	}
 
 	return pData;
@@ -273,8 +277,6 @@ bool CTextureCache::EnqueueLoad(
 	TextureLoadJob_t* pJob = s_LoadQueue.CreateJob();
 	if (!pJob)
 	{
-		Error("[CTextureCache] Failed to enqueue texture load %s\n", pPath);
-
 		return false;
 	}
 
@@ -290,7 +292,6 @@ bool CTextureCache::EnqueueLoad(
 			LoadTextureJob) ||
 		!s_LoadQueue.Push(pJob))
 	{
-		Error("[CTextureCache] Failed to enqueue texture load %s\n", pPath);
 		CAsyncLoadQueue<TextureLoadJob_t>::DeleteJob(pJob);
 		pTexture->SetLoadState(AssetLoadState_t::Unloaded);
 
