@@ -14,6 +14,7 @@ extern "C" {
 #include "wren/wrenbind/WrenBindArg.h"
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Camera.h"
+#include "ecs/components/Transform.h"
 #include "renderer/Renderer.h"
 #include "renderer/RenderQueue.h"
 #include "Maths.h"
@@ -62,6 +63,13 @@ void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM)
 				wrenGetSlotString(pVM, 1),
 				CWrenBindArg<CVector3>::Get(pVM, 2),
 				CWrenBindArg<CVector3>::Get(pVM, 3)).GetID()));
+}
+
+void WrenFwd_CTransform_LookAt(WrenVM* pVM)
+{
+	CTransform* pTransform = static_cast<CTransform*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	pTransform->LookAt(CWrenBindArg<CVector3>::Get(pVM, 1));
 }
 
 void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM)

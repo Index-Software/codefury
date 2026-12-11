@@ -41,7 +41,7 @@ public:
 	{
 		CMatrix4 rotX = CMaths::Rotate(
 			CMatrix4(1.0f),
-			m_Rotation.m_X,
+			-m_Rotation.m_X,
 			CVector3(1.0f, 0.0f, 0.0f));
 		CMatrix4 rotY = CMaths::Rotate(
 			CMatrix4(1.0f),
@@ -52,7 +52,7 @@ public:
 			m_Rotation.m_Z,
 			CVector3(0.0f, 0.0f, 1.0f));
 
-		CMatrix4 rotationMatrix = rotZ * rotY * rotX;
+		CMatrix4 rotationMatrix = rotY * rotX * rotZ;
 
 		return rotationMatrix.ToTransformMatrix(m_Position, m_Scale);
 	}
@@ -76,6 +76,36 @@ public:
 			worldMatrix.m_Data[12],
 			worldMatrix.m_Data[13],
 			worldMatrix.m_Data[14]);
+	}
+
+	CVector3 GetForward() const WREN_BIND("getForward")
+	{
+		CMatrix4 worldMatrix = GetWorldMatrix();
+
+		return CMaths::Normalise(CVector3(
+			worldMatrix.m_Data[8],
+			worldMatrix.m_Data[9],
+			worldMatrix.m_Data[10]));
+	}
+
+	CVector3 GetUp() const WREN_BIND("getUp")
+	{
+		CMatrix4 worldMatrix = GetWorldMatrix();
+
+		return CMaths::Normalise(CVector3(
+			worldMatrix.m_Data[4],
+			worldMatrix.m_Data[5],
+			worldMatrix.m_Data[6]));
+	}
+
+	CVector3 GetRight() const WREN_BIND("getRight")
+	{
+		CMatrix4 worldMatrix = GetWorldMatrix();
+
+		return CMaths::Normalise(CVector3(
+			-worldMatrix.m_Data[0],
+			-worldMatrix.m_Data[1],
+			-worldMatrix.m_Data[2]));
 	}
 
 	const CVector3& GetPosition() const WREN_BIND("getPosition")
@@ -106,6 +136,65 @@ public:
 	void SetScale(const CVector3& v) WREN_BIND("setScale(_)")
 	{
 		m_Scale = v;
+	}
+
+	void LookAt(
+		const CVector3& target,
+		const CVector3& up = CVector3(0.0f, 1.0f, 0.0f))
+		WREN_BIND("lookAt(_,_)")
+		WREN_BIND_FWD("lookAt(_)", "WrenFwd_CTransform_LookAt")
+	{
+		CVector3 forward = target - m_Position;
+		if (forward.LengthSq() < 1e-12f)
+		{
+			return;
+		}
+
+		forward = CMaths::Normalise(forward);
+
+		CVector3 upHint = up.LengthSq() < 1e-12f
+			? CVector3(0.0f, 1.0f, 0.0f)
+			: CMaths::Normalise(up);
+		if (CMaths::Abs(CMaths::Dot(forward, upHint)) > 0.9999f)
+		{
+			upHint = CVector3(0.0f, 0.0f, 1.0f);
+
+			if (CMaths::Abs(forward.m_Z) > 0.9f)
+			{
+				upHint = CVector3(1.0f, 0.0f, 0.0f);
+			}
+		}
+
+		CVector3 right = CMaths::Normalise(CMaths::Cross(forward, upHint));
+		CVector3 basisUp = CMaths::Cross(right, forward);
+
+		float32 pitch = -CMaths::ASin(
+			CMaths::Clamp(forward.m_Y, -1.0f, 1.0f)) *
+			CMaths::Rad2Deg;
+		float32 yaw = 0.0f;
+		float32 roll = 0.0f;
+		float32 horizontalSq =
+			forward.m_X * forward.m_X + forward.m_Z * forward.m_Z;
+		if (horizontalSq > 1e-12f)
+		{
+			yaw = CMaths::ATan2(-forward.m_X, forward.m_Z) *
+				CMaths::Rad2Deg;
+			roll = CMaths::ATan2(right.m_Y, basisUp.m_Y) *
+				CMaths::Rad2Deg;
+		}
+		else if (forward.m_Y > 0.0f)
+		{
+			yaw = CMaths::ATan2(basisUp.m_X, -basisUp.m_Z) *
+				CMaths::Rad2Deg;
+		}
+		else
+		{
+			yaw = CMaths::ATan2(-basisUp.m_X, basisUp.m_Z) *
+				CMaths::Rad2Deg;
+		}
+
+		m_Rotation = CVector3(pitch, yaw, roll);
+		m_HasWorldMatrix = false;
 	}
 };
 

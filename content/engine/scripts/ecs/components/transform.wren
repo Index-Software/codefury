@@ -7,6 +7,12 @@ foreign class CTransform {
 
   foreign getWorldPosition
 
+  foreign getForward
+
+  foreign getUp
+
+  foreign getRight
+
   foreign getPosition
 
   foreign setPosition(position)
@@ -18,4 +24,7 @@ foreign class CTransform {
   foreign getScale
 
   foreign setScale(scale)
+
+  foreign lookAt(target)
+  foreign lookAt(target, up)
 }
