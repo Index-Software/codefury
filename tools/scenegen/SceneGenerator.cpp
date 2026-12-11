@@ -763,13 +763,21 @@ static int GenerateSceneFile(const char* pInputPath, const char* pOutputPath)
 
 int main(int argc, char* argv[])
 {
-	if (argc == 2 && strcmp(argv[1], "--version") == 0)
+	if (argc >= 2 && strcmp(argv[1], "--version") == 0)
 	{
-		printf(
-			"scenegen 1\nscene %u\n",
-			unsigned(s_SceneVersion));
+		if (argc == 2)
+		{
+			printf(
+				"scenegen 1\nscene %u\n",
+				unsigned(s_SceneVersion));
 
-		return 0;
+			return 0;
+		}
+
+		fprintf(stderr, "error: scenegen: --version takes no arguments\n");
+		PrintUsage();
+
+		return 2;
 	}
 
 	if (argc == 3 && strcmp(argv[1], "--dump") == 0)
