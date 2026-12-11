@@ -154,6 +154,7 @@ private:
 	void ReplaceTextureHandle(TextureHandle hTexture);
 	void ApplyAnisoLevel();
 	bool LoadImported(const char* pFilename, const char* pImportedPath);
+	bool LoadSourceImage(const char* pFilename);
 
 	CFixedString m_SourcePath;
 	CUtlVector<uint8> m_Data;

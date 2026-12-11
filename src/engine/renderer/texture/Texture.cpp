@@ -288,16 +288,28 @@ bool CTexture::ReadTexture(
 	if (importedPath[0] != '\0' &&
 		CUtils::FileExists(CFixedString(importedPath)))
 	{
-		outIsImported = true;
-
 		const CFixedString fullPath =
 			CUtils::GetFullPath(CFixedString(importedPath));
 
-		return ReadImportedTextureFile(
-			fullPath.c_str(),
-			outData,
-			outDesc,
-			outPayload);
+		if (ReadImportedTextureFile(
+				fullPath.c_str(),
+				outData,
+				outDesc,
+				outPayload))
+		{
+			outIsImported = true;
+
+			return true;
+		}
+
+		Warning(
+			"[CTexture] Failed to load imported texture %s, "
+			"falling back to source image\n",
+			fullPath.c_str());
+
+		outData = TextureData_t();
+		outDesc = TextureDesc_t();
+		outPayload.RemoveAll();
 	}
 
 	const CFixedString fullPath = CUtils::GetFullPath(pPath);
@@ -340,22 +352,7 @@ bool CTexture::LoadFromFile(const char* pFilename)
 	}
 	else
 	{
-		const CFixedString fullPath = CUtils::GetFullPath(pFilename);
-		CUtlVector<uint8> pixels;
-		int32 width;
-		int32 height;
-		if (ReadSourceImageFile(fullPath.c_str(), pixels, width, height))
-		{
-			isLoaded = CreateFromSourceImage(
-				pixels,
-				width,
-				height,
-				pFilename);
-		}
-		else
-		{
-			isLoaded = false;
-		}
+		isLoaded = LoadSourceImage(pFilename);
 	}
 
 	if (isLoaded)
@@ -633,18 +630,40 @@ bool CTexture::LoadImported(const char* pFilename, const char* pImportedPath)
 	TextureData_t data;
 	TextureDesc_t desc;
 	CUtlVector<uint8> payload;
-	bool isLoaded = ReadImportedTextureFile(
-		fullPath.c_str(),
-		data,
-		desc,
-		payload);
+	if (!ReadImportedTextureFile(
+			fullPath.c_str(),
+			data,
+			desc,
+			payload))
+	{
+		Warning(
+			"[CTexture] Failed to load imported texture %s, "
+			"falling back to source image\n",
+			fullPath.c_str());
+
+		return LoadSourceImage(pFilename);
+	}
 
 	return CreateFromImportedTexture(
 		data,
 		desc,
 		payload,
 		pFilename,
-		isLoaded);
+		true);
+}
+
+bool CTexture::LoadSourceImage(const char* pFilename)
+{
+	const CFixedString fullPath = CUtils::GetFullPath(pFilename);
+	CUtlVector<uint8> pixels;
+	int32 width;
+	int32 height;
+	if (!ReadSourceImageFile(fullPath.c_str(), pixels, width, height))
+	{
+		return false;
+	}
+
+	return CreateFromSourceImage(pixels, width, height, pFilename);
 }
 
 bool CTexture::CreateFromImportedTexture(

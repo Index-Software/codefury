@@ -130,15 +130,6 @@ static void ApplyCompletions(bool isUnlimited)
 						pJob->m_Height,
 						pJob->m_Path.c_str());
 			}
-			else if (pJob->m_IsImported)
-			{
-				pTexture->CreateFromImportedTexture(
-					pJob->m_Data,
-					pJob->m_Desc,
-					pJob->m_Payload,
-					pJob->m_Path.c_str(),
-					false);
-			}
 
 			if (isLoaded)
 			{
