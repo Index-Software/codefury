@@ -8,6 +8,7 @@
 
 #include "thread/Thread.h"
 #include "dbg.h"
+#include <time.h>
 
 CThread::CThread() :
 	m_Thread(0),
@@ -71,6 +72,14 @@ void CThread::Join()
 
 	pthread_join(m_Thread, CF_NULL);
 	m_IsStarted = false;
+}
+
+void CThread::Sleep(uint32 microseconds)
+{
+	timespec remaining;
+	remaining.tv_sec = microseconds / 1000000;
+	remaining.tv_nsec = (microseconds % 1000000) * 1000;
+	nanosleep(&remaining, CF_NULL);
 }
 
 void* CThread::Entry(void* pArg)

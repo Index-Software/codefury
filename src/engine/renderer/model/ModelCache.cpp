@@ -17,6 +17,7 @@
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 #include "utils/Utils.h"
+#include "thread/Thread.h"
 #include "dbg.h"
 
 struct ModelLoadJob_t
@@ -37,6 +38,8 @@ struct ModelLoadJob_t
 static CAssetCache<CModel> s_Cache;
 static CAssetCache<CModel> s_Pending;
 static CAsyncLoadQueue<ModelLoadJob_t> s_LoadQueue;
+static const int32 s_MaxCompletionsPerPoll = 2;
+static CUtlVector<ModelLoadJob_t*> s_CompletedJobs;
 
 static void FailJob(ModelLoadJob_t* pJob)
 {
@@ -109,6 +112,60 @@ static void LoadModelJob(ModelLoadJob_t* pJob)
 	pJob->m_IsLoaded = ReadModel(pJob->m_Path.c_str(), pJob->m_Data);
 }
 
+static void ApplyCompletions(bool isUnlimited)
+{
+	s_CompletedJobs.RemoveAll();
+	if (isUnlimited)
+	{
+		s_LoadQueue.CollectCompletions(s_CompletedJobs);
+	}
+	else
+	{
+		s_LoadQueue.CollectCompletions(
+			s_CompletedJobs,
+			s_MaxCompletionsPerPoll);
+	}
+
+	for (int32 i = 0; i < s_CompletedJobs.Count(); i++)
+	{
+		ModelLoadJob_t* pJob = s_CompletedJobs[i];
+		CModel* pModel = pJob->m_Model.Get();
+		bool isLoaded = false;
+		if (pModel && pJob->m_IsLoaded && pJob->m_pRenderer)
+		{
+			isLoaded = pModel->UploadModel(*pJob->m_pRenderer, pJob->m_Data);
+			if (isLoaded)
+			{
+				pModel->SetLoadState(AssetLoadState_t::Loaded);
+			}
+			else
+			{
+				Error(
+					"[CModelCache] Failed to upload %s\n",
+					pJob->m_Path.c_str());
+				pModel->SetLoadState(AssetLoadState_t::Failed);
+			}
+		}
+		else if (pModel)
+		{
+			pModel->SetLoadState(AssetLoadState_t::Failed);
+		}
+
+		if (pModel && s_Pending.Find(pJob->m_Path).Get() == pModel)
+		{
+			s_Pending.Release(pModel);
+			if (isLoaded)
+			{
+				s_Cache.Add(pJob->m_Path, pModel);
+			}
+		}
+
+		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(pJob);
+	}
+
+	s_CompletedJobs.RemoveAll();
+}
+
 CRef<CModel> CModelCache::LoadFromFile(
 	IRenderer* pRenderer,
 	const char* pPath)
@@ -131,7 +188,12 @@ CRef<CModel> CModelCache::LoadFromFile(
 	{
 		while (pPending->GetLoadState() == int32(AssetLoadState_t::Loading))
 		{
-			Poll();
+			PollAll();
+			if (pPending->GetLoadState() ==
+				int32(AssetLoadState_t::Loading))
+			{
+				CThread::Sleep(s_SyncLoadSleepMicroseconds);
+			}
 		}
 
 		return s_Cache.Find(path);
@@ -222,45 +284,12 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 
 void CModelCache::Poll()
 {
-	CUtlVector<ModelLoadJob_t*> completedJobs;
-	s_LoadQueue.CollectCompletions(completedJobs);
+	ApplyCompletions(false);
+}
 
-	for (int32 i = 0; i < completedJobs.Count(); i++)
-	{
-		ModelLoadJob_t* pJob = completedJobs[i];
-		CModel* pModel = pJob->m_Model.Get();
-		bool isLoaded = false;
-		if (pModel && pJob->m_IsLoaded && pJob->m_pRenderer)
-		{
-			isLoaded = pModel->UploadModel(*pJob->m_pRenderer, pJob->m_Data);
-			if (isLoaded)
-			{
-				pModel->SetLoadState(AssetLoadState_t::Loaded);
-			}
-			else
-			{
-				Error(
-					"[CModelCache] Failed to upload %s\n",
-					pJob->m_Path.c_str());
-				pModel->SetLoadState(AssetLoadState_t::Failed);
-			}
-		}
-		else if (pModel)
-		{
-			pModel->SetLoadState(AssetLoadState_t::Failed);
-		}
-
-		if (pModel && s_Pending.Find(pJob->m_Path).Get() == pModel)
-		{
-			s_Pending.Release(pModel);
-			if (isLoaded)
-			{
-				s_Cache.Add(pJob->m_Path, pModel);
-			}
-		}
-
-		CAsyncLoadQueue<ModelLoadJob_t>::DeleteJob(pJob);
-	}
+void CModelCache::PollAll()
+{
+	ApplyCompletions(true);
 }
 
 void CModelCache::Release(CModel* pModel)

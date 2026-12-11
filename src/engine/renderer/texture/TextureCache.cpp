@@ -15,6 +15,7 @@
 #include "utils/AsyncLoadQueue.h"
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
+#include "thread/Thread.h"
 #include "dbg.h"
 
 struct TextureLoadJob_t
@@ -44,6 +45,8 @@ struct TextureLoadJob_t
 static CAssetCache<CTexture> s_Cache;
 static CAssetCache<CTexture> s_Pending;
 static CAsyncLoadQueue<TextureLoadJob_t> s_LoadQueue;
+static const int32 s_MaxCompletionsPerPoll = 2;
+static CUtlVector<TextureLoadJob_t*> s_CompletedJobs;
 
 static void FailJob(TextureLoadJob_t* pJob)
 {
@@ -90,6 +93,88 @@ static void LoadTextureJob(TextureLoadJob_t* pJob)
 		pJob->m_IsImported);
 }
 
+static void ApplyCompletions(bool isUnlimited)
+{
+	s_CompletedJobs.RemoveAll();
+	if (isUnlimited)
+	{
+		s_LoadQueue.CollectCompletions(s_CompletedJobs);
+	}
+	else
+	{
+		s_LoadQueue.CollectCompletions(
+			s_CompletedJobs,
+			s_MaxCompletionsPerPoll);
+	}
+
+	for (int32 i = 0; i < s_CompletedJobs.Count(); i++)
+	{
+		TextureLoadJob_t* pJob = s_CompletedJobs[i];
+		CTexture* pTexture = pJob->m_Texture.Get();
+		if (pTexture)
+		{
+			bool isLoaded = false;
+			bool isCacheable = false;
+			if (pJob->m_IsLoaded)
+			{
+				isLoaded = pJob->m_IsImported
+					? pTexture->CreateFromImportedTexture(
+						pJob->m_Data,
+						pJob->m_Desc,
+						pJob->m_Payload,
+						pJob->m_Path.c_str(),
+						true)
+					: pTexture->CreateFromSourceImage(
+						pJob->m_Pixels,
+						pJob->m_Width,
+						pJob->m_Height,
+						pJob->m_Path.c_str());
+			}
+			else if (pJob->m_IsImported)
+			{
+				pTexture->CreateFromImportedTexture(
+					pJob->m_Data,
+					pJob->m_Desc,
+					pJob->m_Payload,
+					pJob->m_Path.c_str(),
+					false);
+			}
+
+			if (isLoaded)
+			{
+				pTexture->SetLoadState(AssetLoadState_t::Loaded);
+				isCacheable = true;
+			}
+			else
+			{
+				pTexture->SetLoadState(AssetLoadState_t::Failed);
+			}
+
+			if (pJob->m_IsCacheLoad)
+			{
+				if (!isLoaded &&
+					CreateDefaultTexture(*pTexture, pTexture->GetKind()))
+				{
+					pTexture->SetLoadState(AssetLoadState_t::Failed);
+					isCacheable = true;
+				}
+
+				if (isCacheable &&
+					s_Pending.Find(pJob->m_Path).Get() == pTexture)
+				{
+					s_Cache.Add(pJob->m_Path, pTexture);
+				}
+
+				s_Pending.Release(pTexture);
+			}
+		}
+
+		CAsyncLoadQueue<TextureLoadJob_t>::DeleteJob(pJob);
+	}
+
+	s_CompletedJobs.RemoveAll();
+}
+
 CRef<CTexture> CTextureCache::LoadFromFile(
 	IRenderer* pRenderer,
 	const char* pPath)
@@ -111,7 +196,12 @@ CRef<CTexture> CTextureCache::LoadFromFile(
 	{
 		while (pPending->GetLoadState() == int32(AssetLoadState_t::Loading))
 		{
-			Poll();
+			PollAll();
+			if (pPending->GetLoadState() ==
+				int32(AssetLoadState_t::Loading))
+			{
+				CThread::Sleep(s_SyncLoadSleepMicroseconds);
+			}
 		}
 
 		return s_Cache.Find(path);
@@ -221,73 +311,12 @@ bool CTextureCache::EnqueueLoad(
 
 void CTextureCache::Poll()
 {
-	CUtlVector<TextureLoadJob_t*> completedJobs;
-	s_LoadQueue.CollectCompletions(completedJobs);
+	ApplyCompletions(false);
+}
 
-	for (int32 i = 0; i < completedJobs.Count(); i++)
-	{
-		TextureLoadJob_t* pJob = completedJobs[i];
-		CTexture* pTexture = pJob->m_Texture.Get();
-		if (pTexture)
-		{
-			bool isLoaded = false;
-			bool isCacheable = false;
-			if (pJob->m_IsLoaded)
-			{
-				isLoaded = pJob->m_IsImported
-					? pTexture->CreateFromImportedTexture(
-						pJob->m_Data,
-						pJob->m_Desc,
-						pJob->m_Payload,
-						pJob->m_Path.c_str(),
-						true)
-					: pTexture->CreateFromSourceImage(
-						pJob->m_Pixels,
-						pJob->m_Width,
-						pJob->m_Height,
-						pJob->m_Path.c_str());
-			}
-			else if (pJob->m_IsImported)
-			{
-				pTexture->CreateFromImportedTexture(
-					pJob->m_Data,
-					pJob->m_Desc,
-					pJob->m_Payload,
-					pJob->m_Path.c_str(),
-					false);
-			}
-
-			if (isLoaded)
-			{
-				pTexture->SetLoadState(AssetLoadState_t::Loaded);
-				isCacheable = true;
-			}
-			else
-			{
-				pTexture->SetLoadState(AssetLoadState_t::Failed);
-			}
-
-			if (pJob->m_IsCacheLoad)
-			{
-				if (!isLoaded &&
-					CreateDefaultTexture(*pTexture, pTexture->GetKind()))
-				{
-					pTexture->SetLoadState(AssetLoadState_t::Failed);
-					isCacheable = true;
-				}
-
-				if (isCacheable &&
-					s_Pending.Find(pJob->m_Path).Get() == pTexture)
-				{
-					s_Cache.Add(pJob->m_Path, pTexture);
-				}
-
-				s_Pending.Release(pTexture);
-			}
-		}
-
-		CAsyncLoadQueue<TextureLoadJob_t>::DeleteJob(pJob);
-	}
+void CTextureCache::PollAll()
+{
+	ApplyCompletions(true);
 }
 
 void CTextureCache::Release(CTexture* pTexture)

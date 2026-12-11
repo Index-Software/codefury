@@ -17,6 +17,8 @@
 #include "utils/UtlVector.h"
 #include <new>
 
+static const uint32 s_SyncLoadSleepMicroseconds = 100;
+
 template<typename Job_t>
 class CAsyncLoadQueue
 {
@@ -76,13 +78,29 @@ public:
 
 	void CollectCompletions(CUtlVector<Job_t*>& outJobs)
 	{
+		CollectCompletions(outJobs, -1);
+	}
+
+	void CollectCompletions(CUtlVector<Job_t*>& outJobs, int32 maxCount)
+	{
 		CThreadAutoLock lock(m_CompletionMutex);
-		for (int32 i = 0; i < m_Completions.Count(); i++)
+		int32 count = m_Completions.Count();
+		if (maxCount >= 0 && maxCount < count)
+		{
+			count = maxCount;
+		}
+
+		for (int32 i = 0; i < count; i++)
 		{
 			outJobs.AddToTail(m_Completions[i]);
 		}
 
-		m_Completions.RemoveAll();
+		for (int32 i = count; i < m_Completions.Count(); i++)
+		{
+			m_Completions[i - count] = m_Completions[i];
+		}
+
+		m_Completions.SetCount(m_Completions.Count() - count);
 	}
 
 	void StopAndCollect(

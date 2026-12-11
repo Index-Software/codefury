@@ -27,6 +27,7 @@ public:
 		IRenderer* pRenderer,
 		const char* pPath);
 	static void Poll();
+	static void PollAll();
 	static void Release(CModel* pModel) WREN_BIND_STATIC("release(_)");
 	static void ReleaseUnused() WREN_BIND_STATIC("releaseUnused()");
 	static void ReleaseAll();

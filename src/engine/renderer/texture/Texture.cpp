@@ -15,6 +15,8 @@
 #include "renderer/texture/TextureData.h"
 #include "renderer/texture/TextureSerializer.h"
 #include "utils/Utils.h"
+#include "thread/Thread.h"
+#include "utils/AsyncLoadQueue.h"
 #include "mathsfury/Maths.h"
 #include <stdio.h>
 #include <string.h>
@@ -313,7 +315,11 @@ bool CTexture::LoadFromFile(const char* pFilename)
 	{
 		while (m_LoadState == AssetLoadState_t::Loading)
 		{
-			CTextureCache::Poll();
+			CTextureCache::PollAll();
+			if (m_LoadState == AssetLoadState_t::Loading)
+			{
+				CThread::Sleep(s_SyncLoadSleepMicroseconds);
+			}
 		}
 
 		if (m_LoadState == AssetLoadState_t::Loaded &&

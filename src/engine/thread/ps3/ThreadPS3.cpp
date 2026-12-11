@@ -8,6 +8,7 @@
 
 #include "thread/Thread.h"
 #include "dbg.h"
+#include <sys/systime.h>
 
 static const int32 s_HighPriority = 100;
 static const int32 s_NormalPriority = 1001;
@@ -88,6 +89,11 @@ void CThread::Join()
 	uint64 exitCode;
 	sysThreadJoin(m_Thread, reinterpret_cast<u64*>(&exitCode));
 	m_IsStarted = false;
+}
+
+void CThread::Sleep(uint32 microseconds)
+{
+	sysUsleep(microseconds);
 }
 
 void CThread::Entry(void* pArg)

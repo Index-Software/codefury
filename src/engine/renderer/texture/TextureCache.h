@@ -31,6 +31,7 @@ public:
 		const char* pPath,
 		bool isCacheLoad);
 	static void Poll();
+	static void PollAll();
 	static void Release(CTexture* pTexture) WREN_BIND_STATIC("release(_)");
 	static void ReleaseUnused() WREN_BIND_STATIC("releaseUnused()");
 	static void ReleaseAll();

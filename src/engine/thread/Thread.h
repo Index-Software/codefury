@@ -38,6 +38,7 @@ public:
 		ThreadPriority_t::Enum priority,
 		uint32 stackSize);
 	void Join();
+	static void Sleep(uint32 microseconds);
 private:
 	CThread(const CThread&);
 	CThread& operator=(const CThread&);
