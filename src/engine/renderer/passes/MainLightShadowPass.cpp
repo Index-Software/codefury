@@ -12,6 +12,7 @@
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
+#include <math.h>
 
 static const float32 s_FallbackShadowHalfSize = 100.0f;
 static const float32 s_MinShadowDepthRange = 0.01f;
@@ -70,7 +71,7 @@ static CMatrix4 BuildLightSpaceMatrix(
 		pCamera->GetFrustumSliceSphere(nearDepth, farDepth, center, halfSize);
 
 		eyeDistance = halfSize;
-		farPlane = CMaths::Min(farPlane, halfSize * 2.0f);
+		farPlane = halfSize * 2.0f;
 	}
 	else
 	{
@@ -107,6 +108,170 @@ static CMatrix4 BuildLightSpaceMatrix(
 	return lightProj * lightView;
 }
 
+static void BuildCascadeMatrices(
+	const Light_t& dirLight,
+	const CCamera* pCamera,
+	int32 cascadeCount,
+	float32 shadowMapSize,
+	uint32 tileSize,
+	float32 splitLambda,
+	float32 blend,
+	const CVector3d& renderOrigin,
+	CMatrix4 outMatrices[4],
+	ShadowCascade_t& outCascades)
+{
+	const float32 nearDepth = pCamera->GetNearPlane();
+	const float32 totalFar = CMaths::Max(
+		CMaths::Min(pCamera->GetFarPlane(), dirLight.m_ShadowDistance),
+		nearDepth + s_MinShadowDepthRange);
+
+	float32 splits[5];
+	splits[0] = nearDepth;
+	splits[cascadeCount] = totalFar;
+	for (int32 i = 1; i < cascadeCount; i++)
+	{
+		const float32 fraction = float32(i) / float32(cascadeCount);
+		const float32 uniformSplit =
+			nearDepth + (totalFar - nearDepth) * fraction;
+		float32 logSplit = uniformSplit;
+		if (nearDepth > 0.0f && totalFar > 0.0f)
+		{
+			logSplit = nearDepth * powf(totalFar / nearDepth, fraction);
+		}
+
+		float32 split = splitLambda * logSplit +
+			(1.0f - splitLambda) * uniformSplit;
+		split = CMaths::Max(split, splits[i - 1] + s_MinShadowDepthRange);
+		split = CMaths::Min(split, totalFar);
+		splits[i] = split;
+	}
+
+	const CVector3 direction = CMaths::Normalise(dirLight.m_Direction);
+	CVector3 up = CVector3(0.0f, 1.0f, 0.0f);
+	if (CMaths::Abs(direction.m_Y) > 0.999f)
+	{
+		up = CVector3(0.0f, 0.0f, 1.0f);
+	}
+
+	const CVector3 lightRight =
+		CMaths::Normalise(CMaths::Cross(direction, up));
+	const CVector3 lightUp = CMaths::Cross(lightRight, direction);
+
+	CVector3 centers[4];
+	float32 radii[4];
+	for (int32 i = 0; i < cascadeCount; i++)
+	{
+		CVector3 center;
+		float32 radius;
+		pCamera->GetFrustumSliceSphere(
+			splits[i],
+			splits[i + 1],
+			center,
+			radius);
+		radius = CMaths::Max(radius, s_MinShadowDepthRange);
+
+		const CVector3d worldCenter = renderOrigin + CVector3d(center);
+		const CVector3d snappedWorldCenter = SnapToTexelGrid(
+			worldCenter,
+			direction,
+			up,
+			float64(radius * 2.0f / float32(tileSize)));
+		centers[i] = (snappedWorldCenter - renderOrigin).ToVector3();
+		radii[i] = radius;
+	}
+
+	const int32 baseIndex = cascadeCount - 1;
+	const float32 farPlane = radii[baseIndex] * 2.0f;
+	const CVector3 eyeBase =
+		centers[baseIndex] - direction * radii[baseIndex];
+
+	for (int32 i = 0; i < cascadeCount; i++)
+	{
+		const CVector3 centerDiff = centers[i] - centers[baseIndex];
+		const float32 offsetX = centerDiff.Dot(lightRight);
+		const float32 offsetY = centerDiff.Dot(lightUp);
+		const CVector3 eye = eyeBase + lightRight * offsetX +
+			lightUp * offsetY;
+		const CMatrix4 lightView = CMaths::LookAt(eye, eye + direction, up);
+		const CMatrix4 lightProj = CMaths::Orthographic(
+			-radii[i],
+			radii[i],
+			-radii[i],
+			radii[i],
+			dirLight.m_ShadowNearPlane,
+			farPlane);
+		outMatrices[i] = lightProj * lightView;
+
+		const float32 scale = radii[baseIndex] / radii[i];
+		const float32 texelRatio = radii[i] / radii[baseIndex] *
+			(shadowMapSize / float32(tileSize));
+		outCascades.m_Scale[i] = CVector4(scale, scale, 1.0f, texelRatio);
+		outCascades.m_Offset[i] = CVector4(
+			0.5f * (1.0f - scale) - 0.5f * offsetX / radii[i],
+			0.5f * (1.0f - scale) - 0.5f * offsetY / radii[i],
+			0.0f,
+			0.0f);
+	}
+
+	outCascades.m_Params = CVector4(
+		float32(cascadeCount),
+		float32(tileSize) / shadowMapSize,
+		blend,
+		1.5f / float32(tileSize));
+}
+
+static void DrawShadowCasters(
+	RenderPassContext_t& context,
+	CRenderQueueManager* pManager,
+	const CMatrix4& lightSpaceMatrix)
+{
+	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
+	{
+		RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
+		if (queueEntry.m_QueueID == RenderQueue_t::Background ||
+			queueEntry.m_QueueID >= RenderQueue_t::Transparent)
+		{
+			continue;
+		}
+
+		::SetDepthStencilForQueue(
+			*context.m_pRenderer,
+			queueEntry.m_QueueID);
+		BlendState_t blendStateConfig;
+		blendStateConfig.m_IsEnabled = false;
+		context.m_pRenderer->SetBlendState(blendStateConfig);
+
+		for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
+		{
+			const RenderItem_t& renderItem = queueEntry.m_Items[j];
+			if (renderItem.m_pRenderable &&
+				!renderItem.m_pRenderable->IsShadowCaster())
+			{
+				continue;
+			}
+
+			CMaterial* pMaterial = ::GetMaterialForRenderItem(
+				renderItem,
+				*context.m_pRenderer);
+			CMaterial* pCastMaterial =
+				context.m_pShadowResources->GetCastMaterialFor(
+					pMaterial);
+			if (!pCastMaterial)
+			{
+				continue;
+			}
+
+			::DrawRenderItem(
+				renderItem,
+				*context.m_pRenderer,
+				*context.m_pConstantBuffers,
+				lightSpaceMatrix,
+				pManager->GetRenderOrigin(),
+				pCastMaterial);
+		}
+	}
+}
+
 void CMainLightShadowPass::Render(
 	RenderPassContext_t& context,
 	CRenderQueueManager* pManager)
@@ -130,20 +295,61 @@ void CMainLightShadowPass::Render(
 	{
 		const Light_t& dirLight =
 			context.m_pLightContext->m_Lights[dirLightIndex];
+		const Viewport_t originalViewport =
+			context.m_pRenderer->GetViewport();
+		const uint32 atlasSize =
+			context.m_pShadowResources->GetMainSize();
+		int32 cascadeCount = CShadowResources::GetCascadeCount();
+		if (dirLight.m_ShadowOrthoSize > 0.0f || !context.m_pCamera)
+		{
+			cascadeCount = 1;
+		}
 
-		context.m_LightSpaceMatrix = BuildLightSpaceMatrix(
-			dirLight,
-			context.m_pCamera,
-			float32(context.m_pShadowResources->GetMainSize()),
-			pManager->GetRenderOrigin());
+		const uint32 tileSize =
+			context.m_pShadowResources->GetCascadeTileSize(cascadeCount);
+		CMatrix4 cascadeMatrices[4];
 
-		pManager->UpdateGlobalBuffers(
-			context.m_LightSpaceMatrix,
-			*context.m_pLightContext,
-			&dirLight,
-			false,
-			-1,
-			context.m_pCamera);
+		if (cascadeCount > 1)
+		{
+			BuildCascadeMatrices(
+				dirLight,
+				context.m_pCamera,
+				cascadeCount,
+				float32(atlasSize),
+				tileSize,
+				CShadowResources::GetCascadeSplit(),
+				CShadowResources::GetCascadeBlend(),
+				pManager->GetRenderOrigin(),
+				cascadeMatrices,
+				context.m_Cascades);
+			context.m_LightSpaceMatrix =
+				cascadeMatrices[cascadeCount - 1];
+		}
+		else
+		{
+			cascadeCount = 1;
+			context.m_Cascades = ShadowCascade_t();
+			context.m_Cascades.m_Params = CVector4(
+				1.0f,
+				1.0f,
+				CShadowResources::GetCascadeBlend(),
+				0.0f);
+			cascadeMatrices[0] = BuildLightSpaceMatrix(
+				dirLight,
+				context.m_pCamera,
+				float32(atlasSize),
+				pManager->GetRenderOrigin());
+			context.m_LightSpaceMatrix = cascadeMatrices[0];
+
+			pManager->UpdateGlobalBuffers(
+				context.m_LightSpaceMatrix,
+				context.m_Cascades,
+				*context.m_pLightContext,
+				&dirLight,
+				false,
+				-1,
+				context.m_pCamera);
+		}
 
 		context.m_pRenderer->SetRenderTarget(
 			context.m_pShadowResources->GetMainRenderTarget());
@@ -159,50 +365,46 @@ void CMainLightShadowPass::Render(
 			return;
 		}
 
-		for (int32 i = 0; i < context.m_pQueues->Count(); i++)
+		if (cascadeCount <= 1)
 		{
-			RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
-			if (queueEntry.m_QueueID == RenderQueue_t::Background ||
-				queueEntry.m_QueueID >= RenderQueue_t::Transparent)
-			{
-				continue;
-			}
-
-			::SetDepthStencilForQueue(
-				*context.m_pRenderer,
-				queueEntry.m_QueueID);
-			BlendState_t blendStateConfig;
-			blendStateConfig.m_IsEnabled = false;
-			context.m_pRenderer->SetBlendState(blendStateConfig);
-
-			for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
-			{
-				const RenderItem_t& renderItem = queueEntry.m_Items[j];
-				if (renderItem.m_pRenderable &&
-					!renderItem.m_pRenderable->IsShadowCaster())
-				{
-					continue;
-				}
-
-				CMaterial* pMaterial = ::GetMaterialForRenderItem(
-					renderItem,
-					*context.m_pRenderer);
-				CMaterial* pCastMaterial =
-					context.m_pShadowResources->GetCastMaterialFor(
-						pMaterial);
-				if (!pCastMaterial)
-				{
-					continue;
-				}
-
-				::DrawRenderItem(
-					renderItem,
-					*context.m_pRenderer,
-					*context.m_pConstantBuffers,
-					context.m_LightSpaceMatrix,
-					pManager->GetRenderOrigin(),
-					pCastMaterial);
-			}
+			DrawShadowCasters(
+				context,
+				pManager,
+				context.m_LightSpaceMatrix);
+			return;
 		}
+
+		for (int32 i = 0; i < cascadeCount; i++)
+		{
+			pManager->UpdateGlobalBuffers(
+				cascadeMatrices[i],
+				context.m_Cascades,
+				*context.m_pLightContext,
+				&dirLight,
+				false,
+				-1,
+				context.m_pCamera);
+
+			const float32 tileX = float32(i % 2) * float32(tileSize);
+			const float32 tileY = float32(i / 2) * float32(tileSize);
+			context.m_pRenderer->SetViewport(
+				Viewport_t(
+					tileX,
+					tileY,
+					float32(tileSize),
+					float32(tileSize)));
+			context.m_pRenderer->SetScissor(
+				Rect_t(
+					int32(tileX),
+					int32(tileY),
+					int32(tileSize),
+					int32(tileSize)));
+
+			DrawShadowCasters(context, pManager, cascadeMatrices[i]);
+		}
+
+		context.m_pRenderer->SetViewport(originalViewport);
+		context.m_pRenderer->SetScissor(
+			Rect_t(0, 0, int32(atlasSize), int32(atlasSize)));
 	}
 }

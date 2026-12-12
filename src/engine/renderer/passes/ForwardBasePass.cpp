@@ -86,6 +86,7 @@ void CForwardBasePass::Render(
 
 	pManager->UpdateGlobalBuffers(
 		context.m_LightSpaceMatrix,
+		context.m_Cascades,
 		baseLightContext,
 		pDirLight,
 		false,

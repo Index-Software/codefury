@@ -30,7 +30,10 @@ struct CfScene_t
 	CVector4 m_FogColor;
 	CVector4 m_FogParams;
 	CVector4 m_Wind;
-}; // 224 bytes
+	CVector4 m_CascadeScale[4];
+	CVector4 m_CascadeOffset[4];
+	CVector4 m_CascadeParams;
+}; // 368 bytes
 
 // CF_BINDING_LIGHTING
 struct CfLighting_t
@@ -98,6 +101,15 @@ public:
 		layout.m_UniformNames.AddToTail("g_FogColor");
 		layout.m_UniformNames.AddToTail("g_FogParams");
 		layout.m_UniformNames.AddToTail("g_Wind");
+		layout.m_UniformNames.AddToTail("g_CascadeScale0");
+		layout.m_UniformNames.AddToTail("g_CascadeScale1");
+		layout.m_UniformNames.AddToTail("g_CascadeScale2");
+		layout.m_UniformNames.AddToTail("g_CascadeScale3");
+		layout.m_UniformNames.AddToTail("g_CascadeOffset0");
+		layout.m_UniformNames.AddToTail("g_CascadeOffset1");
+		layout.m_UniformNames.AddToTail("g_CascadeOffset2");
+		layout.m_UniformNames.AddToTail("g_CascadeOffset3");
+		layout.m_UniformNames.AddToTail("g_CascadeParams");
 		layout.m_UniformOffsets.AddToTail(0);
 		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(80);
@@ -109,7 +121,25 @@ public:
 		layout.m_UniformOffsets.AddToTail(176);
 		layout.m_UniformOffsets.AddToTail(192);
 		layout.m_UniformOffsets.AddToTail(208);
+		layout.m_UniformOffsets.AddToTail(224);
+		layout.m_UniformOffsets.AddToTail(240);
+		layout.m_UniformOffsets.AddToTail(256);
+		layout.m_UniformOffsets.AddToTail(272);
+		layout.m_UniformOffsets.AddToTail(288);
+		layout.m_UniformOffsets.AddToTail(304);
+		layout.m_UniformOffsets.AddToTail(320);
+		layout.m_UniformOffsets.AddToTail(336);
+		layout.m_UniformOffsets.AddToTail(352);
 		layout.m_UniformSizes.AddToTail(64);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);

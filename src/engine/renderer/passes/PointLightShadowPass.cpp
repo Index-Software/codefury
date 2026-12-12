@@ -134,6 +134,7 @@ void CPointLightShadowPass::Render(
 
 		pManager->UpdateGlobalBuffers(
 			faceLightSpaceMatrix,
+			context.m_Cascades,
 			*context.m_pLightContext,
 			CF_NULL,
 			false,

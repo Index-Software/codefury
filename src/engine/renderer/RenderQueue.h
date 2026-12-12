@@ -18,6 +18,7 @@
 #include "utils/RadixSort.h"
 #include "utils/RefCounted.h"
 #include "Matrix4.h"
+#include "Vector4.h"
 #include "renderer/ibl/EnvironmentLighting.h"
 #include "renderer/ConstantBuffers.h"
 #include "renderer/ShadowResources.h"
@@ -76,6 +77,23 @@ struct Light_t
 		m_ShadowBias(0.001f),
 		m_Type(0)
 	{
+	}
+};
+
+struct ShadowCascade_t
+{
+	CVector4 m_Scale[4];
+	CVector4 m_Offset[4];
+	CVector4 m_Params;
+
+	ShadowCascade_t() :
+		m_Params(1.0f, 1.0f, 0.0f, 0.0f)
+	{
+		for (int32 i = 0; i < 4; i++)
+		{
+			m_Scale[i] = CVector4(1.0f, 1.0f, 1.0f, 1.0f);
+			m_Offset[i] = CVector4(0.0f, 0.0f, 0.0f, 0.0f);
+		}
 	}
 };
 
@@ -158,6 +176,7 @@ struct RenderPassContext_t
 {
 	CMatrix4 m_ViewProjection;
 	CMatrix4 m_LightSpaceMatrix;
+	ShadowCascade_t m_Cascades;
 	IRenderer* m_pRenderer;
 	CConstantBuffers* m_pConstantBuffers;
 	const CCamera* m_pCamera;
@@ -213,6 +232,7 @@ public:
 
 	void UpdateGlobalBuffers(
 		const CMatrix4& lightSpaceMatrix,
+		const ShadowCascade_t& cascades,
 		const LightContext_t& lights,
 		const Light_t* pDirLight,
 		bool isAddPass = false,

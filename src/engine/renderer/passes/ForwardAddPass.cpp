@@ -227,6 +227,7 @@ void CForwardAddPass::Render(
 
 	pManager->UpdateGlobalBuffers(
 		context.m_LightSpaceMatrix,
+		context.m_Cascades,
 		addLightContext,
 		CF_NULL,
 		true,

@@ -32,6 +32,12 @@ static CConfigVar s_rSpecularAA(
 	ConfigVarArchive,
 	"Specular anti-aliasing");
 
+static CConfigVar s_rShadowCascadeDebug(
+	"r_shadowcascadedebug",
+	false,
+	ConfigVarArchive,
+	"Tint directional shadows by cascade");
+
 static const float32 s_SpecularAAVariance = 0.15f;
 static const float32 s_SpecularAAThreshold = 0.2f;
 static const float64 s_CameraWorldWrap = 1024.0;
@@ -111,6 +117,7 @@ void CConstantBuffers::UpdateScene(
 	const CMatrix4& lightSpaceMatrix,
 	const Light_t* pDirLight,
 	float32 shadowMapResolution,
+	const ShadowCascade_t& cascades,
 	const Fog_t& fog,
 	const Wind_t& wind,
 	float32 cameraY)
@@ -151,7 +158,7 @@ void CConstantBuffers::UpdateScene(
 		baseBias,
 		shadowBias,
 		shadowStrength,
-		0.0f);
+		s_rShadowCascadeDebug.GetBool() ? 1.0f : 0.0f);
 
 	float32 time = float32(CTime::GetTime());
 	sceneData.m_Time = CVector4(
@@ -202,6 +209,12 @@ void CConstantBuffers::UpdateScene(
 		wind.m_DirectionZ,
 		wind.m_Strength,
 		wind.m_Speed);
+	for (int32 i = 0; i < 4; i++)
+	{
+		sceneData.m_CascadeScale[i] = cascades.m_Scale[i];
+		sceneData.m_CascadeOffset[i] = cascades.m_Offset[i];
+	}
+	sceneData.m_CascadeParams = cascades.m_Params;
 
 	renderer.UpdateBuffer(
 		m_hSceneConstantBuffer,

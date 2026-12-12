@@ -20,8 +20,10 @@
 
 #ifdef PLATFORM_PS3
 static const uint32 s_MainShadowMapSize = 1024;
+static const int32 s_DefaultShadowCascadeCount = 2;
 #else // !PLATFORM_PS3
 static const uint32 s_MainShadowMapSize = 4096;
+static const int32 s_DefaultShadowCascadeCount = 4;
 #endif // !PLATFORM_PS3
 
 #ifndef CF_POINT_SHADOW_ATLAS

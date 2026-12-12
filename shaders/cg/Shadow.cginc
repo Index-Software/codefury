@@ -11,6 +11,7 @@
 
 #include "Bindings.cginc"
 #include "Scene.cginc"
+#include "pbr/CommonDithering.cginc"
 
 uniform sampler2D g_ShadowMap : CF_BINDING_SHADOW_MAP;
 uniform sampler2D g_PointShadowMap : CF_BINDING_POINT_SHADOW_MAP;
@@ -75,17 +76,50 @@ float EdgeFade(float2 c)
     return edge.x * edge.y;
 }
 
-float SampleShadowmap(float3 projCoords, float bias)
+float SampleShadowmap(
+    float2 atlasUV,
+    float2 localCoords,
+    float depth,
+    float bias,
+    float useEdgeFade,
+    float valid)
 {
     float shadow = tex2D(
         g_ShadowMap,
-        float3(projCoords.xy, projCoords.z - bias)).x;
+        float3(atlasUV, depth - bias)).x;
 
-    float edgeFade = EdgeFade(projCoords.xy);
+    float edgeFade = lerp(1.0, EdgeFade(localCoords), useEdgeFade);
 
-    float inside = step(0.0, projCoords.z) * step(projCoords.z, 1.0);
+    float inside = valid *
+        step(0.0, depth) * step(depth, 1.0) *
+        step(0.0, localCoords.x) * step(localCoords.x, 1.0) *
+        step(0.0, localCoords.y) * step(localCoords.y, 1.0);
 
     return lerp(1.0, lerp(1.0, shadow, edgeFade), inside);
+}
+
+void CascadeStep(
+    float2 baseCoords,
+    float4 cascadeScale,
+    float4 cascadeOffset,
+    float cascadeIndex,
+    inout float chosenValid,
+    inout float chosenEdge,
+    inout float chosenIndex)
+{
+    float2 localCoords = float2(
+        baseCoords.x * cascadeScale.x + cascadeOffset.x,
+        baseCoords.y * cascadeScale.y +
+            (1.0 - cascadeScale.y - cascadeOffset.y));
+    float edge = min(
+        min(localCoords.x, 1.0 - localCoords.x),
+        min(localCoords.y, 1.0 - localCoords.y));
+    float active = step(cascadeIndex + 0.5, g_CascadeParams.x);
+    float inside = active * step(g_CascadeParams.w, edge);
+    float take = inside * (1.0 - chosenValid);
+    chosenEdge += edge * take;
+    chosenIndex += cascadeIndex * take;
+    chosenValid = saturate(chosenValid + take);
 }
 
 float GetShadowFade(float shadow, float dotNL, float threshold)
@@ -115,15 +149,108 @@ float4 GetDirectionalShadowPos(float3 worldPos, float3 norm)
     return float4(worldPos + norm * normalBias, bias);
 }
 
-float GetDirectionalShadow(float4 shadowPos)
+float2 GetDirectionalShadow(
+    float3 worldPos,
+    float4 shadowPos,
+    float2 screenPos)
 {
     float4 pos = float4(shadowPos.xyz, 1.0);
     float3 projCoords = float3(
         dot(g_ShadowProjX, pos),
         dot(g_ShadowProjY, pos),
         dot(g_ShadowProjZ, pos));
+    float2 baseCoords = projCoords.xy;
 
-    return SampleShadowmap(projCoords, shadowPos.w);
+    float chosenValid = 0.0;
+    float chosenEdge = 0.0;
+    float chosenIndex = 0.0;
+    float tileScale = g_CascadeParams.y;
+
+    CascadeStep(
+        baseCoords,
+        g_CascadeScale0,
+        g_CascadeOffset0,
+        0.0,
+        chosenValid,
+        chosenEdge,
+        chosenIndex);
+    CascadeStep(
+        baseCoords,
+        g_CascadeScale1,
+        g_CascadeOffset1,
+        1.0,
+        chosenValid,
+        chosenEdge,
+        chosenIndex);
+    CascadeStep(
+        baseCoords,
+        g_CascadeScale2,
+        g_CascadeOffset2,
+        2.0,
+        chosenValid,
+        chosenEdge,
+        chosenIndex);
+    CascadeStep(
+        baseCoords,
+        g_CascadeScale3,
+        g_CascadeOffset3,
+        3.0,
+        chosenValid,
+        chosenEdge,
+        chosenIndex);
+
+    float blend = g_CascadeParams.z;
+    float blendFactor = saturate((blend - chosenEdge) / max(blend, 0.001));
+    float noise = interleavedGradientNoise(screenPos);
+    float notLast = step(chosenIndex + 1.5, g_CascadeParams.x);
+    float switchToNext = chosenValid * notLast * step(noise, blendFactor);
+    float cascadeIndex = chosenIndex + switchToNext;
+
+    float sel0 = step(abs(cascadeIndex), 0.5);
+    float sel1 = step(abs(cascadeIndex - 1.0), 0.5);
+    float sel2 = step(abs(cascadeIndex - 2.0), 0.5);
+    float sel3 = step(abs(cascadeIndex - 3.0), 0.5);
+    float cascadeScale = sel0 * g_CascadeScale0.x +
+        sel1 * g_CascadeScale1.x + sel2 * g_CascadeScale2.x +
+        sel3 * g_CascadeScale3.x;
+    float texelRatio = sel0 * g_CascadeScale0.w +
+        sel1 * g_CascadeScale1.w + sel2 * g_CascadeScale2.w +
+        sel3 * g_CascadeScale3.w;
+    float2 cascadeOffset = sel0 * g_CascadeOffset0.xy +
+        sel1 * g_CascadeOffset1.xy + sel2 * g_CascadeOffset2.xy +
+        sel3 * g_CascadeOffset3.xy;
+    float2 tileOffset = float2(
+        tileScale * (sel1 + sel3),
+        tileScale * (sel2 + sel3));
+    float2 localCoords = float2(
+        baseCoords.x * cascadeScale + cascadeOffset.x,
+        baseCoords.y * cascadeScale +
+            (1.0 - cascadeScale - cascadeOffset.y));
+
+    float3 offsetWorld =
+        (shadowPos.xyz - worldPos) * (texelRatio - 1.0);
+    float4 offsetPos = float4(offsetWorld, 0.0);
+    float3 extraCoords = float3(
+        dot(g_ShadowProjX, offsetPos),
+        dot(g_ShadowProjY, offsetPos),
+        dot(g_ShadowProjZ, offsetPos));
+    localCoords += extraCoords.xy * cascadeScale;
+    float depth = projCoords.z + extraCoords.z;
+
+    float2 atlasUV = localCoords * tileScale + tileOffset;
+
+    float isLast = step(
+        abs(cascadeIndex - (g_CascadeParams.x - 1.0)),
+        0.5);
+    float shadow = SampleShadowmap(
+        atlasUV,
+        localCoords,
+        depth,
+        shadowPos.w * texelRatio,
+        isLast,
+        chosenValid);
+
+    return float2(shadow, lerp(4.0, cascadeIndex, chosenValid));
 }
 
 float GetPointShadow(

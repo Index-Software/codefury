@@ -26,6 +26,9 @@ public:
 	void Shutdown();
 
 	static bool IsEnabled();
+	static int32 GetCascadeCount();
+	static float32 GetCascadeSplit();
+	static float32 GetCascadeBlend();
 
 	bool HasMainShadow() const
 	{
@@ -69,6 +72,11 @@ public:
 	uint32 GetMainSize() const
 	{
 		return m_MainSize;
+	}
+
+	uint32 GetCascadeTileSize(int32 cascadeCount) const
+	{
+		return cascadeCount > 1 ? m_MainSize / 2 : m_MainSize;
 	}
 private:
 	CShadowResources(const CShadowResources&);

@@ -18,6 +18,7 @@ class CEnvironmentLighting;
 struct CMatrix4;
 struct Light_t;
 struct LightContext_t;
+struct ShadowCascade_t;
 struct Fog_t;
 struct Wind_t;
 
@@ -33,6 +34,7 @@ public:
 		const CMatrix4& lightSpaceMatrix,
 		const Light_t* pDirLight,
 		float32 shadowMapResolution,
+		const ShadowCascade_t& cascades,
 		const Fog_t& fog,
 		const Wind_t& wind,
 		float32 cameraY);

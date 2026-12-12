@@ -23,6 +23,30 @@ static CConfigVar s_rShadowMapSize(
 	256.0f,
 	float32(s_MainShadowMapSize));
 
+static CConfigVar s_rShadowCascades(
+	"r_shadowcascades",
+	s_DefaultShadowCascadeCount,
+	ConfigVarArchive,
+	int32(1),
+	int32(4),
+	"Directional shadow cascades: 1-4");
+
+static CConfigVar s_rShadowCascadeSplit(
+	"r_shadowcascadesplit",
+	0.75f,
+	ConfigVarArchive,
+	0.0f,
+	1.0f,
+	"Directional shadow cascade split: 0 log, 1 uniform");
+
+static CConfigVar s_rShadowCascadeBlend(
+	"r_shadowcascadeblend",
+	0.1f,
+	ConfigVarArchive,
+	0.0f,
+	0.5f,
+	"Directional shadow cascade blend band");
+
 static TextureHandle SetupCompareTexture(
 	IRenderer& renderer,
 	RenderTargetHandle hRenderTarget)
@@ -239,4 +263,31 @@ CMaterial* CShadowResources::GetCastMaterialFor(
 bool CShadowResources::IsEnabled()
 {
 	return s_rShadows.GetBool();
+}
+
+int32 CShadowResources::GetCascadeCount()
+{
+	const int32 count = s_rShadowCascades.GetInt();
+
+	if (count < 1)
+	{
+		return 1;
+	}
+
+	if (count > 4)
+	{
+		return 4;
+	}
+
+	return count;
+}
+
+float32 CShadowResources::GetCascadeSplit()
+{
+	return s_rShadowCascadeSplit.GetFloat();
+}
+
+float32 CShadowResources::GetCascadeBlend()
+{
+	return s_rShadowCascadeBlend.GetFloat();
 }

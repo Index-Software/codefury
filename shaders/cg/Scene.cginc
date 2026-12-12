@@ -22,5 +22,14 @@ uniform float4 g_ShadowProjZ;
 uniform float4 g_FogColor;
 uniform float4 g_FogParams;
 uniform float4 g_Wind;
+uniform float4 g_CascadeScale0;
+uniform float4 g_CascadeScale1;
+uniform float4 g_CascadeScale2;
+uniform float4 g_CascadeScale3;
+uniform float4 g_CascadeOffset0;
+uniform float4 g_CascadeOffset1;
+uniform float4 g_CascadeOffset2;
+uniform float4 g_CascadeOffset3;
+uniform float4 g_CascadeParams;
 
 #endif // SCENE_CGINC

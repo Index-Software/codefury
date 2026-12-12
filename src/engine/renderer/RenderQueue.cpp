@@ -360,6 +360,7 @@ void CRenderQueueManager::Render(
 
 void CRenderQueueManager::UpdateGlobalBuffers(
 	const CMatrix4& lightSpaceMatrix,
+	const ShadowCascade_t& cascades,
 	const LightContext_t& lights,
 	const Light_t* pDirLight,
 	bool isAddPass,
@@ -376,6 +377,7 @@ void CRenderQueueManager::UpdateGlobalBuffers(
 		lightSpaceMatrix,
 		pDirLight,
 		shadowMapResolution,
+		cascades,
 		m_Fog,
 		m_Wind,
 		cameraY);

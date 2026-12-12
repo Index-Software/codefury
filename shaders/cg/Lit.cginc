@@ -72,7 +72,11 @@ float3 GetStandardLighting(
     float3 norm = normal;
 
 #ifdef LIT_PASS_BASE
-    float directionalShadow = GetDirectionalShadow(shadowPos);
+    float2 directionalShadow = GetDirectionalShadow(
+        worldPos,
+        shadowPos,
+        screenPos);
+    float cascadeIndex = directionalShadow.y;
 #endif // LIT_PASS_BASE
 
     MaterialInputs material;
@@ -121,8 +125,19 @@ float3 GetStandardLighting(
             shading,
             pixel,
             light0,
-            GetShadowFade(directionalShadow, light0.NoL, 0.35));
+            GetShadowFade(directionalShadow.x, light0.NoL, 0.35));
     }
+
+    float cascade0 = step(abs(cascadeIndex), 0.5);
+    float cascade1 = step(abs(cascadeIndex - 1.0), 0.5);
+    float cascade2 = step(abs(cascadeIndex - 2.0), 0.5);
+    float cascade3 = step(abs(cascadeIndex - 3.0), 0.5);
+    float cascadeNone = step(3.5, cascadeIndex);
+    float3 cascadeTint = float3(
+        cascade0 + cascade3 + cascadeNone,
+        cascade1 + cascade3 + cascadeNone,
+        cascade2 + cascadeNone);
+    color = lerp(color, color * cascadeTint, g_ShadowBiasParams.w);
 #endif // LIT_PASS_BASE
 #endif // !LIT_PASS_ADD
 

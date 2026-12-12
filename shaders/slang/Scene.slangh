@@ -24,6 +24,15 @@
     float4 g_FogColor;
     float4 g_FogParams;
     float4 g_Wind;
+    float4 g_CascadeScale0;
+    float4 g_CascadeScale1;
+    float4 g_CascadeScale2;
+    float4 g_CascadeScale3;
+    float4 g_CascadeOffset0;
+    float4 g_CascadeOffset1;
+    float4 g_CascadeOffset2;
+    float4 g_CascadeOffset3;
+    float4 g_CascadeParams;
 };
 
 #endif // SCENE_SLANGH

@@ -113,20 +113,38 @@ float3 GetStandardLighting(
 #else // LIT_PASS_ADD
     evaluateIBL(shading, material, pixel, color);
 
+    float cascadeIndex = 4.0;
     if (g_NumLights > 0.0)
     {
         Light light0;
         GetLight(light0, g_LightData, 0, worldPos, norm);
         if (light0.NoL > 0.0)
         {
-            float shadow = GetDirectionalShadow(
+            float2 directionalShadow = GetDirectionalShadow(
                 worldPos,
                 lightSpacePos,
                 norm,
-                light0.l);
-            color += surfaceShading(shading, pixel, light0, shadow);
+                light0.l,
+                screenPos);
+            cascadeIndex = directionalShadow.y;
+            color += surfaceShading(
+                shading,
+                pixel,
+                light0,
+                directionalShadow.x);
         }
     }
+
+    float cascade0 = step(abs(cascadeIndex), 0.5);
+    float cascade1 = step(abs(cascadeIndex - 1.0), 0.5);
+    float cascade2 = step(abs(cascadeIndex - 2.0), 0.5);
+    float cascade3 = step(abs(cascadeIndex - 3.0), 0.5);
+    float cascadeNone = step(3.5, cascadeIndex);
+    float3 cascadeTint = float3(
+        cascade0 + cascade3 + cascadeNone,
+        cascade1 + cascade3 + cascadeNone,
+        cascade2 + cascadeNone);
+    color = lerp(color, color * cascadeTint, g_ShadowBiasParams.w);
 #endif // !LIT_PASS_ADD
 
     return color;
