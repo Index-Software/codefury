@@ -161,16 +161,7 @@ struct CWrenBindArg<CVector3d>
 		if (pData)
 		{
 			Handle_t h = *static_cast<Handle_t*>(pData);
-			if (h)
-			{
-				void* pObject = HandleToPtr(h);
-				if (WrenBindIsVector3Foreign(pObject))
-				{
-					return CVector3d(*static_cast<CVector3*>(pObject));
-				}
-
-				return *static_cast<CVector3d*>(pObject);
-			}
+			if (h) return *static_cast<CVector3d*>(HandleToPtr(h));
 		}
 
 		return CVector3d(

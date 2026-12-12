@@ -31,8 +31,7 @@ public:
 
 	void SetFromTransform(const CTransform& transform)
 		WREN_BIND("setFromTransform(_)");
-	void SetPosition(const CVector3d& position)
-		WREN_BIND_FWD("setPosition(_)", "WrenFwd_CFreeCamera_SetPosition");
+	void SetPosition(const CVector3d& position) WREN_BIND("setPosition(_)");
 	void SetRotation(const CVector3& rotation) WREN_BIND("setRotation(_)");
 	void SetSpeed(float32 speed) WREN_BIND("setSpeed(_)");
 

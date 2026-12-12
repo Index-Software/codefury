@@ -41,8 +41,7 @@ public:
 			"createEntity(_,_)", "WrenFwd_CEntityRegistry_CreateEntity2")
 		WREN_BIND_FWD(
 			"createEntity(_,_,_)", "WrenFwd_CEntityRegistry_CreateEntity3")
-		WREN_BIND_FWD(
-			"createEntity(_,_,_,_)", "WrenFwd_CEntityRegistry_CreateEntity4");
+		WREN_BIND_SINGLETON("createEntity(_,_,_,_)", s_pRegistry);
 	CUtlVector<CEntity> FindEntities(const char* pComponentTypeName)
 		WREN_BIND_SINGLETON("findEntities(_)", s_pRegistry);
 	CEntity FindEntityByName(const char* pName)

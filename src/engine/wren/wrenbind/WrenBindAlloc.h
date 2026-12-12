@@ -12,68 +12,13 @@
 #pragma once
 
 #include "wrenbind/include/Alloc.h"
-#include "platform.h"
-#include "mathsfury/Vector3.h"
-#include "mathsfury/Vector3d.h"
 #include "utils/RefCounted.h"
 #include "utils/UtlMemory.h"
-#include "utils/UtlVector.h"
-
-static inline CUtlVector<void*>& WrenBindVector3Foreigns()
-{
-	static CUtlVector<void*> s_Foreigns;
-
-	return s_Foreigns;
-}
-
-static inline CUtlVector<void*>& WrenBindVector3dForeigns()
-{
-	static CUtlVector<void*> s_Foreigns;
-
-	return s_Foreigns;
-}
-
-static inline void WrenBindTrackForeign(void* pObject, const CVector3*)
-{
-	if (pObject)
-	{
-		WrenBindVector3Foreigns().AddToTail(pObject);
-	}
-}
-
-static inline void WrenBindTrackForeign(void* pObject, const CVector3d*)
-{
-	if (pObject)
-	{
-		WrenBindVector3dForeigns().AddToTail(pObject);
-	}
-}
-
-static inline void WrenBindTrackForeign(void* pObject, const void*)
-{
-	(void)pObject;
-}
-
-static inline void WrenBindUntrackForeign(void* pObject)
-{
-	WrenBindVector3Foreigns().FindAndRemove(pObject);
-	WrenBindVector3dForeigns().FindAndRemove(pObject);
-}
-
-static inline bool WrenBindIsVector3Foreign(const void* pObject)
-{
-	void* pValue = const_cast<void*>(pObject);
-
-	return WrenBindVector3Foreigns().HasElement(pValue);
-}
 
 template<typename T>
 void* CWrenBindAllocator<T>::Alloc(size_t size)
 {
-	void* pMemory = CUtlMemory::Alloc(size);
-	WrenBindTrackForeign(pMemory, static_cast<T*>(CF_NULL));
-
-	return pMemory;
+	return CUtlMemory::Alloc(size);
 }
 
 template<typename T>
@@ -97,7 +42,6 @@ void CWrenBindAllocator<T>::Free(void* p)
 		return;
 	}
 
-	WrenBindUntrackForeign(p);
 	T* pObject = static_cast<T*>(p);
 
 	WrenBindDispose(pObject, pObject);

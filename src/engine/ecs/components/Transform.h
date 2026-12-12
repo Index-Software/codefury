@@ -157,7 +157,7 @@ public:
 	}
 
 	void SetPosition(const CVector3d& v)
-		WREN_BIND_FWD("setPosition(_)", "WrenFwd_CTransform_SetPosition")
+		WREN_BIND("setPosition(_)")
 	{
 		m_Position = v;
 		m_HasWorldMatrix = false;
@@ -188,7 +188,7 @@ public:
 	void LookAt(
 		const CVector3d& target,
 		const CVector3& up = CVector3(0.0f, 1.0f, 0.0f))
-		WREN_BIND_FWD("lookAt(_,_)", "WrenFwd_CTransform_LookAt2")
+		WREN_BIND("lookAt(_,_)")
 		WREN_BIND_FWD("lookAt(_)", "WrenFwd_CTransform_LookAt")
 	{
 		const CVector3d delta = target - m_Position;

@@ -9,6 +9,7 @@ import "engine/renderer/ui" for CUI, Anchor_t
 import "engine/debug/debug" for CDebug
 import "engine/color" for CColor
 import "engine/maths/vector3" for CVector3
+import "engine/maths/vector3d" for CVector3d
 
 class App {
   construct new() {
@@ -35,7 +36,7 @@ class App {
 
     var floorEntity = CEntityRegistry.createEntity(
       "Floor",
-      CVector3.new(0.0, -1.0, 0.0))
+      CVector3d.new(0.0, -1.0, 0.0))
     var floorMesh = CMeshBuilder.createPlane(
       floorMaterial,
       250.0,
@@ -52,7 +53,7 @@ class App {
 
     var sphereEntity = CEntityRegistry.createEntity(
       "Sphere",
-      CVector3.new(0.0, -0.2, 0.0))
+      CVector3d.new(0.0, -0.2, 0.0))
     var sphereMesh = CMeshBuilder.createSphere(
       defaultMaterial,
       0.8,
@@ -65,7 +66,7 @@ class App {
 
     var cubeEntity = CEntityRegistry.createEntity(
       "Cube",
-      CVector3.new(3.0, 0.0, 0.0))
+      CVector3d.new(3.0, 0.0, 0.0))
     var cubeMesh = CMeshBuilder.createCube(
       defaultMaterial,
       1.0,

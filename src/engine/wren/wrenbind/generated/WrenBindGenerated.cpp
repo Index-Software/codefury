@@ -61,14 +61,9 @@
 #include "wren/bindings/TextureWrapMode.h"
 
 extern void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM);
-extern void WrenFwd_CTransform_SetPosition(WrenVM* pVM);
-extern void WrenFwd_CTransform_LookAt2(WrenVM* pVM);
 extern void WrenFwd_CTransform_LookAt(WrenVM* pVM);
-extern void WrenFwd_CSkybox_SetPosition(WrenVM* pVM);
-extern void WrenFwd_CFreeCamera_SetPosition(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity2(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM);
-extern void WrenFwd_CEntityRegistry_CreateEntity4(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_AddComponent(WrenVM* pVM);
 extern void WrenFwd_CMaths_DirectionToEquirect(WrenVM* pVM);
 
@@ -670,6 +665,12 @@ static void WrenBindForward_CTransform_getPosition_0param(WrenVM* pVM)
 	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
 }
 
+static void WrenBindForward_CTransform_setPosition_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
 static void WrenBindForward_CTransform_getRotation_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CVector3>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetRotation());
@@ -692,6 +693,12 @@ static void WrenBindForward_CTransform_setScale_1param(WrenVM* pVM)
 	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetScale(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
+static void WrenBindForward_CTransform_lookAt_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->LookAt(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
+}
+
 static void WrenBindForward_CSkybox_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -707,6 +714,12 @@ static void WrenBindForward_CSkybox_init_0param(WrenVM* pVM)
 static void WrenBindForward_CSkybox_setMaterial_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
+static void WrenBindForward_CSkybox_setPosition_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
 static void WrenBindForward_CSkybox_getMesh_0param(WrenVM* pVM)
@@ -1062,6 +1075,12 @@ static void WrenBindForward_CFreeCamera_setFromTransform_1param(WrenVM* pVM)
 	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetFromTransform(( *static_cast<CTransform*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
+static void WrenBindForward_CFreeCamera_setPosition_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
 static void WrenBindForward_CFreeCamera_setRotation_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -1192,6 +1211,11 @@ static void WrenBindForward_CEntityRegistry_createEntity_0param(WrenVM* pVM)
 static void WrenBindForward_CEntityRegistry_createEntity_1param(WrenVM* pVM)
 {
 	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_CEntityRegistry_createEntity_4param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1), ( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 4)))))));
 }
 
 static void WrenBindForward_CEntityRegistry_findEntities_1param(WrenVM* pVM)
@@ -2352,17 +2376,17 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTransform", "getUp", WrenBindForward_CTransform_getUp_0param, false),
 	BIND("CTransform", "getRight", WrenBindForward_CTransform_getRight_0param, false),
 	BIND("CTransform", "getPosition", WrenBindForward_CTransform_getPosition_0param, false),
-	BIND("CTransform", "setPosition(_)", WrenFwd_CTransform_SetPosition, false),
+	BIND("CTransform", "setPosition(_)", WrenBindForward_CTransform_setPosition_1param, false),
 	BIND("CTransform", "getRotation", WrenBindForward_CTransform_getRotation_0param, false),
 	BIND("CTransform", "setRotation(_)", WrenBindForward_CTransform_setRotation_1param, false),
 	BIND("CTransform", "getScale", WrenBindForward_CTransform_getScale_0param, false),
 	BIND("CTransform", "setScale(_)", WrenBindForward_CTransform_setScale_1param, false),
-	BIND("CTransform", "lookAt(_,_)", WrenFwd_CTransform_LookAt2, false),
+	BIND("CTransform", "lookAt(_,_)", WrenBindForward_CTransform_lookAt_2param, false),
 	BIND("CTransform", "lookAt(_)", WrenFwd_CTransform_LookAt, false),
 	BIND("CSkybox", "init new()", WrenBindForward_CSkybox_init_new_0param, false),
 	BIND("CSkybox", "init", WrenBindForward_CSkybox_init_0param, false),
 	BIND("CSkybox", "setMaterial(_)", WrenBindForward_CSkybox_setMaterial_1param, false),
-	BIND("CSkybox", "setPosition(_)", WrenFwd_CSkybox_SetPosition, false),
+	BIND("CSkybox", "setPosition(_)", WrenBindForward_CSkybox_setPosition_1param, false),
 	BIND("CSkybox", "getMesh", WrenBindForward_CSkybox_getMesh_0param, false),
 	BIND("CSkybox", "getMaterial", WrenBindForward_CSkybox_getMaterial_0param, false),
 	BIND("CSkybox", "getTransform", WrenBindForward_CSkybox_getTransform_0param, false),
@@ -2429,7 +2453,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CFreeCamera", "init new()", WrenBindForward_CFreeCamera_init_new_0param, false),
 	BIND("CFreeCamera", "update(_,_)", WrenBindForward_CFreeCamera_update_2param, false),
 	BIND("CFreeCamera", "setFromTransform(_)", WrenBindForward_CFreeCamera_setFromTransform_1param, false),
-	BIND("CFreeCamera", "setPosition(_)", WrenFwd_CFreeCamera_SetPosition, false),
+	BIND("CFreeCamera", "setPosition(_)", WrenBindForward_CFreeCamera_setPosition_1param, false),
 	BIND("CFreeCamera", "setRotation(_)", WrenBindForward_CFreeCamera_setRotation_1param, false),
 	BIND("CFreeCamera", "setSpeed(_)", WrenBindForward_CFreeCamera_setSpeed_1param, false),
 	BIND("CFreeCamera", "getPosition", WrenBindForward_CFreeCamera_getPosition_0param, false),
@@ -2456,7 +2480,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CEntityRegistry", "createEntity(_)", WrenBindForward_CEntityRegistry_createEntity_1param, true),
 	BIND("CEntityRegistry", "createEntity(_,_)", WrenFwd_CEntityRegistry_CreateEntity2, true),
 	BIND("CEntityRegistry", "createEntity(_,_,_)", WrenFwd_CEntityRegistry_CreateEntity3, true),
-	BIND("CEntityRegistry", "createEntity(_,_,_,_)", WrenFwd_CEntityRegistry_CreateEntity4, true),
+	BIND("CEntityRegistry", "createEntity(_,_,_,_)", WrenBindForward_CEntityRegistry_createEntity_4param, true),
 	BIND("CEntityRegistry", "findEntities(_)", WrenBindForward_CEntityRegistry_findEntities_1param, true),
 	BIND("CEntityRegistry", "findEntityByName(_)", WrenBindForward_CEntityRegistry_findEntityByName_1param, true),
 	BIND("CEntityRegistry", "setEntityName(_,_)", WrenBindForward_CEntityRegistry_setEntityName_2param, true),

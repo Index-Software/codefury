@@ -27,8 +27,7 @@ public:
 
 	bool Init() WREN_BIND("init");
 	bool SetMaterial(CMaterial* pMaterial) WREN_BIND("setMaterial(_)");
-	void SetPosition(const CVector3d& position)
-		WREN_BIND_FWD("setPosition(_)", "WrenFwd_CSkybox_SetPosition");
+	void SetPosition(const CVector3d& position) WREN_BIND("setPosition(_)");
 
 	CRef<CMesh> GetMesh() const WREN_BIND("getMesh")
 	{
