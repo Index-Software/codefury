@@ -386,6 +386,44 @@ struct ScenePropertyTraits_t<CUtlVector<AssetGUID_t> > :
 	}
 };
 
+template<>
+struct ScenePropertyTraits_t<CUtlVector<float32> > :
+	ScenePropertyRange_t<>
+{
+	static bool From(
+		const SceneValue_t& value,
+		CUtlVector<float32>& outValue)
+	{
+		if (value.m_Type == SceneValueType_t::Null)
+		{
+			outValue = CUtlVector<float32>();
+
+			return true;
+		}
+
+		if (value.m_Type != SceneValueType_t::Array)
+		{
+			return false;
+		}
+
+		CUtlVector<float32> parsed;
+		for (int32 i = 0; i < value.m_Elements.Count(); i++)
+		{
+			float32 component;
+			if (!SceneElementToFloat(value.m_Elements[i], component))
+			{
+				return false;
+			}
+
+			parsed.AddToTail(component);
+		}
+
+		outValue = parsed;
+
+		return true;
+	}
+};
+
 template<typename C, typename F>
 bool SceneAssignMember(
 	CEntityComponent* pComponent,
