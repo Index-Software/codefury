@@ -76,6 +76,108 @@ static float32 ToMetres(
 	return minHeight + normalizedHeight * (maxHeight - minHeight);
 }
 
+static float64 BlockHeightMetres(
+	const uint16* pHeights35,
+	uint32 sampleX,
+	uint32 sampleZ,
+	float32 minHeight,
+	float32 maxHeight)
+{
+	uint32 quantized = uint32(
+		pHeights35[sampleZ * s_TerrainNodeSamples + sampleX]);
+	if (quantized > 65534)
+	{
+		quantized = 65534;
+	}
+
+	return float64(minHeight) +
+		(float64(quantized) / 65534.0) *
+		(float64(maxHeight) - float64(minHeight));
+}
+
+static void GetQuadCell(
+	float64 gridX,
+	float64 gridZ,
+	uint32& outGX,
+	uint32& outGZ,
+	float64& outFX,
+	float64& outFZ)
+{
+	outGX = uint32(floor(gridX));
+	outFX = gridX - float64(outGX);
+	if (outGX >= s_TerrainNodeQuads)
+	{
+		outGX = s_TerrainNodeQuads - 1;
+		outFX = 1.0;
+	}
+
+	outGZ = uint32(floor(gridZ));
+	outFZ = gridZ - float64(outGZ);
+	if (outGZ >= s_TerrainNodeQuads)
+	{
+		outGZ = s_TerrainNodeQuads - 1;
+		outFZ = 1.0;
+	}
+}
+
+static CVector3 GetVertexNormal35(
+	const uint16* pHeights35,
+	float32 minHeight,
+	float32 maxHeight,
+	float64 spacing,
+	uint32 vertexX,
+	uint32 vertexZ)
+{
+	const uint32 sampleX = vertexX + 1;
+	const uint32 sampleZ = vertexZ + 1;
+	const float64 heightLeft = BlockHeightMetres(
+		pHeights35,
+		sampleX - 1,
+		sampleZ,
+		minHeight,
+		maxHeight);
+	const float64 heightRight = BlockHeightMetres(
+		pHeights35,
+		sampleX + 1,
+		sampleZ,
+		minHeight,
+		maxHeight);
+	const float64 heightUp = BlockHeightMetres(
+		pHeights35,
+		sampleX,
+		sampleZ - 1,
+		minHeight,
+		maxHeight);
+	const float64 heightDown = BlockHeightMetres(
+		pHeights35,
+		sampleX,
+		sampleZ + 1,
+		minHeight,
+		maxHeight);
+	const float64 normalX = -(heightRight - heightLeft);
+	const float64 normalY = 2.0 * spacing;
+	const float64 normalZ = -(heightDown - heightUp);
+	const float64 length = sqrt(
+		normalX * normalX + normalY * normalY + normalZ * normalZ);
+	if (length > 0.000001)
+	{
+		return CVector3(
+			float32(normalX / length),
+			float32(normalY / length),
+			float32(normalZ / length));
+	}
+
+	return CVector3(0.0f, 1.0f, 0.0f);
+}
+
+static bool IsValidGridPosition(float64 gridX, float64 gridZ)
+{
+	const float64 maxGrid = float64(s_TerrainNodeQuads);
+
+	return gridX >= 0.0 && gridX <= maxGrid &&
+		gridZ >= 0.0 && gridZ <= maxGrid;
+}
+
 struct TerrainAabb_t
 {
 	CVector3d m_Min;
@@ -671,6 +773,187 @@ void CTerrainGeometry::BuildNodeVertices(
 			vertex.m_Normal[3] = uint8(s_EncodedByteMax);
 		}
 	}
+}
+
+bool CTerrainGeometry::LocateNode(
+	float64 localX,
+	float64 localZ,
+	uint32 level,
+	float64 sampleSpacing,
+	uint32 nodesPerSide,
+	uint32& outIX,
+	uint32& outIZ)
+{
+	outIX = 0;
+	outIZ = 0;
+	if (!IsPowerOfTwo(nodesPerSide) ||
+		level > Log2(nodesPerSide) ||
+		!(sampleSpacing > 0.0) ||
+		!(localX >= 0.0) ||
+		!(localZ >= 0.0))
+	{
+		return false;
+	}
+
+	const float64 extent = GetNodeExtent(level, sampleSpacing);
+	const uint32 side = nodesPerSide >> level;
+	const float64 worldExtent = extent * float64(side);
+	if (localX > worldExtent || localZ > worldExtent)
+	{
+		return false;
+	}
+
+	outIX = uint32(floor(localX / extent));
+	if (outIX >= side)
+	{
+		outIX = side - 1;
+	}
+
+	outIZ = uint32(floor(localZ / extent));
+	if (outIZ >= side)
+	{
+		outIZ = side - 1;
+	}
+
+	return true;
+}
+
+bool CTerrainGeometry::SampleNodeHeight(
+	const uint16* pHeights35,
+	float32 minHeight,
+	float32 maxHeight,
+	float64 gridX,
+	float64 gridZ,
+	float64& outHeight)
+{
+	if (!pHeights35 || !IsValidGridPosition(gridX, gridZ))
+	{
+		return false;
+	}
+
+	uint32 gx = 0;
+	uint32 gz = 0;
+	float64 fx = 0.0;
+	float64 fz = 0.0;
+	GetQuadCell(gridX, gridZ, gx, gz, fx, fz);
+	const float64 height00 = BlockHeightMetres(
+		pHeights35,
+		gx + 1,
+		gz + 1,
+		minHeight,
+		maxHeight);
+	const float64 height10 = BlockHeightMetres(
+		pHeights35,
+		gx + 2,
+		gz + 1,
+		minHeight,
+		maxHeight);
+	const float64 height01 = BlockHeightMetres(
+		pHeights35,
+		gx + 1,
+		gz + 2,
+		minHeight,
+		maxHeight);
+	const float64 height11 = BlockHeightMetres(
+		pHeights35,
+		gx + 2,
+		gz + 2,
+		minHeight,
+		maxHeight);
+	if (fz >= fx)
+	{
+		outHeight = height00 +
+			fz * (height01 - height00) +
+			fx * (height11 - height01);
+	}
+	else
+	{
+		outHeight = height00 +
+			fx * (height10 - height00) +
+			fz * (height11 - height10);
+	}
+
+	return true;
+}
+
+bool CTerrainGeometry::SampleNodeNormal(
+	const uint16* pHeights35,
+	float32 minHeight,
+	float32 maxHeight,
+	float64 spacing,
+	float64 gridX,
+	float64 gridZ,
+	CVector3& outNormal)
+{
+	if (!pHeights35 ||
+		!IsValidGridPosition(gridX, gridZ) ||
+		!(spacing > 0.0))
+	{
+		return false;
+	}
+
+	uint32 gx = 0;
+	uint32 gz = 0;
+	float64 fx = 0.0;
+	float64 fz = 0.0;
+	GetQuadCell(gridX, gridZ, gx, gz, fx, fz);
+	const CVector3 normal00 = GetVertexNormal35(
+		pHeights35,
+		minHeight,
+		maxHeight,
+		spacing,
+		gx,
+		gz);
+	const CVector3 normal10 = GetVertexNormal35(
+		pHeights35,
+		minHeight,
+		maxHeight,
+		spacing,
+		gx + 1,
+		gz);
+	const CVector3 normal01 = GetVertexNormal35(
+		pHeights35,
+		minHeight,
+		maxHeight,
+		spacing,
+		gx,
+		gz + 1);
+	const CVector3 normal11 = GetVertexNormal35(
+		pHeights35,
+		minHeight,
+		maxHeight,
+		spacing,
+		gx + 1,
+		gz + 1);
+	CVector3 normal;
+	if (fz >= fx)
+	{
+		normal = normal00 * float32(1.0 - fz) +
+			normal01 * float32(fz - fx) +
+			normal11 * float32(fx);
+	}
+	else
+	{
+		normal = normal00 * float32(1.0 - fx) +
+			normal10 * float32(fx - fz) +
+			normal11 * float32(fz);
+	}
+
+	const float32 length = normal.Length();
+	if (length > 0.000001f)
+	{
+		normal.m_X /= length;
+		normal.m_Y /= length;
+		normal.m_Z /= length;
+	}
+	else
+	{
+		normal = CVector3(0.0f, 1.0f, 0.0f);
+	}
+
+	outNormal = normal;
+
+	return true;
 }
 
 bool CTerrainGeometry::BuildNodeGrid(

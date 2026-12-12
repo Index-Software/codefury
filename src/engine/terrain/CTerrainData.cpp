@@ -34,6 +34,14 @@ static CConfigVar s_rTerrainNodePool(
 	1048576,
 	"Terrain node pool size");
 
+static CConfigVar s_rTerrainHeightCache(
+	"r_terrainHeightCache",
+	CApplication::GetPlatform() == Platform_t::PS3 ? 64 : 256,
+	ConfigVarArchive,
+	0,
+	1048576,
+	"Terrain exact height cache size");
+
 static CConfigVar s_rTerrainWeightsPool(
 	"r_terrainWeightsPool",
 	CApplication::GetPlatform() == Platform_t::PS3 ? 128 : 256,
@@ -255,13 +263,10 @@ static bool ReadHeightBlock(
 	return isOk;
 }
 
-static bool BuildVerticesFromHeightBytes(
+static bool DecodeHeightBytes(
 	const uint8* pBytes,
 	uint32 byteCount,
-	float32 minHeight,
-	float32 maxHeight,
-	float32 spacing,
-	CUtlVector<TerrainVertex_t>& outVertices)
+	CUtlVector<uint16>& outHeights)
 {
 	const uint32 sampleCount = s_TerrainNodeSamples * s_TerrainNodeSamples;
 	if (!pBytes || byteCount < sampleCount * 2)
@@ -269,8 +274,7 @@ static bool BuildVerticesFromHeightBytes(
 		return false;
 	}
 
-	CUtlVector<float32> heights35;
-	heights35.SetCount(int32(sampleCount));
+	outHeights.SetCount(int32(sampleCount));
 	for (uint32 sample = 0; sample < sampleCount; sample++)
 	{
 		uint32 quantized = uint32(CTerrainGeometry::DecodeHeightSample(
@@ -281,7 +285,33 @@ static bool BuildVerticesFromHeightBytes(
 			quantized = 65534;
 		}
 
-		heights35[int32(sample)] = float32(quantized) / 65534.0f;
+		outHeights[int32(sample)] = uint16(quantized);
+	}
+
+	return true;
+}
+
+static bool BuildVerticesFromHeightBytes(
+	const uint8* pBytes,
+	uint32 byteCount,
+	float32 minHeight,
+	float32 maxHeight,
+	float32 spacing,
+	CUtlVector<TerrainVertex_t>& outVertices,
+	CUtlVector<uint16>& outHeights)
+{
+	const uint32 sampleCount = s_TerrainNodeSamples * s_TerrainNodeSamples;
+	if (!DecodeHeightBytes(pBytes, byteCount, outHeights))
+	{
+		return false;
+	}
+
+	CUtlVector<float32> heights35;
+	heights35.SetCount(int32(sampleCount));
+	for (uint32 sample = 0; sample < sampleCount; sample++)
+	{
+		heights35[int32(sample)] =
+			float32(outHeights[int32(sample)]) / 65534.0f;
 	}
 
 	outVertices.SetCount(int32(
@@ -359,6 +389,7 @@ static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
 	if (pJob->m_LoadVertices)
 	{
 		CUtlVector<uint8> bytes;
+		CUtlVector<uint16> cpuHeights;
 		pJob->m_AreVerticesLoaded = ReadHeightBlock(
 				pJob->m_Path.c_str(),
 				pJob->m_Offset,
@@ -370,7 +401,12 @@ static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
 				pJob->m_MinH,
 				pJob->m_MaxH,
 				pJob->m_Spacing,
-				pJob->m_Vertices);
+				pJob->m_Vertices,
+				cpuHeights);
+		if (pJob->m_AreVerticesLoaded)
+		{
+			pJob->m_CpuHeights = cpuHeights;
+		}
 	}
 
 	if (pJob->m_LoadWeights)
@@ -515,6 +551,7 @@ static bool ReadRegionHeader(
 CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_pRenderer(pRenderer),
 	m_LastColor(0.5f, 0.5f, 0.5f, 1.0f),
+	m_TerrainOrigin(0.0, 0.0, 0.0),
 	m_SampleSpacing(0.0),
 	m_hIndexBuffer(0),
 	m_hPoolBuffer(0),
@@ -526,6 +563,8 @@ CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_Evictions(0),
 	m_PoolSize(0),
 	m_MinLevel(0),
+	m_HeightCacheCapacity(0),
+	m_HeightCacheTick(0),
 	m_MetadataBytes(0),
 	m_RenderableCursor(0),
 	m_HasRefreshedMaterials(false),
@@ -595,6 +634,561 @@ CMaterial* CTerrainData::GetLevelMaterial(uint32 level) const
 CMaterial* CTerrainData::GetNearLevelMaterial(uint32 level) const
 {
 	return m_NearMaterials.Get(int32(level));
+}
+
+static bool IsQueryPointInWorld(
+	float64 localX,
+	float64 localZ,
+	uint32 nodesPerSide,
+	float64 sampleSpacing)
+{
+	if (!(localX >= 0.0) || !(localZ >= 0.0))
+	{
+		return false;
+	}
+
+	const float64 worldSize = float64(nodesPerSide) *
+		CTerrainGeometry::GetNodeExtent(0, sampleSpacing);
+
+	return localX <= worldSize && localZ <= worldSize;
+}
+
+static void GetQueryGridPosition(
+	float64 localX,
+	float64 localZ,
+	uint32 level,
+	float64 sampleSpacing,
+	uint32 ix,
+	uint32 iz,
+	float64& outGridX,
+	float64& outGridZ)
+{
+	const float64 extent = CTerrainGeometry::GetNodeExtent(
+		level,
+		sampleSpacing);
+	const float64 levelSpacing = CTerrainGeometry::GetLevelSampleSpacing(
+		level,
+		sampleSpacing);
+	outGridX = (localX - float64(ix) * extent) / levelSpacing;
+	outGridZ = (localZ - float64(iz) * extent) / levelSpacing;
+	if (outGridX < 0.0)
+	{
+		outGridX = 0.0;
+	}
+
+	if (outGridX > float64(s_TerrainNodeQuads))
+	{
+		outGridX = float64(s_TerrainNodeQuads);
+	}
+
+	if (outGridZ < 0.0)
+	{
+		outGridZ = 0.0;
+	}
+
+	if (outGridZ > float64(s_TerrainNodeQuads))
+	{
+		outGridZ = float64(s_TerrainNodeQuads);
+	}
+}
+
+bool CTerrainData::GetHeight(
+	float64 worldX,
+	float64 worldZ,
+	float64& outHeight) const
+{
+	const uint16* pHeights = CF_NULL;
+	int32 nodeIndex = -1;
+	float64 gridX = 0.0;
+	float64 gridZ = 0.0;
+	if (!GetResidentQueryBlock(
+			worldX - m_TerrainOrigin.m_X,
+			worldZ - m_TerrainOrigin.m_Z,
+			pHeights,
+			nodeIndex,
+			gridX,
+			gridZ))
+	{
+		return false;
+	}
+
+	const TerrainNodeInfo_t& info = m_Nodes[nodeIndex].m_Info;
+	if (!CTerrainGeometry::SampleNodeHeight(
+			pHeights,
+			info.m_MinH,
+			info.m_MaxH,
+			gridX,
+			gridZ,
+			outHeight))
+	{
+		return false;
+	}
+
+	outHeight += m_TerrainOrigin.m_Y;
+
+	return true;
+}
+
+bool CTerrainData::GetNormal(
+	float64 worldX,
+	float64 worldZ,
+	CVector3& outNormal) const
+{
+	const uint16* pHeights = CF_NULL;
+	int32 nodeIndex = -1;
+	float64 gridX = 0.0;
+	float64 gridZ = 0.0;
+	if (!GetResidentQueryBlock(
+			worldX - m_TerrainOrigin.m_X,
+			worldZ - m_TerrainOrigin.m_Z,
+			pHeights,
+			nodeIndex,
+			gridX,
+			gridZ))
+	{
+		return false;
+	}
+
+	const TerrainNodeInfo_t& info = m_Nodes[nodeIndex].m_Info;
+
+	return CTerrainGeometry::SampleNodeNormal(
+		pHeights,
+		info.m_MinH,
+		info.m_MaxH,
+		CTerrainGeometry::GetLevelSampleSpacing(
+			info.m_Level,
+			m_SampleSpacing),
+		gridX,
+		gridZ,
+		outNormal);
+}
+
+// Exact queries may read from disk synchronously on a cache miss
+bool CTerrainData::GetHeightExact(
+	float64 worldX,
+	float64 worldZ,
+	float64& outHeight)
+{
+	CUtlVector<uint16> scratch;
+	const uint16* pHeights = CF_NULL;
+	int32 nodeIndex = -1;
+	float64 gridX = 0.0;
+	float64 gridZ = 0.0;
+	if (!GetExactQueryBlock(
+			worldX - m_TerrainOrigin.m_X,
+			worldZ - m_TerrainOrigin.m_Z,
+			pHeights,
+			nodeIndex,
+			gridX,
+			gridZ,
+			scratch))
+	{
+		return false;
+	}
+
+	const TerrainNodeInfo_t& info = m_Nodes[nodeIndex].m_Info;
+	if (!CTerrainGeometry::SampleNodeHeight(
+			pHeights,
+			info.m_MinH,
+			info.m_MaxH,
+			gridX,
+			gridZ,
+			outHeight))
+	{
+		return false;
+	}
+
+	outHeight += m_TerrainOrigin.m_Y;
+
+	return true;
+}
+
+bool CTerrainData::GetNormalExact(
+	float64 worldX,
+	float64 worldZ,
+	CVector3& outNormal)
+{
+	CUtlVector<uint16> scratch;
+	const uint16* pHeights = CF_NULL;
+	int32 nodeIndex = -1;
+	float64 gridX = 0.0;
+	float64 gridZ = 0.0;
+	if (!GetExactQueryBlock(
+			worldX - m_TerrainOrigin.m_X,
+			worldZ - m_TerrainOrigin.m_Z,
+			pHeights,
+			nodeIndex,
+			gridX,
+			gridZ,
+			scratch))
+	{
+		return false;
+	}
+
+	const TerrainNodeInfo_t& info = m_Nodes[nodeIndex].m_Info;
+
+	return CTerrainGeometry::SampleNodeNormal(
+		pHeights,
+		info.m_MinH,
+		info.m_MaxH,
+		CTerrainGeometry::GetLevelSampleSpacing(
+			info.m_Level,
+			m_SampleSpacing),
+		gridX,
+		gridZ,
+		outNormal);
+}
+
+bool CTerrainData::GetResidentQueryBlock(
+	float64 localX,
+	float64 localZ,
+	const uint16*& outHeights,
+	int32& outNodeIndex,
+	float64& outGridX,
+	float64& outGridZ) const
+{
+	outHeights = CF_NULL;
+	outNodeIndex = -1;
+	outGridX = 0.0;
+	outGridZ = 0.0;
+	if (m_LevelCount == 0 ||
+		m_NodesPerSide == 0 ||
+		!(m_SampleSpacing > 0.0) ||
+		!IsQueryPointInWorld(
+			localX,
+			localZ,
+			m_NodesPerSide,
+			m_SampleSpacing))
+	{
+		return false;
+	}
+
+	const uint32 heightSampleCount =
+		s_TerrainNodeSamples * s_TerrainNodeSamples;
+	for (uint32 level = m_MinLevel; level < m_LevelCount; level++)
+	{
+		uint32 ix = 0;
+		uint32 iz = 0;
+		if (!CTerrainGeometry::LocateNode(
+				localX,
+				localZ,
+				level,
+				m_SampleSpacing,
+				m_NodesPerSide,
+				ix,
+				iz))
+		{
+			continue;
+		}
+
+		int32 nodeIndex = -1;
+		if (!CTerrainGeometry::FindNode(
+				m_NodeGrid,
+				m_LevelOffsets,
+				m_NodesPerSide,
+				level,
+				ix,
+				iz,
+				nodeIndex))
+		{
+			continue;
+		}
+
+		if (nodeIndex < 0 || nodeIndex >= m_NodeSlotIndices.Count())
+		{
+			continue;
+		}
+
+		const int32 slot = m_NodeSlotIndices[nodeIndex];
+		if (slot < 0 ||
+			slot >= m_SlotOwners.Count() ||
+			m_SlotOwners[slot] != nodeIndex)
+		{
+			continue;
+		}
+
+		const uint32 base = uint32(slot) * heightSampleCount;
+		if (base + heightSampleCount >
+			uint32(m_CpuHeights.Count()))
+		{
+			continue;
+		}
+
+		outHeights = m_CpuHeights.Base() + int32(base);
+		outNodeIndex = nodeIndex;
+		GetQueryGridPosition(
+			localX,
+			localZ,
+			level,
+			m_SampleSpacing,
+			ix,
+			iz,
+			outGridX,
+			outGridZ);
+
+		return true;
+	}
+
+	return false;
+}
+
+bool CTerrainData::GetExactQueryBlock(
+	float64 localX,
+	float64 localZ,
+	const uint16*& outHeights,
+	int32& outNodeIndex,
+	float64& outGridX,
+	float64& outGridZ,
+	CUtlVector<uint16>& outScratch)
+{
+	outHeights = CF_NULL;
+	outNodeIndex = -1;
+	outGridX = 0.0;
+	outGridZ = 0.0;
+	if (m_LevelCount == 0 ||
+		m_NodesPerSide == 0 ||
+		!(m_SampleSpacing > 0.0) ||
+		!IsQueryPointInWorld(
+			localX,
+			localZ,
+			m_NodesPerSide,
+			m_SampleSpacing))
+	{
+		return false;
+	}
+
+	uint32 ix = 0;
+	uint32 iz = 0;
+	if (!CTerrainGeometry::LocateNode(
+			localX,
+			localZ,
+			0,
+			m_SampleSpacing,
+			m_NodesPerSide,
+			ix,
+			iz))
+	{
+		return false;
+	}
+
+	int32 nodeIndex = -1;
+	if (!CTerrainGeometry::FindNode(
+			m_NodeGrid,
+			m_LevelOffsets,
+			m_NodesPerSide,
+			0,
+			ix,
+			iz,
+			nodeIndex))
+	{
+		return false;
+	}
+
+	const uint16* pHeights = CF_NULL;
+	if (!AcquireExactHeights(nodeIndex, pHeights, outScratch))
+	{
+		return false;
+	}
+
+	outHeights = pHeights;
+	outNodeIndex = nodeIndex;
+	GetQueryGridPosition(
+		localX,
+		localZ,
+		0,
+		m_SampleSpacing,
+		ix,
+		iz,
+		outGridX,
+		outGridZ);
+
+	return true;
+}
+
+int32 CTerrainData::FindHeightCacheEntry(int32 nodeIndex) const
+{
+	for (int32 i = 0; i < m_HeightCacheNodeIndices.Count(); i++)
+	{
+		if (m_HeightCacheNodeIndices[i] == nodeIndex)
+		{
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+int32 CTerrainData::GetHeightCacheVictim() const
+{
+	int32 victim = -1;
+	uint32 victimTick = 0;
+	for (int32 i = 0; i < m_HeightCacheNodeIndices.Count(); i++)
+	{
+		if (m_HeightCacheNodeIndices[i] < 0)
+		{
+			return i;
+		}
+
+		if (victim < 0 ||
+			m_HeightCacheLastUsed[i] < victimTick)
+		{
+			victim = i;
+			victimTick = m_HeightCacheLastUsed[i];
+		}
+	}
+
+	return victim;
+}
+
+void CTerrainData::TouchHeightCacheEntry(int32 entryIndex)
+{
+	m_HeightCacheTick++;
+	if (m_HeightCacheTick == 0xFFFFFFFF)
+	{
+		for (int32 i = 0; i < m_HeightCacheLastUsed.Count(); i++)
+		{
+			m_HeightCacheLastUsed[i] = 0;
+		}
+
+		m_HeightCacheTick = 1;
+	}
+
+	if (entryIndex >= 0 &&
+		entryIndex < m_HeightCacheLastUsed.Count())
+	{
+		m_HeightCacheLastUsed[entryIndex] = m_HeightCacheTick;
+	}
+}
+
+bool CTerrainData::AcquireExactHeights(
+	int32 nodeIndex,
+	const uint16*& outHeights,
+	CUtlVector<uint16>& outScratch)
+{
+	outHeights = CF_NULL;
+	if (nodeIndex < 0 || nodeIndex >= m_Nodes.Count())
+	{
+		return false;
+	}
+
+	int32 entryIndex = FindHeightCacheEntry(nodeIndex);
+	if (entryIndex >= 0)
+	{
+		const uint32 heightSampleCount =
+			s_TerrainNodeSamples * s_TerrainNodeSamples;
+		const uint32 base = uint32(entryIndex) * heightSampleCount;
+		if (base + heightSampleCount >
+			uint32(m_HeightCacheHeights.Count()))
+		{
+			return false;
+		}
+
+		TouchHeightCacheEntry(entryIndex);
+		outHeights = m_HeightCacheHeights.Base() + int32(base);
+
+		return outHeights != CF_NULL;
+	}
+
+	const uint32 heightSampleCount =
+		s_TerrainNodeSamples * s_TerrainNodeSamples;
+	const uint16* pSource = CF_NULL;
+	int32 slot = -1;
+	if (nodeIndex < m_NodeSlotIndices.Count())
+	{
+		slot = m_NodeSlotIndices[nodeIndex];
+	}
+
+	if (slot >= 0 &&
+		slot < m_SlotOwners.Count() &&
+		m_SlotOwners[slot] == nodeIndex)
+	{
+		const uint32 base = uint32(slot) * heightSampleCount;
+		if (base + heightSampleCount <= uint32(m_CpuHeights.Count()))
+		{
+			pSource = m_CpuHeights.Base() + int32(base);
+		}
+	}
+
+	if (!pSource)
+	{
+		const TerrainRuntimeNode_t& node = m_Nodes[nodeIndex];
+		if (node.m_SourceIndex < 0 ||
+			node.m_SourceIndex >= m_SourcePaths.Count())
+		{
+			return false;
+		}
+
+		const TerrainNodeRecord_t& record = node.m_Record;
+		if (record.m_HeightsSize < heightSampleCount * 2)
+		{
+			return false;
+		}
+
+		CUtlVector<uint8> bytes;
+		const CFixedString& path = m_SourcePaths[node.m_SourceIndex];
+		if (!ReadHeightBlock(
+				path.c_str(),
+				record.m_HeightsOffset,
+				record.m_HeightsSize,
+				bytes))
+		{
+			WarnLoadFailed(path);
+
+			return false;
+		}
+
+		if (!DecodeHeightBytes(
+				bytes.Base(),
+				uint32(bytes.Count()),
+				outScratch))
+		{
+			WarnLoadFailed(path);
+
+			return false;
+		}
+
+		pSource = outScratch.Base();
+	}
+
+	if (!pSource)
+	{
+		return false;
+	}
+
+	if (m_HeightCacheCapacity == 0 ||
+		m_HeightCacheNodeIndices.Count() == 0)
+	{
+		outHeights = pSource;
+
+		return true;
+	}
+
+	entryIndex = GetHeightCacheVictim();
+	if (entryIndex < 0)
+	{
+		outHeights = pSource;
+
+		return true;
+	}
+
+	const uint32 base = uint32(entryIndex) * heightSampleCount;
+	if (base + heightSampleCount >
+		uint32(m_HeightCacheHeights.Count()))
+	{
+		outHeights = pSource;
+
+		return true;
+	}
+
+	memcpy(
+		m_HeightCacheHeights.Base() + int32(base),
+		pSource,
+		size_t(heightSampleCount) * sizeof(uint16));
+	m_HeightCacheNodeIndices[entryIndex] = nodeIndex;
+	TouchHeightCacheEntry(entryIndex);
+	outHeights = m_HeightCacheHeights.Base() + int32(base);
+
+	return true;
 }
 
 const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
@@ -804,6 +1398,21 @@ void CTerrainData::PrintStats() const
 	Msg(
 		"Terrain metadata %llu bytes\n",
 		static_cast<unsigned long long>(m_MetadataBytes));
+	uint32 heightCacheResidentCount = 0;
+	for (int32 i = 0; i < m_HeightCacheNodeIndices.Count(); i++)
+	{
+		if (m_HeightCacheNodeIndices[i] >= 0)
+		{
+			heightCacheResidentCount++;
+		}
+	}
+
+	Msg(
+		"Terrain height cache %u/%u cpu heights %llu bytes\n",
+		heightCacheResidentCount,
+		m_HeightCacheCapacity,
+		static_cast<unsigned long long>(
+			uint64(m_CpuHeights.Count()) * sizeof(uint16)));
 }
 
 bool CTerrainData::Load(const char* pPath)
@@ -819,6 +1428,33 @@ bool CTerrainData::Load(const char* pPath)
 	m_LevelCount = uint32(world.m_LevelCount);
 	const int32 poolValue = s_rTerrainNodePool.GetInt();
 	m_PoolSize = poolValue < 1 ? 1 : uint32(poolValue);
+
+	const int32 heightCacheValue = s_rTerrainHeightCache.GetInt();
+	m_HeightCacheCapacity = heightCacheValue < 0
+		? 0
+		: uint32(heightCacheValue);
+	if (m_HeightCacheCapacity > 0)
+	{
+		const uint32 heightSampleCount =
+			s_TerrainNodeSamples * s_TerrainNodeSamples;
+		m_HeightCacheNodeIndices.SetCount(int32(m_HeightCacheCapacity));
+		m_HeightCacheLastUsed.SetCount(int32(m_HeightCacheCapacity));
+		m_HeightCacheHeights.SetCount(
+			int32(m_HeightCacheCapacity * heightSampleCount));
+		for (uint32 entryIndex = 0; entryIndex < m_HeightCacheCapacity; entryIndex++)
+		{
+			m_HeightCacheNodeIndices[int32(entryIndex)] = -1;
+			m_HeightCacheLastUsed[int32(entryIndex)] = 0;
+		}
+
+		if (m_HeightCacheHeights.Count() > 0)
+		{
+			memset(
+				m_HeightCacheHeights.Base(),
+				0,
+				size_t(m_HeightCacheHeights.Count()) * sizeof(uint16));
+		}
+	}
 
 	if (m_LevelCount == 0)
 	{
@@ -1126,6 +1762,16 @@ bool CTerrainData::AddNodeRecords(
 
 bool CTerrainData::CreatePool(uint32 poolSize)
 {
+	m_CpuHeights.SetCount(int32(
+		poolSize * s_TerrainNodeSamples * s_TerrainNodeSamples));
+	if (m_CpuHeights.Count() > 0)
+	{
+		memset(
+			m_CpuHeights.Base(),
+			0,
+			size_t(m_CpuHeights.Count()) * sizeof(uint16));
+	}
+
 	m_SlotOwners.SetCount(int32(poolSize));
 	for (uint32 i = 0; i < poolSize; i++)
 	{
@@ -1409,6 +2055,7 @@ bool CTerrainData::LoadPinnedNodes(
 				uint32(record.m_Level),
 				m_SampleSpacing));
 		CUtlVector<TerrainVertex_t> vertices;
+		CUtlVector<uint16> cpuHeights;
 		bool isBuilt = false;
 		if (node.m_SourceIndex == 0)
 		{
@@ -1424,7 +2071,8 @@ bool CTerrainData::LoadPinnedNodes(
 						record.m_MinH,
 						record.m_MaxH,
 						spacing,
-						vertices);
+						vertices,
+						cpuHeights);
 				}
 			}
 		}
@@ -1442,7 +2090,8 @@ bool CTerrainData::LoadPinnedNodes(
 					record.m_MinH,
 					record.m_MaxH,
 					spacing,
-					vertices);
+					vertices,
+					cpuHeights);
 		}
 
 		if (!isBuilt)
@@ -1455,7 +2104,7 @@ bool CTerrainData::LoadPinnedNodes(
 			return false;
 		}
 
-		if (!UploadNode(i, vertices, false))
+		if (!UploadNode(i, vertices, cpuHeights, false))
 		{
 			Warning(
 				"[CTerrainData] Failed to upload pinned terrain node "
@@ -1763,6 +2412,7 @@ int32 CTerrainData::AssignSlot(int32 nodeIndex)
 
 		slot = m_NodeSlotIndices[victim];
 		m_NodeSlotIndices[victim] = -1;
+		ClearSlotHeights(slot);
 		m_Evictions++;
 	}
 
@@ -1772,9 +2422,31 @@ int32 CTerrainData::AssignSlot(int32 nodeIndex)
 	return slot;
 }
 
+void CTerrainData::ClearSlotHeights(int32 slot)
+{
+	const uint32 heightSampleCount =
+		s_TerrainNodeSamples * s_TerrainNodeSamples;
+	if (slot < 0)
+	{
+		return;
+	}
+
+	const uint32 base = uint32(slot) * heightSampleCount;
+	if (base + heightSampleCount > uint32(m_CpuHeights.Count()))
+	{
+		return;
+	}
+
+	memset(
+		m_CpuHeights.Base() + int32(base),
+		0,
+		size_t(heightSampleCount) * sizeof(uint16));
+}
+
 bool CTerrainData::UploadNode(
 	int32 nodeIndex,
 	const CUtlVector<TerrainVertex_t>& vertices,
+	const CUtlVector<uint16>& cpuHeights,
 	bool shouldEvict)
 {
 	int32 slot = FindFreeSlot();
@@ -1796,6 +2468,18 @@ bool CTerrainData::UploadNode(
 	m_SlotOwners[slot] = nodeIndex;
 	m_NodeSlotIndices[nodeIndex] = slot;
 	m_NodeLastUsedFrames[nodeIndex] = m_FrameCounter;
+	ClearSlotHeights(slot);
+	if (cpuHeights.Count() >=
+		int32(s_TerrainNodeSamples * s_TerrainNodeSamples))
+	{
+		memcpy(
+			m_CpuHeights.Base() +
+				int32(uint32(slot) *
+					s_TerrainNodeSamples * s_TerrainNodeSamples),
+			cpuHeights.Base(),
+			size_t(s_TerrainNodeSamples * s_TerrainNodeSamples) *
+				sizeof(uint16));
+	}
 
 	return true;
 }
@@ -1862,7 +2546,11 @@ void CTerrainData::ProcessJob(TerrainNodeLoadJob_t* pJob)
 			WarnLoadFailed(pJob->m_Path);
 		}
 		else if (m_NodeSlotIndices[pJob->m_NodeIndex] < 0 &&
-			UploadNode(pJob->m_NodeIndex, pJob->m_Vertices, true))
+			UploadNode(
+				pJob->m_NodeIndex,
+				pJob->m_Vertices,
+				pJob->m_CpuHeights,
+				true))
 		{
 			m_LoadsCompleted++;
 		}

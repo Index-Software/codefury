@@ -33,6 +33,7 @@ extern "C" {
 #include "ecs/components/Light.h"
 #include "ecs/components/Mesh.h"
 #include "ecs/components/Transform.h"
+#include "terrain/CTerrain.h"
 
 class CFixedString;
 class CVector4;
@@ -379,6 +380,10 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 		else if (v->IsType("CLight"))
 		{
 			Wrap<CLight>(pVM, slot, v);
+		}
+		else if (v->IsType("CTerrain"))
+		{
+			Wrap<CTerrain>(pVM, slot, v);
 		}
 		else
 		{

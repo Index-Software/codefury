@@ -14,6 +14,7 @@
 #include "platform.h"
 #include "renderer/Renderer.h"
 #include "utils/UtlVector.h"
+#include "mathsfury/Vector3.h"
 #include "mathsfury/Vector3d.h"
 #include <string.h>
 
@@ -146,6 +147,29 @@ public:
 	static uint16 DecodeHeightSample(
 		const uint8* pData,
 		uint32 offset);
+	static bool LocateNode(
+		float64 localX,
+		float64 localZ,
+		uint32 level,
+		float64 sampleSpacing,
+		uint32 nodesPerSide,
+		uint32& outIX,
+		uint32& outIZ);
+	static bool SampleNodeHeight(
+		const uint16* pHeights35,
+		float32 minHeight,
+		float32 maxHeight,
+		float64 gridX,
+		float64 gridZ,
+		float64& outHeight);
+	static bool SampleNodeNormal(
+		const uint16* pHeights35,
+		float32 minHeight,
+		float32 maxHeight,
+		float64 spacing,
+		float64 gridX,
+		float64 gridZ,
+		CVector3& outNormal);
 	static void BuildIndexBuffer(CUtlVector<uint16>& outIndices);
 	static float32 MorphHeight(
 		const float32* pHeights,

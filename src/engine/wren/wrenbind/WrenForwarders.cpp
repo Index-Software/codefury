@@ -17,6 +17,7 @@ extern "C" {
 #include "ecs/components/Transform.h"
 #include "renderer/Renderer.h"
 #include "renderer/RenderQueue.h"
+#include "terrain/CTerrain.h"
 #include "Maths.h"
 #include "wren/wrenbind/generated/WrenBindGenerated.h"
 
@@ -80,6 +81,91 @@ void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM)
 		*CWrenBindSingleton<IRenderer>::s_pInstance,
 		pCamera->GetViewProjectionMatrix(),
 		pCamera);
+}
+
+void WrenFwd_CTerrain_GetHeight(WrenVM* pVM)
+{
+	CTerrain* pTerrain = static_cast<CTerrain*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	float64 height = 0.0;
+	if (pTerrain && pTerrain->GetHeight(
+		wrenGetSlotDouble(pVM, 1),
+		wrenGetSlotDouble(pVM, 2),
+		height))
+	{
+		wrenSetSlotDouble(pVM, 0, height);
+	}
+	else
+	{
+		wrenSetSlotNull(pVM, 0);
+	}
+}
+
+void WrenFwd_CTerrain_GetNormal(WrenVM* pVM)
+{
+	CTerrain* pTerrain = static_cast<CTerrain*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	CVector3 normal;
+	if (pTerrain && pTerrain->GetNormal(
+		wrenGetSlotDouble(pVM, 1),
+		wrenGetSlotDouble(pVM, 2),
+		normal))
+	{
+		CWrenBindArg<CVector3>::Set(pVM, normal);
+	}
+	else
+	{
+		wrenSetSlotNull(pVM, 0);
+	}
+}
+
+void WrenFwd_CTerrain_GetHeightExact(WrenVM* pVM)
+{
+	CTerrain* pTerrain = static_cast<CTerrain*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	float64 height = 0.0;
+	if (pTerrain && pTerrain->GetHeightExact(
+		wrenGetSlotDouble(pVM, 1),
+		wrenGetSlotDouble(pVM, 2),
+		height))
+	{
+		wrenSetSlotDouble(pVM, 0, height);
+	}
+	else
+	{
+		wrenSetSlotNull(pVM, 0);
+	}
+}
+
+void WrenFwd_CTerrain_GetNormalExact(WrenVM* pVM)
+{
+	CTerrain* pTerrain = static_cast<CTerrain*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	CVector3 normal;
+	if (pTerrain && pTerrain->GetNormalExact(
+		wrenGetSlotDouble(pVM, 1),
+		wrenGetSlotDouble(pVM, 2),
+		normal))
+	{
+		CWrenBindArg<CVector3>::Set(pVM, normal);
+	}
+	else
+	{
+		wrenSetSlotNull(pVM, 0);
+	}
+}
+
+void WrenFwd_CTerrain_Find(WrenVM* pVM)
+{
+	CTerrain* pTerrain = CTerrain::Find();
+	if (!pTerrain)
+	{
+		wrenSetSlotNull(pVM, 0);
+
+		return;
+	}
+
+	CWrenBindArg<CRef<CTerrain> >::Set(pVM, CRef<CTerrain>(pTerrain));
 }
 
 void WrenFwd_CMaths_DirectionToEquirect(WrenVM* pVM)

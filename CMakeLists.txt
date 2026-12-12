@@ -145,6 +145,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Transform.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Light.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Mesh.h
+	${CMAKE_SOURCE_DIR}/src/engine/terrain/CTerrain.h
 	${CMAKE_SOURCE_DIR}/src/engine/config/ConfigVar.h
 	${CMAKE_SOURCE_DIR}/src/engine/config/Console.h
 	${CMAKE_SOURCE_DIR}/src/engine/renderer/MeshBuilder.h

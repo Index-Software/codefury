@@ -55,6 +55,7 @@ struct TerrainRuntimeNode_t
 struct TerrainNodeLoadJob_t
 {
 	CUtlVector<TerrainVertex_t> m_Vertices;
+	CUtlVector<uint16> m_CpuHeights;
 	CUtlVector<uint8> m_WeightsPayload;
 	CUtlVector<uint8> m_BaseColorPayload;
 	CFixedString m_Path;
@@ -172,6 +173,20 @@ public:
 
 	CMaterial* GetLevelMaterial(uint32 level) const;
 	CMaterial* GetNearLevelMaterial(uint32 level) const;
+	bool GetHeight(float64 worldX, float64 worldZ, float64& outHeight) const;
+	bool GetNormal(float64 worldX, float64 worldZ, CVector3& outNormal) const;
+	bool GetHeightExact(float64 worldX, float64 worldZ, float64& outHeight);
+	bool GetNormalExact(float64 worldX, float64 worldZ, CVector3& outNormal);
+
+	void SetTerrainOrigin(const CVector3d& origin)
+	{
+		m_TerrainOrigin = origin;
+	}
+
+	const CVector3d& GetTerrainOrigin() const
+	{
+		return m_TerrainOrigin;
+	}
 	uint32 GetLevelCount() const
 	{
 		return m_LevelCount;
@@ -237,7 +252,31 @@ private:
 	bool UploadNode(
 		int32 nodeIndex,
 		const CUtlVector<TerrainVertex_t>& vertices,
+		const CUtlVector<uint16>& cpuHeights,
 		bool shouldEvict);
+	void ClearSlotHeights(int32 slot);
+	bool GetResidentQueryBlock(
+		float64 localX,
+		float64 localZ,
+		const uint16*& outHeights,
+		int32& outNodeIndex,
+		float64& outGridX,
+		float64& outGridZ) const;
+	bool GetExactQueryBlock(
+		float64 localX,
+		float64 localZ,
+		const uint16*& outHeights,
+		int32& outNodeIndex,
+		float64& outGridX,
+		float64& outGridZ,
+		CUtlVector<uint16>& outScratch);
+	bool AcquireExactHeights(
+		int32 nodeIndex,
+		const uint16*& outHeights,
+		CUtlVector<uint16>& outScratch);
+	int32 FindHeightCacheEntry(int32 nodeIndex) const;
+	int32 GetHeightCacheVictim() const;
+	void TouchHeightCacheEntry(int32 entryIndex);
 	void ProcessCompletions();
 	void WarnLoadFailed(const CFixedString& path);
 	void ProcessJob(TerrainNodeLoadJob_t* pJob);
@@ -265,6 +304,10 @@ private:
 	CUtlVector<uint32> m_NodeLastUsedFrames;
 	CUtlVector<uint8> m_NodePinFlags;
 	CUtlVector<int32> m_SlotOwners;
+	CUtlVector<uint16> m_CpuHeights;
+	CUtlVector<int32> m_HeightCacheNodeIndices;
+	CUtlVector<uint32> m_HeightCacheLastUsed;
+	CUtlVector<uint16> m_HeightCacheHeights;
 	CUtlVector<TerrainSelection_t> m_Selections;
 	CUtlVector<TerrainRequest_t> m_Requests;
 	CUtlVector<CTerrainNodeRenderable*> m_Renderables;
@@ -292,6 +335,7 @@ private:
 	CVertexLayout m_Layout;
 	IRenderer* m_pRenderer;
 	CColor m_LastColor;
+	CVector3d m_TerrainOrigin;
 	float64 m_SampleSpacing;
 	BufferHandle m_hIndexBuffer;
 	BufferHandle m_hPoolBuffer;
@@ -303,6 +347,8 @@ private:
 	uint32 m_Evictions;
 	uint32 m_PoolSize;
 	uint32 m_MinLevel;
+	uint32 m_HeightCacheCapacity;
+	uint32 m_HeightCacheTick;
 	uint64 m_MetadataBytes;
 	int32 m_RenderableCursor;
 	bool m_HasRefreshedMaterials;

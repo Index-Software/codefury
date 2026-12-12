@@ -34,6 +34,7 @@
 #include "ecs/components/Transform.h"
 #include "ecs/components/Light.h"
 #include "ecs/components/Mesh.h"
+#include "terrain/CTerrain.h"
 #include "config/ConfigVar.h"
 #include "config/Console.h"
 #include "renderer/MeshBuilder.h"
@@ -65,6 +66,11 @@ extern void WrenFwd_CTransform_LookAt(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity2(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_AddComponent(WrenVM* pVM);
+extern void WrenFwd_CTerrain_Find(WrenVM* pVM);
+extern void WrenFwd_CTerrain_GetHeight(WrenVM* pVM);
+extern void WrenFwd_CTerrain_GetNormal(WrenVM* pVM);
+extern void WrenFwd_CTerrain_GetHeightExact(WrenVM* pVM);
+extern void WrenFwd_CTerrain_GetNormalExact(WrenVM* pVM);
 extern void WrenFwd_CMaths_DirectionToEquirect(WrenVM* pVM);
 
 static void WrenBindForward_CTexture_init_new_0param(WrenVM* pVM)
@@ -1432,6 +1438,13 @@ static void WrenBindForward_CLight_getType_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetType()));
 }
 
+static void WrenBindForward_CTerrain_init_new_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	void* pMem = CWrenBindAllocator<CTerrain>::Alloc(sizeof(CTerrain));
+	*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0)) = PtrToHandle(new(pMem) CTerrain());
+}
+
 static void WrenBindForward_CConfigVar_getFloat_1param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CConfigVar::FindFloat(wrenGetSlotString(pVM, 1))));
@@ -2521,6 +2534,12 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CLight", "getShadowBias", WrenBindForward_CLight_getShadowBias_0param, false),
 	BIND("CLight", "setType(_)", WrenBindForward_CLight_setType_1param, false),
 	BIND("CLight", "getType", WrenBindForward_CLight_getType_0param, false),
+	BIND("CTerrain", "init new()", WrenBindForward_CTerrain_init_new_0param, false),
+	BIND("CTerrain", "find()", WrenFwd_CTerrain_Find, true),
+	BIND("CTerrain", "getHeight(_,_)", WrenFwd_CTerrain_GetHeight, false),
+	BIND("CTerrain", "getNormal(_,_)", WrenFwd_CTerrain_GetNormal, false),
+	BIND("CTerrain", "getHeightExact(_,_)", WrenFwd_CTerrain_GetHeightExact, false),
+	BIND("CTerrain", "getNormalExact(_,_)", WrenFwd_CTerrain_GetNormalExact, false),
 	BIND("CConfigVar", "getFloat(_)", WrenBindForward_CConfigVar_getFloat_1param, true),
 	BIND("CConfigVar", "getInt(_)", WrenBindForward_CConfigVar_getInt_1param, true),
 	BIND("CConfigVar", "getBool(_)", WrenBindForward_CConfigVar_getBool_1param, true),
@@ -3024,6 +3043,21 @@ static void s_Fini_CSkybox(void* pData)
 	}
 }
 
+static void s_Alloc_CTerrain(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CTerrain(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	if (*pHandle)
+	{
+		CTerrain* p = static_cast<CTerrain*>(HandleToPtr(*pHandle));
+		CWrenBindAllocator<CTerrain>::Free(p);
+	}
+}
+
 static void s_Alloc_CTexture(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -3252,6 +3286,7 @@ static CWrenBindClass s_Class_CMesh("engine/ecs/components/mesh", "CMesh");
 static CWrenBindClass s_Class_CModel("engine/renderer/model/model", "CModel");
 static CWrenBindClass s_Class_CShader("engine/renderer/shader", "CShader");
 static CWrenBindClass s_Class_CSkybox("engine/renderer/skybox", "CSkybox");
+static CWrenBindClass s_Class_CTerrain("engine/terrain/terrain", "CTerrain");
 static CWrenBindClass s_Class_CTexture("engine/renderer/texture", "CTexture");
 static CWrenBindClass s_Class_CTransform("engine/ecs/components/transform", "CTransform");
 static CWrenBindClass s_Class_CVector2("engine/maths/vector2", "CVector2");
@@ -3270,6 +3305,7 @@ CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
 	&s_Class_CModel,
 	&s_Class_CShader,
 	&s_Class_CSkybox,
+	&s_Class_CTerrain,
 	&s_Class_CTexture,
 	&s_Class_CTransform,
 	&s_Class_CVector2,
@@ -3292,6 +3328,7 @@ void CWrenBind::RegisterClasses()
 	CWrenBindClassOf<CModel>::s_pClass = &s_Class_CModel;
 	CWrenBindClassOf<CShader>::s_pClass = &s_Class_CShader;
 	CWrenBindClassOf<CSkybox>::s_pClass = &s_Class_CSkybox;
+	CWrenBindClassOf<CTerrain>::s_pClass = &s_Class_CTerrain;
 	CWrenBindClassOf<CTexture>::s_pClass = &s_Class_CTexture;
 	CWrenBindClassOf<CTransform>::s_pClass = &s_Class_CTransform;
 	CWrenBindClassOf<CVector2>::s_pClass = &s_Class_CVector2;
@@ -3490,6 +3527,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CSkybox;
 		methods.finalize = s_Fini_CSkybox;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CTerrain") == 0)
+	{
+		methods.allocate = s_Alloc_CTerrain;
+		methods.finalize = s_Fini_CTerrain;
 
 		return methods;
 	}

@@ -8,9 +8,12 @@
 
 #include "terrain/CTerrain.h"
 #include "dbg.h"
+#include "ecs/EntityRegistry.h"
 #include "scene/SceneComponentRegistry.h"
 #include "WrenBind.h"
 #include "utils/AssetDatabase.h"
+
+static CTerrain* s_pActiveTerrain = CF_NULL;
 
 static bool LoadTerrain(CTerrain* pTerrain, const AssetGUID_t& terrainGUID)
 {
@@ -74,6 +77,58 @@ CTerrain& CTerrain::operator=(const CTerrain& other)
 	m_pData = other.m_pData;
 
 	return *this;
+}
+
+CTerrain::~CTerrain()
+{
+	if (s_pActiveTerrain == this)
+	{
+		s_pActiveTerrain = CF_NULL;
+	}
+}
+
+void CTerrain::SetData(CTerrainData* pData)
+{
+	m_pData.Reset(pData);
+	if (pData)
+	{
+		s_pActiveTerrain = this;
+	}
+	else if (s_pActiveTerrain == this)
+	{
+		s_pActiveTerrain = CF_NULL;
+	}
+}
+
+CTerrain* CTerrain::Find()
+{
+	if (s_pActiveTerrain && s_pActiveTerrain->m_pData.IsValid())
+	{
+		return s_pActiveTerrain;
+	}
+
+	CEntityRegistry* pRegistry =
+		CWrenBindSingleton<CEntityRegistry>::s_pInstance;
+	if (!pRegistry)
+	{
+		return CF_NULL;
+	}
+
+	const CUtlVector<CEntity> entities =
+		pRegistry->FindEntities("CTerrain");
+	for (int32 i = 0; i < entities.Count(); i++)
+	{
+		CTerrain* pTerrain = pRegistry->GetComponent<CTerrain>(
+			entities[i].GetID());
+		if (pTerrain && pTerrain->GetData())
+		{
+			s_pActiveTerrain = pTerrain;
+
+			return pTerrain;
+		}
+	}
+
+	return CF_NULL;
 }
 
 void CTerrain::RegisterSchema()

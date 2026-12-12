@@ -375,6 +375,23 @@ bool CScene::LoadScene(const char* pPath)
 		}
 	}
 
+	for (int32 i = 0; i < sceneData.m_Entities.Count(); i++)
+	{
+		CTerrain* pTerrain = entityIDs[i] != 0
+			? m_pRegistry->GetComponent<CTerrain>(entityIDs[i])
+			: CF_NULL;
+		if (!pTerrain || !pTerrain->GetData())
+		{
+			continue;
+		}
+
+		CTransform* pTransform =
+			m_pRegistry->GetComponent<CTransform>(entityIDs[i]);
+		pTerrain->GetData()->SetTerrainOrigin(pTransform
+			? pTransform->GetWorldPosition()
+			: CVector3d(0.0, 0.0, 0.0));
+	}
+
 	if (sceneData.m_SkyboxGUID.IsValid())
 	{
 		CRef<CSkybox> skybox = CreateSkybox(sceneData.m_SkyboxGUID);
@@ -692,6 +709,7 @@ void CScene::Update(
 		const CVector3d terrainOrigin = pTransform
 			? pTransform->GetWorldPosition()
 			: CVector3d(0.0, 0.0, 0.0);
+		pData->SetTerrainOrigin(terrainOrigin);
 		if (!hasFrustumPlanes)
 		{
 			renderer.ExtractFrustumPlanes(
