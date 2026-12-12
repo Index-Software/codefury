@@ -36,6 +36,7 @@ codefury is a C++ game engine targeting PlayStation 3 (GCM) and Linux (x86_64, O
 - Entity-component architecture
 - glTF 2.0 support, textures and materials
 - Scene system
+- Terrain system
 - Cubemap and equirectangular skybox support
 - UI
 - [MSDF](https://github.com/Chlumsky/msdf-atlas-gen) text rendering
