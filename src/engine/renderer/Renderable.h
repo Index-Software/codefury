@@ -32,6 +32,7 @@ public:
 		CVector3& outExtent) const = 0;
 	virtual CMaterial* GetMaterial() const = 0;
 	virtual bool IsShadowCaster() const = 0;
+	virtual bool IsPointShadowCaster() const = 0;
 	virtual void Draw(IRenderer& renderer) const = 0;
 };
 

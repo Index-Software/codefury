@@ -74,6 +74,7 @@ private:
 
 	CRef<CMaterial> m_pCastMaterial;
 	CRef<CMaterial> m_pCutoutCastMaterial;
+	CRef<CMaterial> m_pTerrainCastMaterial;
 	IRenderer* m_pRenderer;
 	RenderTargetHandle m_hMainRenderTarget;
 	RenderTargetHandle m_hPointRenderTarget;

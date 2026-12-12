@@ -22,6 +22,38 @@ struct VertexOutput_t
 #endif // CF_SHADOW_CUTOUT
 };
 
+#ifdef CF_TERRAIN
+VertexOutput_t main(
+    float4 position : POSITION,
+    float4 normal : NORMAL,
+
+    uniform float4x4 g_Model,
+    uniform float MorphStart,
+    uniform float MorphEnd,
+    uniform float4x4 g_LightSpaceMatrix)
+{
+    VertexOutput_t output;
+
+    float3 unmorphedWorldPos = mul(
+        g_Model,
+        float4(position.xyz, 1.0)).xyz;
+    float dist = length(unmorphedWorldPos);
+    float morphK = 0.0;
+    if (MorphEnd > MorphStart)
+    {
+        morphK = saturate((dist - MorphStart) / (MorphEnd - MorphStart));
+    }
+    float height = lerp(position.y, position.w, morphK);
+    float3 localPosition = float3(
+        position.x,
+        height,
+        position.z);
+    float4 worldPos = mul(g_Model, float4(localPosition, 1.0));
+    output.position = mul(g_LightSpaceMatrix, worldPos);
+
+    return output;
+}
+#else // CF_TERRAIN
 VertexOutput_t main(
     float3 position : POSITION,
     float2 texCoord : TEXCOORD0,
@@ -42,3 +74,4 @@ VertexOutput_t main(
 
     return output;
 }
+#endif // CF_TERRAIN

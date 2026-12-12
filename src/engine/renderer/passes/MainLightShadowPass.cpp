@@ -187,6 +187,13 @@ void CMainLightShadowPass::Render(
 				CMaterial* pMaterial = ::GetMaterialForRenderItem(
 					renderItem,
 					*context.m_pRenderer);
+				CMaterial* pCastMaterial =
+					context.m_pShadowResources->GetCastMaterialFor(
+						pMaterial);
+				if (!pCastMaterial)
+				{
+					continue;
+				}
 
 				::DrawRenderItem(
 					renderItem,
@@ -194,8 +201,7 @@ void CMainLightShadowPass::Render(
 					*context.m_pConstantBuffers,
 					context.m_LightSpaceMatrix,
 					pManager->GetRenderOrigin(),
-					context.m_pShadowResources->GetCastMaterialFor(
-						pMaterial));
+					pCastMaterial);
 			}
 		}
 	}

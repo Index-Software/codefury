@@ -198,6 +198,7 @@ public:
 		CVector3& outExtent) const CF_OVERRIDE;
 	virtual CMaterial* GetMaterial() const CF_OVERRIDE;
 	virtual bool IsShadowCaster() const CF_OVERRIDE;
+	virtual bool IsPointShadowCaster() const CF_OVERRIDE;
 	virtual void Draw(IRenderer& renderer) const CF_OVERRIDE;
 private:
 	friend class CTerrainData;

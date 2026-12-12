@@ -185,7 +185,7 @@ void CPointLightShadowPass::Render(
 			{
 				const RenderItem_t& renderItem = queueEntry.m_Items[j];
 				if (renderItem.m_pRenderable &&
-					!renderItem.m_pRenderable->IsShadowCaster())
+					!renderItem.m_pRenderable->IsPointShadowCaster())
 				{
 					continue;
 				}
@@ -193,6 +193,13 @@ void CPointLightShadowPass::Render(
 				CMaterial* pMaterial = ::GetMaterialForRenderItem(
 					renderItem,
 					*context.m_pRenderer);
+				CMaterial* pCastMaterial =
+					context.m_pShadowResources->GetCastMaterialFor(
+						pMaterial);
+				if (!pCastMaterial)
+				{
+					continue;
+				}
 
 				::DrawRenderItem(
 					renderItem,
@@ -200,8 +207,7 @@ void CPointLightShadowPass::Render(
 					*context.m_pConstantBuffers,
 					faceLightSpaceMatrix,
 					lightPos,
-					context.m_pShadowResources->GetCastMaterialFor(
-						pMaterial));
+					pCastMaterial);
 			}
 		}
 	}
@@ -234,7 +240,7 @@ bool CPointLightShadowPass::UpdateCache(
 		{
 			const RenderItem_t& renderItem = queueEntry.m_Items[j];
 			if (renderItem.m_pRenderable &&
-				!renderItem.m_pRenderable->IsShadowCaster())
+				!renderItem.m_pRenderable->IsPointShadowCaster())
 			{
 				continue;
 			}

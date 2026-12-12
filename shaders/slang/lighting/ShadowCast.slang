@@ -11,12 +11,28 @@
 
 #include "../Model.slangh"
 
+#ifdef CF_TERRAIN
+[vk::binding(7, 0)] cbuffer MorphStartParams
+{
+    float MorphStart;
+};
+[vk::binding(8, 0)] cbuffer MorphEndParams
+{
+    float MorphEnd;
+};
+#endif // CF_TERRAIN
+
 struct VertexInput_t
 {
+#ifdef CF_TERRAIN
+    [vk::location(0)] float4 position : POSITION;
+    [vk::location(1)] float4 normal : NORMAL;
+#else // CF_TERRAIN
     [vk::location(0)] float3 position : POSITION;
     [vk::location(1)] float3 normal : NORMAL;
     [vk::location(2)] float2 texCoord : TEXCOORD0;
     [vk::location(3)] float4 color : COLOR0;
+#endif // CF_TERRAIN
 };
 
 struct VertexOutput_t
@@ -32,11 +48,31 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     VertexOutput_t output;
 
+#ifdef CF_TERRAIN
+    float morphK = 0.0;
+    float3 unmorphedWorldPos = mul(
+        float4(input.position.xyz, 1.0),
+        g_Model).xyz;
+    float distance = length(unmorphedWorldPos);
+    if (MorphEnd > MorphStart)
+    {
+        morphK = saturate(
+            (distance - MorphStart) / (MorphEnd - MorphStart));
+    }
+    float height = lerp(input.position.y, input.position.w, morphK);
+    float3 localPosition = float3(
+        input.position.x,
+        height,
+        input.position.z);
+    float4 worldPos = mul(float4(localPosition, 1.0), g_Model);
+    output.position = mul(worldPos, g_LightSpaceMatrix);
+#else // CF_TERRAIN
     float3 worldPos = mul(float4(input.position, 1.0), g_Model).xyz;
     output.position = mul(float4(worldPos, 1.0), g_LightSpaceMatrix);
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = input.texCoord;
 #endif // CF_SHADOW_CUTOUT
+#endif // CF_TERRAIN
 
     return output;
 }

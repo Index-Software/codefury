@@ -67,6 +67,11 @@ static CConfigVar s_rTerrainShowLod(
 	ConfigVarArchive,
 	"Color terrain nodes by LOD level");
 
+static CConfigVar s_rTerrainShadows(
+	"r_terrainShadows",
+	true,
+	ConfigVarArchive);
+
 static CTerrainData* s_pActiveTerrainData = CF_NULL;
 
 static CVertexLayout BuildTerrainLayout()
@@ -1351,6 +1356,11 @@ CMaterial* CTerrainNodeRenderable::GetMaterial() const
 }
 
 bool CTerrainNodeRenderable::IsShadowCaster() const
+{
+	return s_rTerrainShadows.GetBool();
+}
+
+bool CTerrainNodeRenderable::IsPointShadowCaster() const
 {
 	return false;
 }

@@ -109,6 +109,19 @@ bool CShadowResources::Init(IRenderer& renderer)
 			"[CShadowResources] Failed to create cutout shadow caster\n");
 	}
 
+	CRef<CShader> pTerrainDepthShader = CRef<CShader>::Create(&renderer);
+	if (pTerrainDepthShader.IsValid() &&
+		pTerrainDepthShader->CreateFromSource("lighting/TerrainShadowCast"))
+	{
+		m_pTerrainCastMaterial = CRef<CMaterial>::Create(&renderer);
+		m_pTerrainCastMaterial->SetShader(pTerrainDepthShader.Get());
+	}
+	else
+	{
+		Warning(
+			"[CShadowResources] Failed to create terrain shadow caster\n");
+	}
+
 	if (!HasMainShadow() || !HasPointShadow())
 	{
 		Error("[CShadowResources] Failed to create shadow resources\n");
@@ -142,12 +155,40 @@ void CShadowResources::Shutdown()
 	m_hPointTexture = 0;
 	m_pCastMaterial.Reset();
 	m_pCutoutCastMaterial.Reset();
+	m_pTerrainCastMaterial.Reset();
 }
 
 CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
 {
+	if (!pMaterial)
+	{
+		return m_pCastMaterial.Get();
+	}
+
+	if (pMaterial->GetShader().IsValid() &&
+		strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/Terrain") == 0)
+	{
+		if (!m_pTerrainCastMaterial.IsValid())
+		{
+			return CF_NULL;
+		}
+
+		CMaterial* pTerrainCastMaterial = m_pTerrainCastMaterial.Get();
+		pTerrainCastMaterial->SetCullMode(pMaterial->GetCullMode());
+		pTerrainCastMaterial->SetFloat(
+			"MorphStart",
+			pMaterial->GetFloat("MorphStart", 0.0f));
+		pTerrainCastMaterial->SetFloat(
+			"MorphEnd",
+			pMaterial->GetFloat("MorphEnd", 0.0f));
+
+		return pTerrainCastMaterial;
+	}
+
 	CMaterial* pCastMaterial = m_pCastMaterial.Get();
-	if (!pMaterial || !pCastMaterial)
+	if (!pCastMaterial)
 	{
 		return pCastMaterial;
 	}
