@@ -848,6 +848,44 @@ static void WrenBindForward_CScene_getFogMaxOpacity_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetFogMaxOpacity()));
 }
 
+static void WrenBindForward_CScene_setWindDirection_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetWindDirection(static_cast<float32>(wrenGetSlotDouble(pVM, 1)), static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_CScene_getWindDirectionX_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetWindDirectionX()));
+}
+
+static void WrenBindForward_CScene_getWindDirectionZ_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetWindDirectionZ()));
+}
+
+static void WrenBindForward_CScene_setWindStrength_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetWindStrength(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getWindStrength_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetWindStrength()));
+}
+
+static void WrenBindForward_CScene_setWindSpeed_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CScene>::s_pInstance->SetWindSpeed(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_getWindSpeed_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetWindSpeed()));
+}
+
 static void WrenBindForward_CScene_setMainCamera_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2422,6 +2460,13 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "getFogStartDistance", WrenBindForward_CScene_getFogStartDistance_0param, true),
 	BIND("CScene", "setFogMaxOpacity(_)", WrenBindForward_CScene_setFogMaxOpacity_1param, true),
 	BIND("CScene", "getFogMaxOpacity", WrenBindForward_CScene_getFogMaxOpacity_0param, true),
+	BIND("CScene", "setWindDirection(_,_)", WrenBindForward_CScene_setWindDirection_2param, true),
+	BIND("CScene", "getWindDirectionX", WrenBindForward_CScene_getWindDirectionX_0param, true),
+	BIND("CScene", "getWindDirectionZ", WrenBindForward_CScene_getWindDirectionZ_0param, true),
+	BIND("CScene", "setWindStrength(_)", WrenBindForward_CScene_setWindStrength_1param, true),
+	BIND("CScene", "getWindStrength", WrenBindForward_CScene_getWindStrength_0param, true),
+	BIND("CScene", "setWindSpeed(_)", WrenBindForward_CScene_setWindSpeed_1param, true),
+	BIND("CScene", "getWindSpeed", WrenBindForward_CScene_getWindSpeed_0param, true),
 	BIND("CScene", "setMainCamera(_)", WrenBindForward_CScene_setMainCamera_1param, true),
 	BIND("CScene", "getMainCamera", WrenBindForward_CScene_getMainCamera_0param, true),
 	BIND("CScene", "update()", WrenBindForward_CScene_update_0param, true),

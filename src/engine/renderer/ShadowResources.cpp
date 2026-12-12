@@ -158,10 +158,17 @@ void CShadowResources::Shutdown()
 	m_pTerrainCastMaterial.Reset();
 }
 
-CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
+CMaterial* CShadowResources::GetCastMaterialFor(
+	CMaterial* pMaterial,
+	bool useWind) const
 {
 	if (!pMaterial)
 	{
+		if (m_pCastMaterial.IsValid())
+		{
+			m_pCastMaterial->SetFloat("Wind", 0.0f);
+		}
+
 		return m_pCastMaterial.Get();
 	}
 
@@ -197,6 +204,9 @@ CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
 	}
 
 	pCastMaterial->SetCullMode(pMaterial->GetCullMode());
+	pCastMaterial->SetFloat(
+		"Wind",
+		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
 	if (!m_pCutoutCastMaterial.IsValid() ||
 		pMaterial->GetRenderQueue() != RenderQueue_t::Cutoff ||
 		!pMaterial->GetShader().IsValid() ||
@@ -219,6 +229,9 @@ CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
 	pCutoutCastMaterial->SetFloat(
 		"Cutoff",
 		pMaterial->GetFloat("Cutoff", 0.5f));
+	pCutoutCastMaterial->SetFloat(
+		"Wind",
+		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
 
 	return pCutoutCastMaterial;
 }

@@ -19,6 +19,7 @@ struct CMatrix4;
 struct Light_t;
 struct LightContext_t;
 struct Fog_t;
+struct Wind_t;
 
 class CConstantBuffers
 {
@@ -33,6 +34,7 @@ public:
 		const Light_t* pDirLight,
 		float32 shadowMapResolution,
 		const Fog_t& fog,
+		const Wind_t& wind,
 		float32 cameraY);
 	void UpdateLighting(
 		IRenderer& renderer,
@@ -43,6 +45,7 @@ public:
 	void UpdateCamera(IRenderer& renderer, const CCamera* pCamera);
 
 	void BindShared(IRenderer& renderer) const;
+	void BindMaterialDefaults(IRenderer& renderer) const;
 	void SetModel(
 		IRenderer& renderer,
 		const CMatrix4& mvp,
@@ -56,6 +59,9 @@ private:
 	BufferHandle m_hModelConstantBuffer;
 	UniformBlockLayoutHandle m_hLightUniformLayout;
 	BufferHandle m_hLightConstantBuffer;
+	UniformBlockLayoutHandle m_hOcclusionDefaultLayout;
+	UniformBlockLayoutHandle m_hWindDefaultLayout;
+	BufferHandle m_hMaterialDefaultBuffer;
 };
 
 #endif // CONSTANTBUFFERS_H

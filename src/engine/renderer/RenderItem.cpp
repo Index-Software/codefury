@@ -181,6 +181,7 @@ void DrawRenderItem(
 			}
 		}
 
+		constantBuffers.BindMaterialDefaults(renderer);
 		pShaderMaterial->FlushProperties();
 	}
 

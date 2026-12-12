@@ -13,6 +13,7 @@
 #include "yyjson/yyjson.h"
 #include <float.h>
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <string>
@@ -576,6 +577,96 @@ static bool ParseFog(
 	return true;
 }
 
+static bool ParseWind(
+	yyjson_val* pValue,
+	SceneData_t& outData,
+	CFixedString& outError)
+{
+	outData.m_HasWind = false;
+	if (yyjson_is_null(pValue))
+	{
+		return true;
+	}
+
+	if (!yyjson_is_obj(pValue))
+	{
+		return Fail(outError, "scene wind must be an object");
+	}
+
+	if (HasDuplicateKeys(pValue))
+	{
+		return Fail(outError, "duplicate wind key");
+	}
+
+	SceneWind_t wind;
+	yyjson_obj_iter iter = yyjson_obj_iter_with(pValue);
+	yyjson_val* pKey;
+	while ((pKey = yyjson_obj_iter_next(&iter)))
+	{
+		const std::string key(yyjson_get_str(pKey), yyjson_get_len(pKey));
+		yyjson_val* pField = yyjson_obj_iter_get_val(pKey);
+		if (key == "direction")
+		{
+			if (!yyjson_is_arr(pField) || yyjson_arr_size(pField) != 2)
+			{
+				return Fail(
+					outError,
+					"wind direction must be an array of 2 numbers");
+			}
+
+			float32 channels[2];
+			for (size_t i = 0; i < 2; i++)
+			{
+				if (!ConvertNumber(yyjson_arr_get(pField, i), channels[i]))
+				{
+					return Fail(
+						outError,
+						"wind direction must be an array of 2 numbers");
+				}
+			}
+
+			wind.m_DirectionX = channels[0];
+			wind.m_DirectionZ = channels[1];
+		}
+		else if (key == "strength")
+		{
+			if (!ConvertNumber(pField, wind.m_Strength))
+			{
+				return Fail(outError, "wind strength must be a number");
+			}
+		}
+		else if (key == "speed")
+		{
+			if (!ConvertNumber(pField, wind.m_Speed))
+			{
+				return Fail(outError, "wind speed must be a number");
+			}
+		}
+		else
+		{
+			return FailValue(outError, "unknown wind key", key);
+		}
+	}
+
+	const double directionLengthSq =
+		double(wind.m_DirectionX) * double(wind.m_DirectionX) +
+		double(wind.m_DirectionZ) * double(wind.m_DirectionZ);
+	if (directionLengthSq <= 0.0 ||
+		wind.m_Strength < 0.0f ||
+		wind.m_Speed < 0.0f)
+	{
+		return Fail(outError, "wind value is out of range");
+	}
+
+	const double inverseLength = 1.0 / sqrt(directionLengthSq);
+	wind.m_DirectionX = float32(wind.m_DirectionX * inverseLength);
+	wind.m_DirectionZ = float32(wind.m_DirectionZ * inverseLength);
+	outData.m_Wind = wind;
+	outData.m_HasWind = true;
+
+	return true;
+}
+
 static bool ParseRoot(
 	yyjson_val* pRoot,
 	SceneData_t& outData,
@@ -608,6 +699,13 @@ static bool ParseRoot(
 		else if (key == "fog")
 		{
 			if (!ParseFog(pValue, outData, outError))
+			{
+				return false;
+			}
+		}
+		else if (key == "wind")
+		{
+			if (!ParseWind(pValue, outData, outError))
 			{
 				return false;
 			}
@@ -821,6 +919,20 @@ static int DumpScene(const char* pPath)
 	else
 	{
 		printf("fog none\n");
+	}
+	if (scene.m_HasWind)
+	{
+		const SceneWind_t& wind = scene.m_Wind;
+		printf(
+			"wind %g %g %g %g\n",
+			double(wind.m_DirectionX),
+			double(wind.m_DirectionZ),
+			double(wind.m_Strength),
+			double(wind.m_Speed));
+	}
+	else
+	{
+		printf("wind none\n");
 	}
 	printf("file size %d\n", int(bytes.Count()));
 

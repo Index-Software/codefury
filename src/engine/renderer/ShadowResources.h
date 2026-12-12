@@ -62,7 +62,9 @@ public:
 		return m_pCastMaterial.Get();
 	}
 
-	CMaterial* GetCastMaterialFor(CMaterial* pMaterial) const;
+	CMaterial* GetCastMaterialFor(
+		CMaterial* pMaterial,
+		bool useWind = true) const;
 
 	uint32 GetMainSize() const
 	{

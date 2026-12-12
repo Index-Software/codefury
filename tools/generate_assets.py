@@ -32,7 +32,7 @@ ASSET_OPTIONS = (
 )
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
-MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode", "tangents")
+MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode", "tangents", "windWeights")
 LOD_MODE_VALUES = ("attributes", "prune", "sloppy")
 ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
 ENVIRONMENT_FACE_SIZE = 1024
@@ -470,6 +470,10 @@ class GenerateAssets:
                 options["tangents"], bool
             ):
                 raise ValueError(f"invalid tangents for {name}")
+            if "windWeights" in options and not isinstance(
+                options["windWeights"], bool
+            ):
+                raise ValueError(f"invalid windWeights for {name}")
             if not (src_dir / name).is_file() or (
                 (src_dir / name).suffix.lower() not in MODEL_SUFFIXES
             ):
@@ -512,6 +516,8 @@ class GenerateAssets:
             arguments.append(f"--lod-mode={options['lodMode']}")
         if options.get("tangents") is True:
             arguments.append("--tangents")
+        if options.get("windWeights") is True:
+            arguments.append("--wind-weights")
 
         return arguments
 

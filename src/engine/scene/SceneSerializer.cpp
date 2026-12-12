@@ -314,6 +314,30 @@ static bool ParseScene(
 		}
 	}
 
+	uint8 hasWind = 0;
+	if (!reader.ReadBytes(&hasWind, 1) || hasWind > 1)
+	{
+		return false;
+	}
+
+	outScene.m_HasWind = hasWind != 0;
+	if (outScene.m_HasWind)
+	{
+		SceneWind_t& wind = outScene.m_Wind;
+		if (!ReadFloat32(reader, wind.m_DirectionX) ||
+			!ReadFloat32(reader, wind.m_DirectionZ) ||
+			!ReadFloat32(reader, wind.m_Strength) ||
+			!ReadFloat32(reader, wind.m_Speed) ||
+			wind.m_DirectionX * wind.m_DirectionX +
+				wind.m_DirectionZ * wind.m_DirectionZ <=
+				0.0f ||
+			wind.m_Strength < 0.0f ||
+			wind.m_Speed < 0.0f)
+		{
+			return false;
+		}
+	}
+
 	if (reader.m_Offset != bytes.Count() ||
 		outScene.HasParentCycle())
 	{
@@ -435,6 +459,23 @@ static bool IsValidScene(const SceneData_t& data)
 		}
 	}
 
+	if (data.m_HasWind)
+	{
+		const SceneWind_t& wind = data.m_Wind;
+		if (!IsFinite(wind.m_DirectionX) ||
+			!IsFinite(wind.m_DirectionZ) ||
+			!IsFinite(wind.m_Strength) ||
+			!IsFinite(wind.m_Speed) ||
+			wind.m_DirectionX * wind.m_DirectionX +
+				wind.m_DirectionZ * wind.m_DirectionZ <=
+				0.0f ||
+			wind.m_Strength < 0.0f ||
+			wind.m_Speed < 0.0f)
+		{
+			return false;
+		}
+	}
+
 	return !data.HasParentCycle();
 }
 
@@ -501,6 +542,12 @@ static bool BuildFileSize(const SceneData_t& data, uint32& outSize)
 	if (data.m_HasFog)
 	{
 		size += 32;
+	}
+
+	size += 1;
+	if (data.m_HasWind)
+	{
+		size += 16;
 	}
 
 	if (size > 0x7fffffff)
@@ -641,6 +688,17 @@ bool CSceneSerializer::Serialize(
 		writer.WriteFloat32(fog.m_Height);
 		writer.WriteFloat32(fog.m_StartDistance);
 		writer.WriteFloat32(fog.m_MaxOpacity);
+	}
+
+	const uint8 hasWind = data.m_HasWind ? 1 : 0;
+	writer.WriteBytes(&hasWind, 1);
+	if (data.m_HasWind)
+	{
+		const SceneWind_t& wind = data.m_Wind;
+		writer.WriteFloat32(wind.m_DirectionX);
+		writer.WriteFloat32(wind.m_DirectionZ);
+		writer.WriteFloat32(wind.m_Strength);
+		writer.WriteFloat32(wind.m_Speed);
 	}
 
 	return true;

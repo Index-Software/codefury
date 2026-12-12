@@ -1,0 +1,54 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef WIND_SLANGH
+#define WIND_SLANGH
+
+#include "Bindings.slangh"
+#include "Camera.slangh"
+#include "Scene.slangh"
+
+float3 ApplyWind(
+    float3 worldPos,
+    float3 worldNormal,
+    float weight,
+    float wind,
+    float4x4 model)
+{
+    float2 windDir = g_Wind.xy;
+    float t = g_Time.x * g_Wind.w;
+    float amplitude = wind * g_Wind.z * weight;
+    float2 originXZ = model[3].xz + g_CameraWorldXZ;
+    float objPhase = dot(originXZ, windDir) * (6.2831853 / 32.0);
+    float bend = 0.6 + 0.4 * sin(t * 1.1 + objPhase);
+    float2 vertexXZ = worldPos.xz + g_CameraWorldXZ;
+    float flutter = 0.12 * sin(
+        t * 4.3 +
+        dot(
+            vertexXZ,
+            float2(6.2831853 / 4.0, 6.2831853 / 4.0)) +
+        objPhase);
+
+    return amplitude * (
+        bend * float3(windDir.x, 0.0, windDir.y) +
+        flutter * worldNormal);
+}
+
+float3 WindToModelOffset(float3 worldOffset, float4x4 model)
+{
+    float3 rowX = model[0].xyz;
+    float3 rowY = model[1].xyz;
+    float3 rowZ = model[2].xyz;
+
+    return float3(
+        dot(worldOffset, rowX) / max(dot(rowX, rowX), 0.0001),
+        dot(worldOffset, rowY) / max(dot(rowY, rowY), 0.0001),
+        dot(worldOffset, rowZ) / max(dot(rowZ, rowZ), 0.0001));
+}
+
+#endif // WIND_SLANGH

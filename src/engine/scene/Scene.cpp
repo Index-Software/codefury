@@ -11,6 +11,7 @@
 #include "scene/SceneSerializer.h"
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Mesh.h"
+#include "renderer/model/ModelData.h"
 #include "ecs/components/Transform.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
@@ -253,6 +254,7 @@ bool CScene::LoadScene(const char* pPath)
 	m_hMainCamera = 0;
 	SetSkybox(CF_NULL);
 	m_Fog = Fog_t();
+	m_Wind = Wind_t();
 
 	if (sceneData.m_HasFog)
 	{
@@ -265,6 +267,15 @@ bool CScene::LoadScene(const char* pPath)
 		SetFogHeight(sceneData.m_Fog.m_Height);
 		SetFogStartDistance(sceneData.m_Fog.m_StartDistance);
 		SetFogMaxOpacity(sceneData.m_Fog.m_MaxOpacity);
+	}
+
+	if (sceneData.m_HasWind)
+	{
+		SetWindDirection(
+			sceneData.m_Wind.m_DirectionX,
+			sceneData.m_Wind.m_DirectionZ);
+		SetWindStrength(sceneData.m_Wind.m_Strength);
+		SetWindSpeed(sceneData.m_Wind.m_Speed);
 	}
 
 	bool hasFailed = false;
@@ -481,6 +492,52 @@ float32 CScene::GetFogMaxOpacity() const
 	return m_Fog.m_MaxOpacity;
 }
 
+void CScene::SetWindDirection(float32 x, float32 z)
+{
+	const float32 lengthSq = x * x + z * z;
+	if (lengthSq <= 0.0f || !IsFinite(lengthSq))
+	{
+		m_Wind.m_DirectionX = 1.0f;
+		m_Wind.m_DirectionZ = 0.0f;
+
+		return;
+	}
+
+	const float32 inverseLength = 1.0f / CMaths::Sqrt(lengthSq);
+	m_Wind.m_DirectionX = x * inverseLength;
+	m_Wind.m_DirectionZ = z * inverseLength;
+}
+
+float32 CScene::GetWindDirectionX() const
+{
+	return m_Wind.m_DirectionX;
+}
+
+float32 CScene::GetWindDirectionZ() const
+{
+	return m_Wind.m_DirectionZ;
+}
+
+void CScene::SetWindStrength(float32 strength)
+{
+	m_Wind.m_Strength = strength < 0.0f ? 0.0f : strength;
+}
+
+float32 CScene::GetWindStrength() const
+{
+	return m_Wind.m_Strength;
+}
+
+void CScene::SetWindSpeed(float32 speed)
+{
+	m_Wind.m_Speed = speed < 0.0f ? 0.0f : speed;
+}
+
+float32 CScene::GetWindSpeed() const
+{
+	return m_Wind.m_Speed;
+}
+
 void CScene::Update(
 	CRenderQueueManager& renderQueueManager,
 	IRenderer& renderer)
@@ -591,6 +648,7 @@ void CScene::Update(
 
 	renderQueueManager.SetLightContext(lightContext);
 	renderQueueManager.SetFog(m_Fog);
+	renderQueueManager.SetWind(m_Wind);
 
 	const float32 lodBias = CModel::GetLodBias();
 	const float32 fov = pCameraComponent->GetFOV();

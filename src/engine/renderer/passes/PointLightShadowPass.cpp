@@ -195,7 +195,8 @@ void CPointLightShadowPass::Render(
 					*context.m_pRenderer);
 				CMaterial* pCastMaterial =
 					context.m_pShadowResources->GetCastMaterialFor(
-						pMaterial);
+						pMaterial,
+						false);
 				if (!pCastMaterial)
 				{
 					continue;

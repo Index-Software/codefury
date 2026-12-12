@@ -99,6 +99,22 @@ struct Fog_t
 	}
 };
 
+struct Wind_t
+{
+	float32 m_DirectionX;
+	float32 m_DirectionZ;
+	float32 m_Strength;
+	float32 m_Speed;
+
+	Wind_t() :
+		m_DirectionX(1.0f),
+		m_DirectionZ(0.0f),
+		m_Strength(0.0f),
+		m_Speed(1.0f)
+	{
+	}
+};
+
 struct LightContext_t
 {
 	Light_t m_Lights[CF_MAX_LIGHTS];
@@ -185,6 +201,7 @@ public:
 
 	void SetLightContext(const LightContext_t& lights);
 	void SetFog(const Fog_t& fog);
+	void SetWind(const Wind_t& wind);
 	void SetGlobalEnvironmentMap(CTexture* pTexture) WREN_BIND_SINGLETON(
 		"setGlobalEnvironmentMap(_)",
 		s_pRenderQueue);
@@ -206,6 +223,7 @@ private:
 	CVector3d m_RenderOrigin;
 	LightContext_t m_LightContext;
 	Fog_t m_Fog;
+	Wind_t m_Wind;
 	CEnvironmentLighting m_EnvironmentLighting;
 	CRadixSort m_RadixSort;
 	CShadowResources m_ShadowResources;

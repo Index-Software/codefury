@@ -10,6 +10,7 @@
 #include "../Bindings.slangh"
 
 #include "../Model.slangh"
+#include "../Wind.slangh"
 
 #ifdef CF_TERRAIN
 [vk::binding(7, 0)] cbuffer MorphStartParams
@@ -21,6 +22,12 @@
     float MorphEnd;
 };
 #endif // CF_TERRAIN
+#ifndef CF_TERRAIN
+[vk::binding(21, 0)] cbuffer WindParams
+{
+    float Wind;
+};
+#endif // !CF_TERRAIN
 
 struct VertexInput_t
 {
@@ -68,6 +75,16 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.position = mul(worldPos, g_LightSpaceMatrix);
 #else // CF_TERRAIN
     float3 worldPos = mul(float4(input.position, 1.0), g_Model).xyz;
+    if (Wind != 0.0)
+    {
+        float3 worldNormal = normalize(mul(input.normal, (float3x3)g_Model));
+        worldPos += ApplyWind(
+            worldPos,
+            worldNormal,
+            input.color.a,
+            Wind,
+            g_Model);
+    }
     output.position = mul(float4(worldPos, 1.0), g_LightSpaceMatrix);
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = input.texCoord;

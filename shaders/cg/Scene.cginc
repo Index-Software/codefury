@@ -21,5 +21,6 @@ uniform float4 g_ShadowProjY;
 uniform float4 g_ShadowProjZ;
 uniform float4 g_FogColor;
 uniform float4 g_FogParams;
+uniform float4 g_Wind;
 
 #endif // SCENE_CGINC

@@ -17,6 +17,7 @@
 #include "../Scene.slangh"
 #include "../Fog.slangh"
 #include "../Dither.slangh"
+#include "../Wind.slangh"
 
 #ifdef CF_TERRAIN
 [vk::binding(7, 0)] cbuffer MorphStartParams
@@ -46,6 +47,12 @@
     float DetailFadeEnd;
 };
 #endif // CF_TERRAIN_NEAR
+#ifndef CF_TERRAIN
+[vk::binding(21, 0)] cbuffer WindParams
+{
+    float Wind;
+};
+#endif // !CF_TERRAIN
 
 struct VertexInput_t
 {
@@ -127,9 +134,26 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.position = mul(float4(localPosition, 1.0), g_MVP);
 #else // CF_TERRAIN
     float4 worldPos = mul(float4(input.position, 1.0), g_Model);
+    float3 worldNormal = normalize(mul(input.normal, (float3x3)g_Model));
+    float4 clipPos = mul(float4(input.position, 1.0), g_MVP);
+    if (Wind != 0.0)
+    {
+        float3 windOffset = ApplyWind(
+            worldPos.xyz,
+            worldNormal,
+            input.color.a,
+            Wind,
+            g_Model);
+        worldPos.xyz += windOffset;
+        clipPos = mul(
+            float4(
+                input.position + WindToModelOffset(windOffset, g_Model),
+                1.0),
+            g_MVP);
+    }
     output.worldPos = worldPos.xyz;
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
-    output.normal = normalize(mul(input.normal, (float3x3)g_Model));
+    output.normal = worldNormal;
     output.color = input.color.rgb;
 #ifdef CF_LIT_TEXTURED
     output.texCoord = input.texCoord;
@@ -139,7 +163,7 @@ VertexOutput_t vertMain(VertexInput_t input)
         mul(input.tangent.xyz, (float3x3)g_Model),
         input.tangent.w);
 #endif // CF_LIT_NORMAL_MAP
-    output.position = mul(float4(input.position, 1.0), g_MVP);
+    output.position = clipPos;
 #endif // CF_TERRAIN
 
     return output;

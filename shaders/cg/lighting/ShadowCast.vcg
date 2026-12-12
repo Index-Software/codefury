@@ -6,6 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "../Wind.cginc"
+
 struct VertexInput_t
 {
     float3 position : POSITION;
@@ -62,11 +64,19 @@ VertexOutput_t main(
 
     uniform float4x4 g_Model,
 
-    uniform float4x4 g_LightSpaceMatrix)
+    uniform float4x4 g_LightSpaceMatrix,
+    uniform float Wind)
 {
     VertexOutput_t output;
 
     float3 worldPos = mul(g_Model, float4(position, 1.0)).xyz;
+    float3 worldNormal = normalize(mul((float3x3)g_Model, normal));
+    worldPos += ApplyWind(
+        worldPos,
+        worldNormal,
+        color.a,
+        Wind,
+        g_Model);
     output.position = mul(g_LightSpaceMatrix, float4(worldPos, 1.0));
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = texCoord;

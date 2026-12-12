@@ -29,7 +29,8 @@ struct CfScene_t
 	CVector4 m_ShadowProjZ;
 	CVector4 m_FogColor;
 	CVector4 m_FogParams;
-}; // 208 bytes
+	CVector4 m_Wind;
+}; // 224 bytes
 
 // CF_BINDING_LIGHTING
 struct CfLighting_t
@@ -96,6 +97,7 @@ public:
 		layout.m_UniformNames.AddToTail("g_ShadowProjZ");
 		layout.m_UniformNames.AddToTail("g_FogColor");
 		layout.m_UniformNames.AddToTail("g_FogParams");
+		layout.m_UniformNames.AddToTail("g_Wind");
 		layout.m_UniformOffsets.AddToTail(0);
 		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(80);
@@ -106,7 +108,9 @@ public:
 		layout.m_UniformOffsets.AddToTail(160);
 		layout.m_UniformOffsets.AddToTail(176);
 		layout.m_UniformOffsets.AddToTail(192);
+		layout.m_UniformOffsets.AddToTail(208);
 		layout.m_UniformSizes.AddToTail(64);
+		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);

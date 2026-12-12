@@ -181,6 +181,11 @@ void CRenderQueueManager::SetFog(const Fog_t& fog)
 	m_Fog = fog;
 }
 
+void CRenderQueueManager::SetWind(const Wind_t& wind)
+{
+	m_Wind = wind;
+}
+
 void CRenderQueueManager::SetGlobalEnvironmentMap(CTexture* pTexture)
 {
 	if (pTexture != m_pGlobalEnvironmentMap.Get())
@@ -372,6 +377,7 @@ void CRenderQueueManager::UpdateGlobalBuffers(
 		pDirLight,
 		shadowMapResolution,
 		m_Fog,
+		m_Wind,
 		cameraY);
 	m_ConstantBuffers.UpdateLighting(
 		*m_pRenderer,

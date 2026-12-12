@@ -9,6 +9,7 @@
 #include "../Bindings.cginc"
 #include "../Scene.cginc"
 #include "../Shadow.cginc"
+#include "../Wind.cginc"
 
 struct VertexInput_t
 {
@@ -112,12 +113,23 @@ VertexOutput_t main(
 #endif // CF_LIT_NORMAL_MAP
     ,
     uniform float4x4 g_MVP,
-    uniform float4x4 g_Model)
+    uniform float4x4 g_Model,
+    uniform float Wind)
 {
     VertexOutput_t output;
     float4 worldPos = mul(g_Model, float4(position, 1.0));
-    output.worldPos = worldPos.xyz;
     output.normal = normalize(mul((float3x3)g_Model, normal));
+    float3 windOffset = ApplyWind(
+        worldPos.xyz,
+        output.normal,
+        color.a,
+        Wind,
+        g_Model);
+    worldPos.xyz += windOffset;
+    output.position = mul(
+        g_MVP,
+        float4(position + WindToModelOffset(windOffset, g_Model), 1.0));
+    output.worldPos = worldPos.xyz;
     output.color = color.rgb;
 #ifdef CF_LIT_TEXTURED
     output.texCoord = texCoord;
@@ -127,9 +139,10 @@ VertexOutput_t main(
         mul((float3x3)g_Model, tangent.xyz),
         tangent.w);
 #endif // CF_LIT_NORMAL_MAP
-    output.position = mul(g_MVP, float4(position, 1.0));
 #ifndef LIT_PASS_ADD
-    output.shadowPos = GetDirectionalShadowPos(worldPos.xyz, output.normal);
+    output.shadowPos = GetDirectionalShadowPos(
+        worldPos.xyz,
+        output.normal);
 #else // !LIT_PASS_ADD
     output.clipPos = output.position;
 #endif // LIT_PASS_ADD

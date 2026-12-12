@@ -61,10 +61,12 @@ struct GenerateContext_t
 	CUtlVector<StoredPrimitive_t> m_Primitives;
 	bool m_StorePrimitives;
 	bool m_GenerateTangents;
+	bool m_GenerateWindWeights;
 
 	GenerateContext_t() :
 		m_StorePrimitives(false),
-		m_GenerateTangents(false)
+		m_GenerateTangents(false),
+		m_GenerateWindWeights(false)
 	{
 	}
 };
@@ -1427,6 +1429,61 @@ static bool FinalizeBounds(GenerateContext_t& context)
 	return true;
 }
 
+static float32 WindWeight(float32 y, float32 maxY)
+{
+	if (maxY <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	float32 weight = y / maxY;
+	weight = weight < 0.0f ? 0.0f : (weight > 1.0f ? 1.0f : weight);
+
+	return weight * weight;
+}
+
+static void ApplyWindWeights(GenerateContext_t& context)
+{
+	ModelData_t& model = context.m_Model;
+	const uint32 vertexCount = model.GetVertexCount();
+	if (vertexCount == 0)
+	{
+		return;
+	}
+
+	float32 position[3];
+	ReadPosition(model, 0, position);
+	float32 maxY = position[1];
+	for (uint32 i = 1; i < vertexCount; i++)
+	{
+		ReadPosition(model, i, position);
+		if (position[1] > maxY)
+		{
+			maxY = position[1];
+		}
+	}
+
+	for (int32 p = 0; p < context.m_Primitives.Count(); p++)
+	{
+		CUtlVector<GeneratedVertex_t>& vertices =
+			context.m_Primitives[p].m_Vertices;
+		for (int32 i = 0; i < vertices.Count(); i++)
+		{
+			GeneratedVertex_t& vertex = vertices[i];
+			vertex.m_Color[3] = PackColor(
+				WindWeight(vertex.m_Position[1], maxY));
+		}
+	}
+
+	for (uint32 i = 0; i < vertexCount; i++)
+	{
+		ReadPosition(model, i, position);
+		uint8* pData =
+			model.m_Vertices.Base() + i * model.m_VertexStride;
+		pData[27] = PackColor(WindWeight(position[1], maxY));
+	}
+}
+
 bool CModelGenerator::Generate(
 	const char* pPath,
 	const ModelGenerateOptions_t& generateOptions,
@@ -1436,6 +1493,7 @@ bool CModelGenerator::Generate(
 	GenerateContext_t context;
 	context.m_StorePrimitives = generateOptions.m_RatioCount > 0;
 	context.m_GenerateTangents = generateOptions.m_HasTangents;
+	context.m_GenerateWindWeights = generateOptions.m_HasWindWeights;
 	if (generateOptions.m_HasTangents)
 	{
 		context.m_Model.m_VertexLayout =
@@ -1550,6 +1608,11 @@ bool CModelGenerator::Generate(
 		outError = context.m_Error;
 
 		return false;
+	}
+
+	if (context.m_GenerateWindWeights)
+	{
+		ApplyWindWeights(context);
 	}
 
 	CUtlVector<ModelData_t> accepted;
@@ -1796,7 +1859,8 @@ static void PrintUsage()
 	fprintf(
 		stderr,
 		"usage: mdlgen <input.glb|gltf> <output.mdl> [--lods=r1,r2,...] "
-		"[--lod-screen-sizes=s1,s2,...] [--lod-mode=MODE] [--tangents]\n"
+		"[--lod-screen-sizes=s1,s2,...] [--lod-mode=MODE] [--tangents] "
+		"[--wind-weights]\n"
 		"       mdlgen --dump <file.mdl>\n"
 		"       mdlgen --version\n");
 }
@@ -1858,6 +1922,7 @@ static bool ParseLodOptions(
 	bool hasScreenSizes = false;
 	bool hasMode = false;
 	bool hasTangents = false;
+	bool hasWindWeights = false;
 	for (int32 i = 3; i < argc; i++)
 	{
 		const char* pArgument = argv[i];
@@ -1872,6 +1937,18 @@ static bool ParseLodOptions(
 
 			hasTangents = true;
 			outOptions.m_HasTangents = true;
+		}
+		else if (strcmp(pArgument, "--wind-weights") == 0)
+		{
+			if (hasWindWeights)
+			{
+				outError = "--wind-weights given more than once";
+
+				return false;
+			}
+
+			hasWindWeights = true;
+			outOptions.m_HasWindWeights = true;
 		}
 		else if (strncmp(pArgument, "--lods=", 7) == 0)
 		{

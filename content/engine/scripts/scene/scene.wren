@@ -21,6 +21,14 @@ class CScene {
   foreign static setFogMaxOpacity(maxOpacity)
   foreign static getFogMaxOpacity
 
+  foreign static setWindDirection(x, z)
+  foreign static getWindDirectionX
+  foreign static getWindDirectionZ
+  foreign static setWindStrength(strength)
+  foreign static getWindStrength
+  foreign static setWindSpeed(speed)
+  foreign static getWindSpeed
+
   foreign static setMainCamera(entity)
 
   foreign static getMainCamera

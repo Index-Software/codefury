@@ -28,6 +28,7 @@ public:
 	CScene() :
 		m_pRegistry(CF_NULL),
 		m_Fog(),
+		m_Wind(),
 		m_hMainCamera(0),
 		m_HasWarnedCameraTransform(false),
 		m_HasWarnedSecondTerrain(false)
@@ -37,6 +38,7 @@ public:
 	explicit CScene(CEntityRegistry* pRegistry) :
 		m_pRegistry(pRegistry),
 		m_Fog(),
+		m_Wind(),
 		m_hMainCamera(0),
 		m_HasWarnedCameraTransform(false),
 		m_HasWarnedSecondTerrain(false)
@@ -89,6 +91,21 @@ public:
 	float32 GetFogMaxOpacity() const
 		WREN_BIND_SINGLETON("getFogMaxOpacity", s_pScene);
 
+	void SetWindDirection(float32 x, float32 z)
+		WREN_BIND_SINGLETON("setWindDirection(_,_)", s_pScene);
+	float32 GetWindDirectionX() const
+		WREN_BIND_SINGLETON("getWindDirectionX", s_pScene);
+	float32 GetWindDirectionZ() const
+		WREN_BIND_SINGLETON("getWindDirectionZ", s_pScene);
+	void SetWindStrength(float32 strength)
+		WREN_BIND_SINGLETON("setWindStrength(_)", s_pScene);
+	float32 GetWindStrength() const
+		WREN_BIND_SINGLETON("getWindStrength", s_pScene);
+	void SetWindSpeed(float32 speed)
+		WREN_BIND_SINGLETON("setWindSpeed(_)", s_pScene);
+	float32 GetWindSpeed() const
+		WREN_BIND_SINGLETON("getWindSpeed", s_pScene);
+
 	void SetMainCamera(uint32 hEntity) WREN_BIND_SINGLETON(
 		"setMainCamera(_)",
 		s_pScene)
@@ -118,6 +135,7 @@ private:
 	CEntityRegistry* m_pRegistry;
 	CRef<CSkybox> m_pSkybox;
 	Fog_t m_Fog;
+	Wind_t m_Wind;
 	uint32 m_hMainCamera;
 	bool m_HasWarnedCameraTransform;
 	bool m_HasWarnedSecondTerrain;

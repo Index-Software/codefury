@@ -23,6 +23,7 @@
     float4 g_ShadowProjZ;
     float4 g_FogColor;
     float4 g_FogParams;
+    float4 g_Wind;
 };
 
 #endif // SCENE_SLANGH

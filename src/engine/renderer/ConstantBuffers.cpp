@@ -35,6 +35,8 @@ static CConfigVar s_rSpecularAA(
 static const float32 s_SpecularAAVariance = 0.15f;
 static const float32 s_SpecularAAThreshold = 0.2f;
 static const float64 s_CameraWorldWrap = 1024.0;
+static const uint32 s_OcclusionBinding = 20;
+static const uint32 s_WindBinding = 21;
 
 CConstantBuffers::CConstantBuffers() :
 	m_hSceneUniformLayout(0),
@@ -44,7 +46,10 @@ CConstantBuffers::CConstantBuffers() :
 	m_hModelUniformLayout(0),
 	m_hModelConstantBuffer(0),
 	m_hLightUniformLayout(0),
-	m_hLightConstantBuffer(0)
+	m_hLightConstantBuffer(0),
+	m_hOcclusionDefaultLayout(0),
+	m_hWindDefaultLayout(0),
+	m_hMaterialDefaultBuffer(0)
 {
 }
 
@@ -73,6 +78,32 @@ void CConstantBuffers::Init(IRenderer& renderer)
 	m_hLightConstantBuffer = renderer.CreateConstantBuffer(
 		lightLayout.m_Size,
 		BufferUsage_t::Dynamic);
+
+	UniformBlockLayout_t occlusionLayout;
+	occlusionLayout.m_UniformNames.AddToTail("Occlusion");
+	occlusionLayout.m_Binding = s_OcclusionBinding;
+	occlusionLayout.m_Size = sizeof(float32);
+	m_hOcclusionDefaultLayout =
+		renderer.CreateUniformBlockLayout(occlusionLayout);
+
+	UniformBlockLayout_t windLayout;
+	windLayout.m_UniformNames.AddToTail("Wind");
+	windLayout.m_Binding = s_WindBinding;
+	windLayout.m_Size = sizeof(float32);
+	m_hWindDefaultLayout = renderer.CreateUniformBlockLayout(windLayout);
+
+	const float32 zero = 0.0f;
+	m_hMaterialDefaultBuffer = renderer.CreateConstantBuffer(
+		sizeof(float32),
+		BufferUsage_t::Dynamic);
+	if (m_hMaterialDefaultBuffer != 0)
+	{
+		renderer.UpdateBuffer(
+			m_hMaterialDefaultBuffer,
+			&zero,
+			sizeof(float32),
+			0);
+	}
 }
 
 void CConstantBuffers::UpdateScene(
@@ -81,6 +112,7 @@ void CConstantBuffers::UpdateScene(
 	const Light_t* pDirLight,
 	float32 shadowMapResolution,
 	const Fog_t& fog,
+	const Wind_t& wind,
 	float32 cameraY)
 {
 	if (m_hSceneConstantBuffer == 0)
@@ -165,6 +197,11 @@ void CConstantBuffers::UpdateScene(
 		fog.m_HeightFalloff,
 		cameraY,
 		fog.m_StartDistance);
+	sceneData.m_Wind = CVector4(
+		wind.m_DirectionX,
+		wind.m_DirectionZ,
+		wind.m_Strength,
+		wind.m_Speed);
 
 	renderer.UpdateBuffer(
 		m_hSceneConstantBuffer,
@@ -370,6 +407,25 @@ void CConstantBuffers::BindShared(IRenderer& renderer) const
 			CF_BINDING_LIGHTING,
 			ShaderStageFragment);
 	}
+}
+
+void CConstantBuffers::BindMaterialDefaults(IRenderer& renderer) const
+{
+	if (m_hMaterialDefaultBuffer == 0)
+	{
+		return;
+	}
+
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hOcclusionDefaultLayout,
+		s_OcclusionBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hWindDefaultLayout,
+		s_WindBinding,
+		ShaderStageAll);
 }
 
 void CConstantBuffers::SetModel(

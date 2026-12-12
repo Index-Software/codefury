@@ -17,7 +17,7 @@
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 
-static const uint32 s_SceneVersion = 5;
+static const uint32 s_SceneVersion = 6;
 static const uint32 s_MaxSceneArrayCount = 256;
 
 struct ScenePropertyData_t
@@ -68,15 +68,34 @@ struct SceneFog_t
 	}
 };
 
+struct SceneWind_t
+{
+	float32 m_DirectionX;
+	float32 m_DirectionZ;
+	float32 m_Strength;
+	float32 m_Speed;
+
+	SceneWind_t() :
+		m_DirectionX(1.0f),
+		m_DirectionZ(0.0f),
+		m_Strength(0.0f),
+		m_Speed(1.0f)
+	{
+	}
+};
+
 struct SceneData_t
 {
 	AssetGUID_t m_SkyboxGUID;
 	SceneFog_t m_Fog;
+	SceneWind_t m_Wind;
 	CUtlVector<SceneEntityData_t> m_Entities;
 	bool m_HasFog;
+	bool m_HasWind;
 
 	SceneData_t() :
-		m_HasFog(false)
+		m_HasFog(false),
+		m_HasWind(false)
 	{
 	}
 
