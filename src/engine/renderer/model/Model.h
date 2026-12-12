@@ -91,6 +91,7 @@ public:
 	int32 GetLodCount() const;
 	int32 GetFirstLoadedLod() const;
 	static float32 GetLodBias();
+	static int32 GetModelLod();
 	ModelLod_t GetLod(int32 lod) const;
 	int32 SelectLod(float32 screenSize, int32 currentLod) const;
 

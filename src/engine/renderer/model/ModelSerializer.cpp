@@ -164,7 +164,7 @@ static bool IsValidVertex(const ModelData_t& data, uint32 vertex)
 	return true;
 }
 
-static bool IsValidModel(const ModelData_t& data)
+static bool IsValidModel(const ModelData_t& data, bool isTrimmed)
 {
 	if (data.m_VertexLayout != ModelVertexLayout_t::Static ||
 		data.m_VertexStride != s_ModelStaticStride ||
@@ -241,7 +241,7 @@ static bool IsValidModel(const ModelData_t& data)
 			!IsFinite(lod.m_ScreenSize) ||
 			lod.m_ScreenSize <= 0.0f || lod.m_ScreenSize > 1.0f ||
 			(i > 0 && lod.m_ScreenSize >= previousScreenSize) ||
-			(i == 0 && lod.m_ScreenSize != 1.0f))
+			(!isTrimmed && i == 0 && lod.m_ScreenSize != 1.0f))
 		{
 			return false;
 		}
@@ -286,31 +286,30 @@ static bool IsValidModel(const ModelData_t& data)
 	return true;
 }
 
-static bool BuildLayout(
-	const ModelData_t& data,
+static bool BuildLayoutFromCounts(
+	uint32 subMeshCount,
+	uint32 lodCount,
+	uint32 materialCount,
+	uint32 stringSize,
+	uint64 vertexBytes,
+	uint64 indexBytes,
 	ModelFileLayout_t& outLayout)
 {
-	uint64 stringSize = 0;
-	for (int32 i = 0; i < data.m_Materials.Count(); i++)
-	{
-		stringSize += data.m_Materials[i].Length() + 1;
-	}
-
 	const uint64 subMeshOffset = s_FileHeaderSize;
 	const uint64 lodOffset = AlignUp(
-		subMeshOffset + uint64(data.m_SubMeshes.Count()) * s_SubMeshSize,
+		subMeshOffset + uint64(subMeshCount) * s_SubMeshSize,
 		16);
 	const uint64 materialOffset = AlignUp(
-		lodOffset + uint64(data.m_Lods.Count()) * s_LodSize,
+		lodOffset + uint64(lodCount) * s_LodSize,
 		16);
 	const uint64 stringOffset = AlignUp(
-		materialOffset + uint64(data.m_Materials.Count()) * 4,
+		materialOffset + uint64(materialCount) * 4,
 		16);
 	const uint64 vertexOffset = AlignUp(stringOffset + stringSize, 128);
 	const uint64 indexOffset = AlignUp(
-		vertexOffset + data.m_Vertices.Count(),
+		vertexOffset + vertexBytes,
 		128);
-	const uint64 fileSize = indexOffset + data.m_Indices.Count();
+	const uint64 fileSize = indexOffset + indexBytes;
 	if (fileSize > 0x7fffffff)
 	{
 		return false;
@@ -321,11 +320,36 @@ static bool BuildLayout(
 	outLayout.m_LodOffset = uint32(lodOffset);
 	outLayout.m_MaterialOffset = uint32(materialOffset);
 	outLayout.m_StringOffset = uint32(stringOffset);
-	outLayout.m_StringSize = uint32(stringSize);
+	outLayout.m_StringSize = stringSize;
 	outLayout.m_VertexOffset = uint32(vertexOffset);
 	outLayout.m_IndexOffset = uint32(indexOffset);
 
 	return true;
+}
+
+static bool BuildLayout(
+	const ModelData_t& data,
+	ModelFileLayout_t& outLayout)
+{
+	uint64 stringSize = 0;
+	for (int32 i = 0; i < data.m_Materials.Count(); i++)
+	{
+		stringSize += data.m_Materials[i].Length() + 1;
+	}
+
+	if (stringSize > 0x7fffffff)
+	{
+		return false;
+	}
+
+	return BuildLayoutFromCounts(
+		uint32(data.m_SubMeshes.Count()),
+		uint32(data.m_Lods.Count()),
+		uint32(data.m_Materials.Count()),
+		uint32(stringSize),
+		uint64(data.m_Vertices.Count()),
+		uint64(data.m_Indices.Count()),
+		outLayout);
 }
 
 static bool MatchesLayout(
@@ -346,7 +370,7 @@ bool CModelSerializer::Serialize(
 	const ModelData_t& data,
 	CUtlVector<uint8>& outBytes)
 {
-	if (!IsValidModel(data))
+	if (!IsValidModel(data, false))
 	{
 		return false;
 	}
@@ -435,14 +459,152 @@ bool CModelSerializer::Serialize(
 	return true;
 }
 
-static bool ParseModel(
-	const CUtlVector<uint8>& bytes,
+static bool IsValidLodTable(
+	const ModelHeader_t& header,
+	const CUtlVector<ModelLodData_t>& lods)
+{
+	if (lods.Count() == 0 || lods.Count() > s_MaxModelLods ||
+		uint32(lods.Count()) != header.m_LodCount)
+	{
+		return false;
+	}
+
+	uint64 nextSubMesh = 0;
+	uint64 nextVertex = 0;
+	uint64 nextIndex = 0;
+	float32 previousScreenSize = 0.0f;
+	for (int32 i = 0; i < lods.Count(); i++)
+	{
+		const ModelLodData_t& lod = lods[i];
+		if (lod.m_FirstSubMesh != nextSubMesh ||
+			lod.m_FirstVertex != nextVertex ||
+			lod.m_FirstIndex != nextIndex ||
+			lod.m_SubMeshCount == 0 || lod.m_VertexCount == 0 ||
+			lod.m_IndexCount == 0 || lod.m_IndexCount % 3 != 0 ||
+			!IsFinite(lod.m_ScreenSize) ||
+			lod.m_ScreenSize <= 0.0f || lod.m_ScreenSize > 1.0f ||
+			(i > 0 && lod.m_ScreenSize >= previousScreenSize) ||
+			(i == 0 && lod.m_ScreenSize != 1.0f))
+		{
+			return false;
+		}
+
+		previousScreenSize = lod.m_ScreenSize;
+		nextSubMesh += lod.m_SubMeshCount;
+		nextVertex += lod.m_VertexCount;
+		nextIndex += lod.m_IndexCount;
+	}
+
+	return nextSubMesh == header.m_SubMeshCount &&
+		nextVertex == header.m_VertexCount &&
+		nextIndex == header.m_IndexCount;
+}
+
+static bool IsValidSubMeshTable(
+	const CUtlVector<ModelSubMeshData_t>& subMeshes,
+	const CUtlVector<ModelLodData_t>& lods,
+	uint32 materialCount)
+{
+	for (int32 i = 0; i < subMeshes.Count(); i++)
+	{
+		const ModelSubMeshData_t& subMesh = subMeshes[i];
+		if (subMesh.m_IndexCount == 0 || subMesh.m_IndexCount % 3 != 0 ||
+			subMesh.m_VertexCount == 0 ||
+			subMesh.m_VertexCount > s_MaxSubMeshVertices ||
+			subMesh.m_Material >= materialCount ||
+			!IsFinite(subMesh.m_Center) || !IsFinite(subMesh.m_Extent) ||
+			!HasPositiveExtent(subMesh.m_Extent))
+		{
+			return false;
+		}
+	}
+
+	int32 lodIndex = 0;
+	for (int32 i = 0; i < subMeshes.Count(); i++)
+	{
+		while (lodIndex + 1 < lods.Count() &&
+			uint32(i) >= lods[lodIndex].m_FirstSubMesh +
+				lods[lodIndex].m_SubMeshCount)
+		{
+			lodIndex++;
+		}
+
+		const ModelLodData_t& lod = lods[lodIndex];
+		const ModelSubMeshData_t& subMesh = subMeshes[i];
+		if (uint32(i) < lod.m_FirstSubMesh ||
+			uint32(i) >= lod.m_FirstSubMesh + lod.m_SubMeshCount ||
+			subMesh.m_BaseVertex < lod.m_FirstVertex ||
+			uint64(subMesh.m_BaseVertex) + subMesh.m_VertexCount >
+				uint64(lod.m_FirstVertex) + lod.m_VertexCount ||
+			subMesh.m_FirstIndex < lod.m_FirstIndex ||
+			uint64(subMesh.m_FirstIndex) + subMesh.m_IndexCount >
+				uint64(lod.m_FirstIndex) + lod.m_IndexCount)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+struct CMemoryRangeReader : IModelRangeReader
+{
+	const uint8* m_pData;
+	int32 m_Size;
+
+	CMemoryRangeReader(const uint8* pData, int32 size) :
+		m_pData(pData),
+		m_Size(size)
+	{
+	}
+
+	bool ReadRange(
+		uint32 offset,
+		uint8* pOutData,
+		int32 size) const
+	{
+		if (size < 0 ||
+			uint64(offset) + uint64(size) > uint64(m_Size))
+		{
+			return false;
+		}
+
+		if (size > 0)
+		{
+			memcpy(pOutData, m_pData + offset, size);
+		}
+
+		return true;
+	}
+
+	int32 GetSize() const
+	{
+		return m_Size;
+	}
+};
+
+static bool ParseModelFromReader(
+	const IModelRangeReader& reader,
+	int32 requestedFirstLod,
 	ModelData_t& outData)
 {
+	const int32 fileLength = reader.GetSize();
+	if (fileLength <= 0)
+	{
+		return false;
+	}
+
+	CUtlVector<uint8> headerBytes;
+	headerBytes.SetCount(s_FileHeaderSize);
+	if (!reader.ReadRange(0, headerBytes.Base(), headerBytes.Count()))
+	{
+		return false;
+	}
+
 	ModelHeader_t header;
-	if (!ReadHeader(bytes, header) || header.m_Magic != s_FileMagic ||
+	if (!ReadHeader(headerBytes, header) || header.m_Magic != s_FileMagic ||
 		header.m_Version != s_ModelVersion ||
-		header.m_FileSize != uint32(bytes.Count()) ||
+		header.m_FileSize != uint32(fileLength) ||
 		header.m_VertexLayout != ModelVertexLayout_t::Static ||
 		header.m_VertexStride != s_ModelStaticStride ||
 		header.m_VertexCount == 0 || header.m_IndexCount == 0 ||
@@ -456,7 +618,8 @@ static bool ParseModel(
 	const uint64 vertexBytes =
 		uint64(header.m_VertexCount) * header.m_VertexStride;
 	const uint64 indexBytes = uint64(header.m_IndexCount) * 2;
-	const uint64 subMeshBytes = uint64(header.m_SubMeshCount) * s_SubMeshSize;
+	const uint64 subMeshBytes =
+		uint64(header.m_SubMeshCount) * s_SubMeshSize;
 	const uint64 lodBytes = uint64(header.m_LodCount) * s_LodSize;
 	const uint64 materialBytes = uint64(header.m_MaterialCount) * 4;
 	const uint64 fileSize = header.m_FileSize;
@@ -478,73 +641,132 @@ static bool ParseModel(
 		return false;
 	}
 
+	ModelFileLayout_t layout;
+	if (!BuildLayoutFromCounts(
+		header.m_SubMeshCount,
+		header.m_LodCount,
+		header.m_MaterialCount,
+		header.m_StringSize,
+		vertexBytes,
+		indexBytes,
+		layout) ||
+		!MatchesLayout(header, layout))
+	{
+		return false;
+	}
+
+	CUtlVector<ModelLodData_t> fileLods;
+	fileLods.SetCount(header.m_LodCount);
+
+	CUtlVector<uint8> lodTable;
+	lodTable.SetCount(int32(lodBytes));
+	if (!reader.ReadRange(
+		header.m_LodOffset, lodTable.Base(), lodTable.Count()))
+	{
+		return false;
+	}
+
+	ByteReader_t lodReader = { lodTable.Base(), lodTable.Count(), 0 };
+	for (int32 i = 0; i < fileLods.Count(); i++)
+	{
+		ModelLodData_t& lod = fileLods[i];
+		uint32 reserved32;
+		if (!lodReader.ReadUint32(lod.m_FirstSubMesh) ||
+			!lodReader.ReadUint32(lod.m_SubMeshCount) ||
+			!lodReader.ReadUint32(lod.m_FirstVertex) ||
+			!lodReader.ReadUint32(lod.m_VertexCount) ||
+			!lodReader.ReadUint32(lod.m_FirstIndex) ||
+			!lodReader.ReadUint32(lod.m_IndexCount) ||
+			!lodReader.ReadFloat32(lod.m_ScreenSize) ||
+			!lodReader.ReadUint32(reserved32))
+		{
+			return false;
+		}
+	}
+
+	if (!IsValidLodTable(header, fileLods))
+	{
+		return false;
+	}
+
+	int32 firstLod = requestedFirstLod;
+	if (firstLod < 0)
+	{
+		firstLod = 0;
+	}
+	if (firstLod >= fileLods.Count())
+	{
+		firstLod = fileLods.Count() - 1;
+	}
+
+	const uint32 firstSubMesh = fileLods[firstLod].m_FirstSubMesh;
+	const uint32 firstVertex = fileLods[firstLod].m_FirstVertex;
+	const uint32 firstIndex = fileLods[firstLod].m_FirstIndex;
+
+	CUtlVector<ModelSubMeshData_t> fileSubMeshes;
+	fileSubMeshes.SetCount(header.m_SubMeshCount);
+
+	CUtlVector<uint8> subMeshTable;
+	subMeshTable.SetCount(int32(subMeshBytes));
+	if (!reader.ReadRange(
+		header.m_SubMeshOffset,
+		subMeshTable.Base(),
+		subMeshTable.Count()))
+	{
+		return false;
+	}
+
+	ByteReader_t subMeshReader = {
+		subMeshTable.Base(),
+		subMeshTable.Count(),
+		0 };
+	for (int32 i = 0; i < fileSubMeshes.Count(); i++)
+	{
+		ModelSubMeshData_t& subMesh = fileSubMeshes[i];
+		uint16 reserved16;
+		uint32 reserved32;
+		if (!subMeshReader.ReadUint32(subMesh.m_FirstIndex) ||
+			!subMeshReader.ReadUint32(subMesh.m_IndexCount) ||
+			!subMeshReader.ReadUint32(subMesh.m_BaseVertex) ||
+			!subMeshReader.ReadUint32(subMesh.m_VertexCount) ||
+			!subMeshReader.ReadUint16(subMesh.m_Material) ||
+			!subMeshReader.ReadUint16(reserved16) ||
+			!ReadVector3(subMeshReader, subMesh.m_Center) ||
+			!ReadVector3(subMeshReader, subMesh.m_Extent) ||
+			!subMeshReader.ReadUint32(reserved32))
+		{
+			return false;
+		}
+	}
+
 	outData.m_Flags = header.m_Flags;
 	outData.m_VertexLayout = header.m_VertexLayout;
 	outData.m_VertexStride = header.m_VertexStride;
-	outData.m_Lods.SetCount(header.m_LodCount);
 	outData.m_Center = header.m_Center;
 	outData.m_Extent = header.m_Extent;
 	outData.m_Radius = header.m_Radius;
-	outData.m_SubMeshes.SetCount(header.m_SubMeshCount);
 	outData.m_Materials.SetCount(header.m_MaterialCount);
-
-	ByteReader_t reader = { bytes.Base(), bytes.Count(), 0 };
-	if (!reader.Seek(int32(header.m_SubMeshOffset)))
-	{
-		return false;
-	}
-
-	for (int32 i = 0; i < outData.m_SubMeshes.Count(); i++)
-	{
-		ModelSubMeshData_t& subMesh = outData.m_SubMeshes[i];
-		uint16 reserved16;
-		uint32 reserved32;
-		if (!reader.ReadUint32(subMesh.m_FirstIndex) ||
-			!reader.ReadUint32(subMesh.m_IndexCount) ||
-			!reader.ReadUint32(subMesh.m_BaseVertex) ||
-			!reader.ReadUint32(subMesh.m_VertexCount) ||
-			!reader.ReadUint16(subMesh.m_Material) ||
-			!reader.ReadUint16(reserved16) ||
-			!ReadVector3(reader, subMesh.m_Center) ||
-			!ReadVector3(reader, subMesh.m_Extent) ||
-			!reader.ReadUint32(reserved32))
-		{
-			return false;
-		}
-	}
-
-	if (!reader.Seek(int32(header.m_LodOffset)))
-	{
-		return false;
-	}
-
-	for (int32 i = 0; i < outData.m_Lods.Count(); i++)
-	{
-		ModelLodData_t& lod = outData.m_Lods[i];
-		uint32 reserved32;
-		if (!reader.ReadUint32(lod.m_FirstSubMesh) ||
-			!reader.ReadUint32(lod.m_SubMeshCount) ||
-			!reader.ReadUint32(lod.m_FirstVertex) ||
-			!reader.ReadUint32(lod.m_VertexCount) ||
-			!reader.ReadUint32(lod.m_FirstIndex) ||
-			!reader.ReadUint32(lod.m_IndexCount) ||
-			!reader.ReadFloat32(lod.m_ScreenSize) ||
-			!reader.ReadUint32(reserved32))
-		{
-			return false;
-		}
-	}
 
 	CUtlVector<uint32> materialOffsets;
 	materialOffsets.SetCount(header.m_MaterialCount);
-	if (!reader.Seek(int32(header.m_MaterialOffset)))
+
+	CUtlVector<uint8> materialTable;
+	materialTable.SetCount(int32(materialBytes));
+	if (!reader.ReadRange(
+		header.m_MaterialOffset,
+		materialTable.Base(),
+		materialTable.Count()))
 	{
 		return false;
 	}
 
+	ByteReader_t materialReader = {
+		materialTable.Base(),
+		materialTable.Count(),
+		0 };
 	for (int32 i = 0; i < materialOffsets.Count(); i++)
 	{
-		if (!reader.ReadUint32(materialOffsets[i]))
+		if (!materialReader.ReadUint32(materialOffsets[i]))
 		{
 			return false;
 		}
@@ -552,8 +774,8 @@ static bool ParseModel(
 
 	CUtlVector<uint8> strings;
 	strings.SetCount(int32(header.m_StringSize));
-	if (!reader.Seek(int32(header.m_StringOffset)) ||
-		!reader.ReadBytes(strings.Base(), strings.Count()))
+	if (!reader.ReadRange(
+		header.m_StringOffset, strings.Base(), strings.Count()))
 	{
 		return false;
 	}
@@ -582,31 +804,60 @@ static bool ParseModel(
 			return false;
 		}
 
-		outData.m_Materials[i] = reinterpret_cast<const char*>(
-			strings.Base() + relative);
+		outData.m_Materials[i] = reinterpret_cast<const char*>(strings.Base() + relative);
 	}
 
-	outData.m_Vertices.SetCount(int32(vertexBytes));
-	if (!reader.Seek(int32(header.m_VertexOffset)) ||
-		!reader.ReadBytes(
-			outData.m_Vertices.Base(),
-			outData.m_Vertices.Count()))
+	if (!IsValidSubMeshTable(
+		fileSubMeshes, fileLods, header.m_MaterialCount))
 	{
 		return false;
 	}
 
-	outData.m_Indices.SetCount(int32(indexBytes));
-	if (!reader.Seek(int32(header.m_IndexOffset)) ||
-		!reader.ReadBytes(
-			outData.m_Indices.Base(),
-			outData.m_Indices.Count()))
+	const uint64 keptVertexBytes =
+		vertexBytes - uint64(firstVertex) * header.m_VertexStride;
+	const uint64 keptIndexBytes = indexBytes - uint64(firstIndex) * 2;
+	outData.m_Vertices.SetCount(int32(keptVertexBytes));
+	if (!reader.ReadRange(
+		uint32(
+		uint64(header.m_VertexOffset) +
+		uint64(firstVertex) * header.m_VertexStride),
+		outData.m_Vertices.Base(),
+		outData.m_Vertices.Count()))
 	{
 		return false;
 	}
 
-	ModelFileLayout_t layout;
-	if (!BuildLayout(outData, layout) || !MatchesLayout(header, layout) ||
-		!IsValidModel(outData))
+	outData.m_Indices.SetCount(int32(keptIndexBytes));
+	if (!reader.ReadRange(
+		uint32(uint64(header.m_IndexOffset) + uint64(firstIndex) * 2),
+		outData.m_Indices.Base(),
+		outData.m_Indices.Count()))
+	{
+		return false;
+	}
+
+	outData.m_FirstLod = uint32(firstLod);
+	outData.m_SubMeshes.SetCount(
+		int32(header.m_SubMeshCount - firstSubMesh));
+	for (int32 i = 0; i < outData.m_SubMeshes.Count(); i++)
+	{
+		ModelSubMeshData_t& subMesh = outData.m_SubMeshes[i];
+		subMesh = fileSubMeshes[int32(firstSubMesh) + i];
+		subMesh.m_BaseVertex -= firstVertex;
+		subMesh.m_FirstIndex -= firstIndex;
+	}
+
+	outData.m_Lods.SetCount(int32(header.m_LodCount - firstLod));
+	for (int32 i = 0; i < outData.m_Lods.Count(); i++)
+	{
+		ModelLodData_t& lod = outData.m_Lods[i];
+		lod = fileLods[firstLod + i];
+		lod.m_FirstSubMesh -= firstSubMesh;
+		lod.m_FirstVertex -= firstVertex;
+		lod.m_FirstIndex -= firstIndex;
+	}
+
+	if (!IsValidModel(outData, firstLod > 0))
 	{
 		return false;
 	}
@@ -618,8 +869,19 @@ bool CModelSerializer::Deserialize(
 	const CUtlVector<uint8>& bytes,
 	ModelData_t& outData)
 {
+	CMemoryRangeReader reader(bytes.Base(), bytes.Count());
+
+	return Deserialize(reader, 0, outData);
+}
+
+bool CModelSerializer::Deserialize(
+	const IModelRangeReader& reader,
+	int32 firstLod,
+	ModelData_t& outData)
+{
 	outData = ModelData_t();
-	if (!ParseModel(bytes, outData))
+
+	if (!ParseModelFromReader(reader, firstLod, outData))
 	{
 		outData = ModelData_t();
 

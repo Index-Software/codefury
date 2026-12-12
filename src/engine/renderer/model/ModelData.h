@@ -90,12 +90,14 @@ struct ModelData_t
 	uint16 m_VertexLayout;
 	uint16 m_VertexStride;
 	CUtlVector<ModelLodData_t> m_Lods;
+	uint32 m_FirstLod;
 
 	ModelData_t() :
 		m_Radius(0.0f),
 		m_Flags(0),
 		m_VertexLayout(ModelVertexLayout_t::Static),
-		m_VertexStride(s_ModelStaticStride)
+		m_VertexStride(s_ModelStaticStride),
+		m_FirstLod(0)
 	{
 	}
 

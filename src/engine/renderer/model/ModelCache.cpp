@@ -19,6 +19,7 @@
 #include "utils/Utils.h"
 #include "thread/Thread.h"
 #include "dbg.h"
+#include <stdio.h>
 
 struct ModelLoadJob_t
 {
@@ -27,10 +28,12 @@ struct ModelLoadJob_t
 	ModelData_t m_Data;
 	IRenderer* m_pRenderer;
 	bool m_IsLoaded;
+	int32 m_FirstLod;
 
 	ModelLoadJob_t() :
 		m_pRenderer(CF_NULL),
-		m_IsLoaded(false)
+		m_IsLoaded(false),
+		m_FirstLod(0)
 	{
 	}
 };
@@ -77,18 +80,91 @@ static void SwapGeometryEndianness(
 	}
 }
 
-static bool ReadModel(const char* pPath, ModelData_t& outModel)
+struct CFileRangeReader : IModelRangeReader
 {
-	const CUtlVector<uint8> bytes = CUtils::ReadBinaryFile(
-		CFixedString(pPath));
-	if (bytes.Count() == 0)
+	mutable FILE* m_pFile;
+
+	CFileRangeReader() :
+		m_pFile(CF_NULL)
+	{
+	}
+
+	~CFileRangeReader()
+	{
+		Close();
+	}
+
+	bool Open(const char* pPath)
+	{
+		Close();
+		m_pFile = fopen(pPath, "rb");
+
+		return m_pFile != CF_NULL;
+	}
+
+	void Close()
+	{
+		if (m_pFile != CF_NULL)
+		{
+			fclose(m_pFile);
+			m_pFile = CF_NULL;
+		}
+	}
+
+	bool ReadRange(
+		uint32 offset,
+		uint8* pOutData,
+		int32 size) const
+	{
+		if (size < 0 ||
+			fseek(m_pFile, long(offset), SEEK_SET) != 0)
+		{
+			return false;
+		}
+
+		if (size == 0)
+		{
+			return true;
+		}
+
+		return fread(pOutData, 1, size_t(size), m_pFile) ==
+			size_t(size);
+	}
+
+	int32 GetSize() const
+	{
+		if (m_pFile == CF_NULL ||
+			fseek(m_pFile, 0, SEEK_END) != 0)
+		{
+			return -1;
+		}
+
+		const long position = ftell(m_pFile);
+
+		return position < 0 ? -1 : int32(position);
+	}
+};
+
+static bool ReadModel(
+	const char* pPath,
+	int32 firstLod,
+	ModelData_t& outModel)
+{
+	if (!CUtils::FileExists(CFixedString(pPath)))
 	{
 		Error("[CModelCache] Failed to read %s\n", pPath);
 
 		return false;
 	}
 
-	if (!CModelSerializer::Deserialize(bytes, outModel))
+	const CFixedString fullPath = CUtils::GetFullPath(
+		CFixedString(pPath));
+	CFileRangeReader reader;
+	if (!reader.Open(fullPath.c_str()) ||
+		!CModelSerializer::Deserialize(
+			reader,
+			firstLod,
+			outModel))
 	{
 		Error("[CModelCache] Invalid model %s\n", pPath);
 
@@ -109,7 +185,10 @@ static bool ReadModel(const char* pPath, ModelData_t& outModel)
 
 static void LoadModelJob(ModelLoadJob_t* pJob)
 {
-	pJob->m_IsLoaded = ReadModel(pJob->m_Path.c_str(), pJob->m_Data);
+	pJob->m_IsLoaded = ReadModel(
+		pJob->m_Path.c_str(),
+		pJob->m_FirstLod,
+		pJob->m_Data);
 }
 
 static void ApplyCompletions(bool isUnlimited)
@@ -203,7 +282,7 @@ CRef<CModel> CModelCache::LoadFromFile(
 	}
 
 	ModelData_t model;
-	if (!ReadModel(pPath, model))
+	if (!ReadModel(pPath, CModel::GetModelLod(), model))
 	{
 		pData->SetLoadState(AssetLoadState_t::Failed);
 		s_Cache.Add(path, pData.Get());
@@ -274,6 +353,7 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 	pJob->m_Model = pData;
 	pJob->m_Path = path;
 	pJob->m_pRenderer = pRenderer;
+	pJob->m_FirstLod = CModel::GetModelLod();
 
 	if (!s_LoadQueue.Start(
 			"ModelLoader",

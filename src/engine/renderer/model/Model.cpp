@@ -138,6 +138,11 @@ float32 CModel::GetLodBias()
 	return s_rLodBias.GetFloat();
 }
 
+int32 CModel::GetModelLod()
+{
+	return s_rModelLod.GetInt();
+}
+
 ModelLod_t CModel::GetLod(int32 lod) const
 {
 	if (m_Lods.Count() == 0)
@@ -273,20 +278,10 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 	uint32 firstIndex = 0;
 	if (model.m_Lods.Count() > 0)
 	{
-		int32 firstLod = s_rModelLod.GetInt();
-		if (firstLod < 0)
-		{
-			firstLod = 0;
-		}
-		if (firstLod >= model.m_Lods.Count())
-		{
-			firstLod = model.m_Lods.Count() - 1;
-		}
-
-		m_FirstLoadedLod = firstLod;
-		firstSubMesh = model.m_Lods[firstLod].m_FirstSubMesh;
-		firstVertex = model.m_Lods[firstLod].m_FirstVertex;
-		firstIndex = model.m_Lods[firstLod].m_FirstIndex;
+		m_FirstLoadedLod = int32(model.m_FirstLod);
+		firstSubMesh = model.m_Lods[0].m_FirstSubMesh;
+		firstVertex = model.m_Lods[0].m_FirstVertex;
+		firstIndex = model.m_Lods[0].m_FirstIndex;
 	}
 
 	const uint32 vertexOffset = firstVertex * model.m_VertexStride;
@@ -326,7 +321,7 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 	}
 	m_MaterialNames = model.m_Materials;
 
-	for (int32 i = m_FirstLoadedLod; i < model.m_Lods.Count(); i++)
+	for (int32 i = 0; i < model.m_Lods.Count(); i++)
 	{
 		const ModelLodData_t& fileLod = model.m_Lods[i];
 		ModelLod_t lod;
