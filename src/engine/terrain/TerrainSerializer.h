@@ -19,6 +19,11 @@ struct TerrainRegionData_t;
 class CTerrainSerializer
 {
 public:
+	static uint32 GetWorldPayloadOffset(
+		uint32 paletteCount,
+		uint32 regionsPerSide,
+		uint32 nodeCount);
+	static uint32 GetRegionPayloadOffset(uint32 nodeCount);
 	static bool Serialize(
 		const TerrainWorldData_t& data,
 		CUtlVector<uint8>& outBytes);

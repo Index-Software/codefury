@@ -1,0 +1,652 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#include "terrain/TerrainGeometry.h"
+#include "terrain/TerrainData.h"
+#include "mathsfury/Maths.h"
+#include <math.h>
+
+static const float32 s_EncodedShortMax = 32767.0f;
+static const float32 s_EncodedByteMax = 255.0f;
+
+static uint32 Log2(uint32 value)
+{
+	uint32 result = 0;
+	while ((uint32(1) << result) < value)
+	{
+		result++;
+	}
+
+	return result;
+}
+
+static bool IsPowerOfTwo(uint32 value)
+{
+	return value != 0 && (value & (value - 1)) == 0;
+}
+
+static int16 EncodeShort(float32 value)
+{
+	if (!(value > 0.0f))
+	{
+		return 0;
+	}
+
+	if (value >= 1.0f)
+	{
+		return int16(s_EncodedShortMax);
+	}
+
+	return int16(value * s_EncodedShortMax + 0.5f);
+}
+
+static uint8 EncodeByte(float32 value)
+{
+	if (!(value > 0.0f))
+	{
+		return 0;
+	}
+
+	if (value >= 1.0f)
+	{
+		return uint8(s_EncodedByteMax);
+	}
+
+	return uint8(value * s_EncodedByteMax + 0.5f);
+}
+
+static float32 Height35(
+	const float32* pHeights35,
+	uint32 sampleX,
+	uint32 sampleZ)
+{
+	return pHeights35[sampleZ * s_TerrainNodeSamples + sampleX];
+}
+
+static float32 ToMetres(
+	float32 normalizedHeight,
+	float32 minHeight,
+	float32 maxHeight)
+{
+	return minHeight + normalizedHeight * (maxHeight - minHeight);
+}
+
+struct TerrainAabb_t
+{
+	CVector3d m_Min;
+	CVector3d m_Max;
+};
+
+static TerrainAabb_t GetNodeAabb(
+	const TerrainNodeInfo_t& node,
+	const CVector3d& terrainOrigin,
+	float64 sampleSpacing)
+{
+	const float64 extent = CTerrainGeometry::GetNodeExtent(
+		node.m_Level,
+		sampleSpacing);
+	TerrainAabb_t aabb;
+	aabb.m_Min = terrainOrigin + CVector3d(
+		float64(node.m_IX) * extent,
+		float64(node.m_MinH),
+		float64(node.m_IZ) * extent);
+	aabb.m_Max = aabb.m_Min + CVector3d(
+		extent,
+		float64(node.m_MaxH) - float64(node.m_MinH),
+		extent);
+
+	return aabb;
+}
+
+static float64 ClampDouble(
+	float64 value,
+	float64 minValue,
+	float64 maxValue)
+{
+	if (value < minValue)
+	{
+		return minValue;
+	}
+
+	if (value > maxValue)
+	{
+		return maxValue;
+	}
+
+	return value;
+}
+
+static float64 DistanceSqToAabb(
+	const CVector3d& point,
+	const TerrainAabb_t& aabb)
+{
+	float64 distanceSq = 0.0;
+	const float64 closest[3] =
+	{
+		ClampDouble(point.m_X, aabb.m_Min.m_X, aabb.m_Max.m_X),
+		ClampDouble(point.m_Y, aabb.m_Min.m_Y, aabb.m_Max.m_Y),
+		ClampDouble(point.m_Z, aabb.m_Min.m_Z, aabb.m_Max.m_Z)
+	};
+	const float64 pointComponents[3] = { point.m_X, point.m_Y, point.m_Z };
+	for (int32 i = 0; i < 3; i++)
+	{
+		const float64 delta = pointComponents[i] - closest[i];
+		distanceSq += delta * delta;
+	}
+
+	return distanceSq;
+}
+
+static bool FrustumIntersectsAabb(
+	const TerrainAabb_t& aabb,
+	const CVector3d& cameraPosition,
+	const Plane_t* pPlanes)
+{
+	const CVector3 center = ((aabb.m_Min + aabb.m_Max) * 0.5 -
+		cameraPosition).ToVector3();
+	const CVector3 extent = ((aabb.m_Max - aabb.m_Min) * 0.5).ToVector3();
+	for (int32 i = 0; i < 6; i++)
+	{
+		const Plane_t& plane = pPlanes[i];
+		const float32 radius =
+			extent.m_X * CMaths::Abs(plane.m_Normal.m_X) +
+			extent.m_Y * CMaths::Abs(plane.m_Normal.m_Y) +
+			extent.m_Z * CMaths::Abs(plane.m_Normal.m_Z);
+		const float32 distance =
+			plane.m_Normal.Dot(center) + plane.m_Distance;
+		if (distance + radius < 0.0f)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+struct SelectionContext_t
+{
+	const CUtlVector<TerrainNodeInfo_t>* m_pNodes;
+	const CUtlVector<int32>* m_pNodeGrid;
+	const CUtlVector<uint32>* m_pLevelOffsets;
+	CUtlVector<TerrainSelection_t>* m_pSelections;
+	const Plane_t* m_pFrustumPlanes;
+	CVector3d m_TerrainOrigin;
+	CVector3d m_CameraPosition;
+	float64 m_SampleSpacing;
+	float64 m_BaseRange;
+	uint32 m_NodesPerSide;
+};
+
+static void AddSelection(
+	SelectionContext_t& context,
+	int32 nodeIndex,
+	uint32 quadrantMask,
+	const TerrainAabb_t& aabb)
+{
+	const float64 distanceSq = DistanceSqToAabb(
+		context.m_CameraPosition,
+		aabb);
+	context.m_pSelections->AddToTail(TerrainSelection_t(
+		nodeIndex,
+		quadrantMask,
+		float32(distanceSq)));
+}
+
+static void SelectNode(
+	SelectionContext_t& context,
+	int32 nodeIndex)
+{
+	const TerrainNodeInfo_t& node = (*context.m_pNodes)[nodeIndex];
+	const TerrainAabb_t aabb = GetNodeAabb(
+		node,
+		context.m_TerrainOrigin,
+		context.m_SampleSpacing);
+	if (context.m_pFrustumPlanes &&
+		!FrustumIntersectsAabb(
+			aabb,
+			context.m_CameraPosition,
+			context.m_pFrustumPlanes))
+	{
+		return;
+	}
+
+	const float64 range = CTerrainGeometry::GetLevelRange(
+		context.m_BaseRange,
+		node.m_Level);
+	const float64 rangeSq = range * range;
+	if (DistanceSqToAabb(context.m_CameraPosition, aabb) > rangeSq)
+	{
+		return;
+	}
+
+	if (node.m_Level == 0)
+	{
+		AddSelection(context, nodeIndex, 0xF, aabb);
+
+		return;
+	}
+
+	const uint32 childLevel = node.m_Level - 1;
+	const float64 childRange = CTerrainGeometry::GetLevelRange(
+		context.m_BaseRange,
+		childLevel);
+	const float64 childRangeSq = childRange * childRange;
+	int32 childIndices[4];
+	bool childInRange[4];
+	bool hasChildInRange = false;
+	for (uint32 quadrantZ = 0; quadrantZ < 2; quadrantZ++)
+	{
+		for (uint32 quadrantX = 0; quadrantX < 2; quadrantX++)
+		{
+			const uint32 quadrant = quadrantZ * 2 + quadrantX;
+			int32 childIndex = -1;
+			childIndices[quadrant] = -1;
+			childInRange[quadrant] = false;
+			if (!CTerrainGeometry::FindNode(
+					*context.m_pNodeGrid,
+					*context.m_pLevelOffsets,
+					context.m_NodesPerSide,
+					childLevel,
+					node.m_IX * 2 + quadrantX,
+					node.m_IZ * 2 + quadrantZ,
+					childIndex))
+			{
+				continue;
+			}
+
+			childIndices[quadrant] = childIndex;
+			const TerrainAabb_t childAabb = GetNodeAabb(
+				(*context.m_pNodes)[childIndex],
+				context.m_TerrainOrigin,
+				context.m_SampleSpacing);
+			if (DistanceSqToAabb(
+					context.m_CameraPosition,
+					childAabb) <= childRangeSq)
+			{
+				childInRange[quadrant] = true;
+				hasChildInRange = true;
+			}
+		}
+	}
+
+	if (!hasChildInRange)
+	{
+		AddSelection(context, nodeIndex, 0xF, aabb);
+
+		return;
+	}
+
+	uint32 quadrantMask = 0;
+	for (uint32 quadrant = 0; quadrant < 4; quadrant++)
+	{
+		if (childInRange[quadrant])
+		{
+			SelectNode(context, childIndices[quadrant]);
+		}
+		else
+		{
+			quadrantMask |= uint32(1) << quadrant;
+		}
+	}
+
+	if (quadrantMask != 0)
+	{
+		AddSelection(context, nodeIndex, quadrantMask, aabb);
+	}
+}
+
+float64 CTerrainGeometry::GetNodeExtent(
+	uint32 level,
+	float64 sampleSpacing)
+{
+	return float64(s_TerrainNodeQuads) *
+		float64(uint32(1) << level) *
+		sampleSpacing;
+}
+
+float64 CTerrainGeometry::GetLevelRange(
+	float64 baseRange,
+	uint32 level)
+{
+	return baseRange * float64(uint32(1) << level);
+}
+
+float64 CTerrainGeometry::ClampBaseRange(
+	float64 baseRange,
+	float64 sampleSpacing)
+{
+	const float64 minRange = 1.5 * sqrt(2.0) *
+		GetNodeExtent(0, sampleSpacing);
+	if (!(baseRange >= minRange))
+	{
+		return minRange;
+	}
+
+	return baseRange;
+}
+
+void CTerrainGeometry::GetMorphRange(
+	float64 baseRange,
+	uint32 level,
+	float32& outStart,
+	float32& outEnd)
+{
+	const float64 end = GetLevelRange(baseRange, level);
+	const float64 previous = level == 0
+		? 0.0
+		: GetLevelRange(baseRange, level - 1);
+	outStart = float32(previous + (end - previous) * 0.7);
+	outEnd = float32(end);
+}
+
+uint16 CTerrainGeometry::DecodeHeightSample(
+	const uint8* pData,
+	uint32 offset)
+{
+	return uint16(pData[offset]) |
+		uint16(uint16(pData[offset + 1]) << 8);
+}
+
+void CTerrainGeometry::BuildIndexBuffer(
+	CUtlVector<uint16>& outIndices)
+{
+	const uint32 indexCount = s_TerrainNodeQuads * s_TerrainNodeQuads * 6;
+	outIndices.SetCount(int32(indexCount));
+	uint32 cursor = 0;
+	for (uint32 quadrantZ = 0; quadrantZ < 2; quadrantZ++)
+	{
+		for (uint32 quadrantX = 0; quadrantX < 2; quadrantX++)
+		{
+			for (uint32 gz = quadrantZ * s_TerrainIndexQuadrantCount;
+				gz < (quadrantZ + 1) * s_TerrainIndexQuadrantCount;
+				gz++)
+			{
+				for (uint32 gx = quadrantX * s_TerrainIndexQuadrantCount;
+					gx < (quadrantX + 1) *
+						s_TerrainIndexQuadrantCount;
+					gx++)
+				{
+					const uint32 v00 = gz * s_TerrainVertexSamples + gx;
+					const uint32 v10 = v00 + 1;
+					const uint32 v01 = v00 + s_TerrainVertexSamples;
+					const uint32 v11 = v01 + 1;
+					outIndices[cursor++] = uint16(v00);
+					outIndices[cursor++] = uint16(v01);
+					outIndices[cursor++] = uint16(v11);
+					outIndices[cursor++] = uint16(v00);
+					outIndices[cursor++] = uint16(v11);
+					outIndices[cursor++] = uint16(v10);
+				}
+			}
+		}
+	}
+}
+
+float32 CTerrainGeometry::MorphHeight(
+	const float32* pHeights,
+	uint32 gridX,
+	uint32 gridZ)
+{
+	const bool isOddX = (gridX & 1) != 0;
+	const bool isOddZ = (gridZ & 1) != 0;
+	if (isOddX && isOddZ)
+	{
+		const float32 h00 = pHeights[
+			(gridZ - 1) * s_TerrainVertexSamples + (gridX - 1)];
+		const float32 h11 = pHeights[
+			(gridZ + 1) * s_TerrainVertexSamples + (gridX + 1)];
+
+		return (h00 + h11) * 0.5f;
+	}
+
+	if (isOddX)
+	{
+		const float32 hLeft = pHeights[
+			gridZ * s_TerrainVertexSamples + (gridX - 1)];
+		const float32 hRight = pHeights[
+			gridZ * s_TerrainVertexSamples + (gridX + 1)];
+
+		return (hLeft + hRight) * 0.5f;
+	}
+
+	if (isOddZ)
+	{
+		const float32 hUp = pHeights[
+			(gridZ - 1) * s_TerrainVertexSamples + gridX];
+		const float32 hDown = pHeights[
+			(gridZ + 1) * s_TerrainVertexSamples + gridX];
+
+		return (hUp + hDown) * 0.5f;
+	}
+
+	return pHeights[gridZ * s_TerrainVertexSamples + gridX];
+}
+
+void CTerrainGeometry::BuildNodeVertices(
+	const float32* pHeights35,
+	float32 minHeight,
+	float32 maxHeight,
+	float32 spacing,
+	TerrainVertex_t* outVertices)
+{
+	CUtlVector<float32> heights33;
+	heights33.SetCount(int32(
+		s_TerrainVertexSamples * s_TerrainVertexSamples));
+	for (uint32 gz = 0; gz < s_TerrainVertexSamples; gz++)
+	{
+		for (uint32 gx = 0; gx < s_TerrainVertexSamples; gx++)
+		{
+			heights33[gz * s_TerrainVertexSamples + gx] =
+				Height35(pHeights35, gx + 1, gz + 1);
+		}
+	}
+
+	for (uint32 gz = 0; gz < s_TerrainVertexSamples; gz++)
+	{
+		for (uint32 gx = 0; gx < s_TerrainVertexSamples; gx++)
+		{
+			TerrainVertex_t& vertex =
+				outVertices[gz * s_TerrainVertexSamples + gx];
+			const float32 normalizedHeight =
+				Height35(pHeights35, gx + 1, gz + 1);
+			vertex.m_Position[0] = EncodeShort(
+				float32(gx) / float32(s_TerrainNodeQuads));
+			vertex.m_Position[1] = EncodeShort(normalizedHeight);
+			vertex.m_Position[2] = EncodeShort(
+				float32(gz) / float32(s_TerrainNodeQuads));
+			vertex.m_Position[3] = EncodeShort(MorphHeight(
+				heights33.Base(),
+				gx,
+				gz));
+			const float32 heightLeft = ToMetres(
+				Height35(pHeights35, gx, gz + 1),
+				minHeight,
+				maxHeight);
+			const float32 heightRight = ToMetres(
+				Height35(pHeights35, gx + 2, gz + 1),
+				minHeight,
+				maxHeight);
+			const float32 heightUp = ToMetres(
+				Height35(pHeights35, gx + 1, gz),
+				minHeight,
+				maxHeight);
+			const float32 heightDown = ToMetres(
+				Height35(pHeights35, gx + 1, gz + 2),
+				minHeight,
+				maxHeight);
+			CVector3 normal(
+				-(heightRight - heightLeft),
+				2.0f * spacing,
+				-(heightDown - heightUp));
+			const float32 length = CMaths::Sqrt(normal.Dot(normal));
+			if (length > 0.000001f)
+			{
+				normal.m_X /= length;
+				normal.m_Y /= length;
+				normal.m_Z /= length;
+			}
+			else
+			{
+				normal = CVector3(0.0f, 1.0f, 0.0f);
+			}
+
+			vertex.m_Normal[0] = EncodeByte(normal.m_X * 0.5f + 0.5f);
+			vertex.m_Normal[1] = EncodeByte(normal.m_Y * 0.5f + 0.5f);
+			vertex.m_Normal[2] = EncodeByte(normal.m_Z * 0.5f + 0.5f);
+			vertex.m_Normal[3] = uint8(s_EncodedByteMax);
+		}
+	}
+}
+
+bool CTerrainGeometry::BuildNodeGrid(
+	const CUtlVector<TerrainNodeInfo_t>& nodes,
+	uint32 nodesPerSide,
+	CUtlVector<int32>& outGrid,
+	CUtlVector<uint32>& outLevelOffsets,
+	int32& outErrorNodeIndex)
+{
+	outErrorNodeIndex = -1;
+	if (!IsPowerOfTwo(nodesPerSide))
+	{
+		return false;
+	}
+
+	const uint32 levelCount = Log2(nodesPerSide) + 1;
+	outLevelOffsets.SetCount(int32(levelCount));
+	uint32 total = 0;
+	for (uint32 level = 0; level < levelCount; level++)
+	{
+		const uint32 side = nodesPerSide >> level;
+		outLevelOffsets[level] = total;
+		total += side * side;
+	}
+
+	outGrid.SetCount(int32(total));
+	for (uint32 i = 0; i < total; i++)
+	{
+		outGrid[i] = -1;
+	}
+
+	for (int32 i = 0; i < nodes.Count(); i++)
+	{
+		const TerrainNodeInfo_t& node = nodes[i];
+		if (node.m_Level >= levelCount)
+		{
+			outErrorNodeIndex = i;
+
+			return false;
+		}
+
+		const uint32 side = nodesPerSide >> node.m_Level;
+		if (node.m_IX >= side || node.m_IZ >= side)
+		{
+			outErrorNodeIndex = i;
+
+			return false;
+		}
+
+		const uint32 cell = outLevelOffsets[node.m_Level] +
+			node.m_IZ * side + node.m_IX;
+		if (outGrid[cell] != -1)
+		{
+			outErrorNodeIndex = i;
+
+			return false;
+		}
+
+		outGrid[cell] = i;
+	}
+
+	for (uint32 i = 0; i < total; i++)
+	{
+		if (outGrid[i] == -1)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool CTerrainGeometry::FindNode(
+	const CUtlVector<int32>& nodeGrid,
+	const CUtlVector<uint32>& levelOffsets,
+	uint32 nodesPerSide,
+	uint32 level,
+	uint32 ix,
+	uint32 iz,
+	int32& outNodeIndex)
+{
+	outNodeIndex = -1;
+	if (level >= uint32(levelOffsets.Count()) ||
+		!IsPowerOfTwo(nodesPerSide) ||
+		level > Log2(nodesPerSide))
+	{
+		return false;
+	}
+
+	const uint32 side = nodesPerSide >> level;
+	if (ix >= side || iz >= side)
+	{
+		return false;
+	}
+
+	const uint32 cell = levelOffsets[level] + iz * side + ix;
+	if (cell >= uint32(nodeGrid.Count()))
+	{
+		return false;
+	}
+
+	outNodeIndex = nodeGrid[cell];
+
+	return outNodeIndex >= 0;
+}
+
+void CTerrainGeometry::SelectNodes(
+	const CUtlVector<TerrainNodeInfo_t>& nodes,
+	const CUtlVector<int32>& nodeGrid,
+	const CUtlVector<uint32>& levelOffsets,
+	uint32 nodesPerSide,
+	float64 sampleSpacing,
+	const CVector3d& terrainOrigin,
+	const CVector3d& cameraPosition,
+	const Plane_t* pFrustumPlanes,
+	float64 baseRange,
+	CUtlVector<TerrainSelection_t>& outSelections)
+{
+	outSelections.RemoveAll();
+	if (!IsPowerOfTwo(nodesPerSide))
+	{
+		return;
+	}
+
+	SelectionContext_t context;
+	context.m_pNodes = &nodes;
+	context.m_pNodeGrid = &nodeGrid;
+	context.m_pLevelOffsets = &levelOffsets;
+	context.m_pSelections = &outSelections;
+	context.m_pFrustumPlanes = pFrustumPlanes;
+	context.m_TerrainOrigin = terrainOrigin;
+	context.m_CameraPosition = cameraPosition;
+	context.m_SampleSpacing = sampleSpacing;
+	context.m_BaseRange = ClampBaseRange(baseRange, sampleSpacing);
+	context.m_NodesPerSide = nodesPerSide;
+	const uint32 rootLevel = Log2(nodesPerSide);
+	int32 rootIndex = -1;
+	if (FindNode(
+			nodeGrid,
+			levelOffsets,
+			nodesPerSide,
+			rootLevel,
+			0,
+			0,
+			rootIndex))
+	{
+		SelectNode(context, rootIndex);
+	}
+}

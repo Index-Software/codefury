@@ -18,12 +18,28 @@
 #include "../Fog.slangh"
 #include "../Dither.slangh"
 
+#ifdef CF_TERRAIN
+[vk::binding(7, 0)] cbuffer MorphStartParams
+{
+    float MorphStart;
+};
+[vk::binding(8, 0)] cbuffer MorphEndParams
+{
+    float MorphEnd;
+};
+#endif // CF_TERRAIN
+
 struct VertexInput_t
 {
+#ifdef CF_TERRAIN
+    [vk::location(0)] float4 position : POSITION;
+    [vk::location(1)] float4 normal : NORMAL;
+#else // CF_TERRAIN
     [vk::location(0)] float3 position : POSITION;
     [vk::location(1)] float3 normal : NORMAL;
     [vk::location(2)] float2 texCoord : TEXCOORD0;
     [vk::location(3)] float4 color : COLOR0;
+#endif // CF_TERRAIN
 };
 
 struct VertexOutput_t
@@ -42,6 +58,29 @@ struct VertexOutput_t
 VertexOutput_t vertMain(VertexInput_t input)
 {
     VertexOutput_t output;
+#ifdef CF_TERRAIN
+    float morphK = 0.0;
+    float3 unmorphedWorldPos = mul(
+        float4(input.position.xyz, 1.0),
+        g_Model).xyz;
+    float distance = length(unmorphedWorldPos);
+    if (MorphEnd > MorphStart)
+    {
+        morphK = saturate(
+            (distance - MorphStart) / (MorphEnd - MorphStart));
+    }
+    float height = lerp(input.position.y, input.position.w, morphK);
+    float3 localPosition = float3(
+        input.position.x,
+        height,
+        input.position.z);
+    float4 worldPos = mul(float4(localPosition, 1.0), g_Model);
+    output.worldPos = worldPos.xyz;
+    output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
+    output.normal = normalize(input.normal.xyz * 2.0 - 1.0);
+    output.color = float3(1.0, 1.0, 1.0);
+    output.position = mul(float4(localPosition, 1.0), g_MVP);
+#else // CF_TERRAIN
     float4 worldPos = mul(float4(input.position, 1.0), g_Model);
     output.worldPos = worldPos.xyz;
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
@@ -51,6 +90,7 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.texCoord = input.texCoord;
 #endif // CF_LIT_TEXTURED
     output.position = mul(float4(input.position, 1.0), g_MVP);
+#endif // CF_TERRAIN
 
     return output;
 }
@@ -63,6 +103,12 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float Metallic;
 };
+#ifdef CF_TERRAIN
+[vk::binding(16, 0)] cbuffer TerrainColorParams
+{
+    float4 Color;
+};
+#endif // CF_TERRAIN
 #ifdef CF_LIT_CUTOUT
 [vk::binding(6, 0)] cbuffer CutoffParams
 {
@@ -91,6 +137,9 @@ float4 fragMain(
         smoothness = 0.5;
     }
 
+#ifdef CF_TERRAIN
+    float3 albedo_srgb = Color.rgb;
+#else // CF_TERRAIN
 #ifdef CF_LIT_TEXTURED
     float4 albedoSample = AlbedoMap.Sample(input.texCoord);
 #ifdef CF_LIT_CUTOUT
@@ -108,6 +157,7 @@ float4 fragMain(
 #else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED
+#endif // CF_TERRAIN
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         input.lightSpacePos,

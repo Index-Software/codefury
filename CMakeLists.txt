@@ -30,6 +30,9 @@ set(ENGINE_SRCS
 	src/engine/scene/SceneData.cpp
 	src/engine/scene/SceneComponentRegistry.cpp
 	src/engine/terrain/TerrainSerializer.cpp
+	src/engine/terrain/TerrainGeometry.cpp
+	src/engine/terrain/CTerrainData.cpp
+	src/engine/terrain/CTerrain.cpp
 	src/engine/renderer/RenderQueue.cpp
 	src/engine/config/ConfigVar.cpp
 	src/engine/config/ConCommand.cpp

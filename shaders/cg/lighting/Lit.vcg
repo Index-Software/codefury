@@ -34,6 +34,45 @@ struct VertexOutput_t
 #endif // CF_LIT_TEXTURED
 };
 
+#ifdef CF_TERRAIN
+VertexOutput_t main(
+    float4 position : POSITION,
+    float4 normal : NORMAL,
+
+    uniform float4x4 g_MVP,
+    uniform float4x4 g_Model,
+    uniform float MorphStart,
+    uniform float MorphEnd)
+{
+    VertexOutput_t output;
+    float3 unmorphedWorldPos = mul(
+        g_Model,
+        float4(position.xyz, 1.0)).xyz;
+    float dist = length(unmorphedWorldPos);
+    float morphK = 0.0;
+    if (MorphEnd > MorphStart)
+    {
+        morphK = saturate((dist - MorphStart) / (MorphEnd - MorphStart));
+    }
+    float height = lerp(position.y, position.w, morphK);
+    float3 localPosition = float3(
+        position.x,
+        height,
+        position.z);
+    float4 worldPos = mul(g_Model, float4(localPosition, 1.0));
+    output.worldPos = worldPos.xyz;
+    output.normal = normalize(normal.xyz * 2.0 - 1.0);
+    output.color = float3(1.0, 1.0, 1.0);
+    output.position = mul(g_MVP, float4(localPosition, 1.0));
+#ifndef LIT_PASS_ADD
+    output.shadowPos = GetDirectionalShadowPos(worldPos.xyz, output.normal);
+#else // !LIT_PASS_ADD
+    output.clipPos = output.position;
+#endif // !LIT_PASS_ADD
+
+    return output;
+}
+#else // CF_TERRAIN
 VertexOutput_t main(
     float3 position : POSITION,
     float2 texCoord : TEXCOORD0,
@@ -60,3 +99,4 @@ VertexOutput_t main(
 
     return output;
 }
+#endif // CF_TERRAIN

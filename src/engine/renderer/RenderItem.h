@@ -12,6 +12,7 @@
 #pragma once
 
 #include "renderer/Renderer.h"
+#include "renderer/Renderable.h"
 
 class CConstantBuffers;
 class CMaterial;
@@ -24,6 +25,7 @@ struct RenderItem_t
 {
 	CMesh* m_pMesh;
 	CTransform* m_pTransform;
+	const IRenderable* m_pRenderable;
 	float32 m_SortKey;
 	uint32 m_hEntity;
 	int32 m_SubMeshIndex;
@@ -31,8 +33,22 @@ struct RenderItem_t
 	RenderItem_t() :
 		m_pMesh(CF_NULL),
 		m_pTransform(CF_NULL),
+		m_pRenderable(CF_NULL),
 		m_SortKey(0.0f),
 		m_hEntity(0),
+		m_SubMeshIndex(-1)
+	{
+	}
+
+	RenderItem_t(
+		uint32 hID,
+		const IRenderable* pRenderable,
+		float32 key = 0.0f) :
+		m_pMesh(CF_NULL),
+		m_pTransform(CF_NULL),
+		m_pRenderable(pRenderable),
+		m_SortKey(key),
+		m_hEntity(hID),
 		m_SubMeshIndex(-1)
 	{
 	}
@@ -45,6 +61,7 @@ struct RenderItem_t
 		int32 subIdx = -1) :
 		m_pMesh(pMesh),
 		m_pTransform(pTransform),
+		m_pRenderable(CF_NULL),
 		m_SortKey(key),
 		m_hEntity(hID),
 		m_SubMeshIndex(subIdx)

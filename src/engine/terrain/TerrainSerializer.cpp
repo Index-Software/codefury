@@ -695,6 +695,22 @@ static bool ParseRegion(
 	return reader.m_Offset == bytes.Count();
 }
 
+uint32 CTerrainSerializer::GetWorldPayloadOffset(
+	uint32 paletteCount,
+	uint32 regionsPerSide,
+	uint32 nodeCount)
+{
+	return uint32(WorldHeaderSize(
+		paletteCount,
+		regionsPerSide,
+		nodeCount));
+}
+
+uint32 CTerrainSerializer::GetRegionPayloadOffset(uint32 nodeCount)
+{
+	return uint32(RegionHeaderSize(nodeCount));
+}
+
 bool CTerrainSerializer::Serialize(
 	const TerrainWorldData_t& data,
 	CUtlVector<uint8>& outBytes)

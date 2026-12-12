@@ -178,6 +178,12 @@ void CMainLightShadowPass::Render(
 			for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
 			{
 				const RenderItem_t& renderItem = queueEntry.m_Items[j];
+				if (renderItem.m_pRenderable &&
+					!renderItem.m_pRenderable->IsShadowCaster())
+				{
+					continue;
+				}
+
 				CMaterial* pMaterial = ::GetMaterialForRenderItem(
 					renderItem,
 					*context.m_pRenderer);

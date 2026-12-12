@@ -29,7 +29,8 @@ public:
 		m_pRegistry(CF_NULL),
 		m_Fog(),
 		m_hMainCamera(0),
-		m_HasWarnedCameraTransform(false)
+		m_HasWarnedCameraTransform(false),
+		m_HasWarnedSecondTerrain(false)
 	{
 	}
 
@@ -37,7 +38,8 @@ public:
 		m_pRegistry(pRegistry),
 		m_Fog(),
 		m_hMainCamera(0),
-		m_HasWarnedCameraTransform(false)
+		m_HasWarnedCameraTransform(false),
+		m_HasWarnedSecondTerrain(false)
 	{
 	}
 
@@ -118,6 +120,7 @@ private:
 	Fog_t m_Fog;
 	uint32 m_hMainCamera;
 	bool m_HasWarnedCameraTransform;
+	bool m_HasWarnedSecondTerrain;
 };
 
 #endif // SCENE_H

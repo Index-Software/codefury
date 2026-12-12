@@ -29,6 +29,7 @@ private:
 	{
 		CMatrix4 m_Model;
 		CMesh* m_pMesh;
+		const IRenderable* m_pRenderable;
 		CMaterial* m_pMaterial;
 		CTexture* m_pTexture;
 		float32 m_Cutoff;
@@ -38,6 +39,7 @@ private:
 		ShadowCaster_t() :
 			m_Model(1.0f),
 			m_pMesh(CF_NULL),
+			m_pRenderable(CF_NULL),
 			m_pMaterial(CF_NULL),
 			m_pTexture(CF_NULL),
 			m_Cutoff(0.5f),

@@ -184,6 +184,12 @@ void CPointLightShadowPass::Render(
 			for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
 			{
 				const RenderItem_t& renderItem = queueEntry.m_Items[j];
+				if (renderItem.m_pRenderable &&
+					!renderItem.m_pRenderable->IsShadowCaster())
+				{
+					continue;
+				}
+
 				CMaterial* pMaterial = ::GetMaterialForRenderItem(
 					renderItem,
 					*context.m_pRenderer);
@@ -227,8 +233,19 @@ bool CPointLightShadowPass::UpdateCache(
 		for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
 		{
 			const RenderItem_t& renderItem = queueEntry.m_Items[j];
+			if (renderItem.m_pRenderable &&
+				!renderItem.m_pRenderable->IsShadowCaster())
+			{
+				continue;
+			}
+
 			CMatrix4 model(1.0f);
-			if (renderItem.m_pTransform)
+			if (renderItem.m_pRenderable)
+			{
+				model = renderItem.m_pRenderable->GetRelativeModelMatrix(
+					lightPos);
+			}
+			else if (renderItem.m_pTransform)
 			{
 				model = renderItem.m_pTransform->GetRelativeWorldMatrix(
 					lightPos);
@@ -261,6 +278,7 @@ bool CPointLightShadowPass::UpdateCache(
 
 			ShadowCaster_t& caster = m_Casters[casterCount];
 			if (caster.m_pMesh != renderItem.m_pMesh ||
+				caster.m_pRenderable != renderItem.m_pRenderable ||
 				caster.m_pMaterial != pMaterial ||
 				caster.m_pTexture != pTexture ||
 				caster.m_Cutoff != cutoff ||
@@ -270,6 +288,7 @@ bool CPointLightShadowPass::UpdateCache(
 			{
 				caster.m_Model = model;
 				caster.m_pMesh = renderItem.m_pMesh;
+				caster.m_pRenderable = renderItem.m_pRenderable;
 				caster.m_pMaterial = pMaterial;
 				caster.m_pTexture = pTexture;
 				caster.m_Cutoff = cutoff;

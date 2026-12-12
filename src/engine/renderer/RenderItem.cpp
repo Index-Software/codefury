@@ -58,6 +58,13 @@ CMaterial* GetMaterialForRenderItem(
 {
 	CMaterial* pMaterial = CF_NULL;
 
+	if (renderItem.m_pRenderable)
+	{
+		pMaterial = renderItem.m_pRenderable->GetMaterial();
+
+		return pMaterial ? pMaterial : GetDefaultMaterial(&renderer);
+	}
+
 	if (renderItem.m_SubMeshIndex >= 0 &&
 		renderItem.m_pMesh->HasSubMeshes())
 	{
@@ -90,13 +97,22 @@ void DrawRenderItem(
 	bool isAddPass)
 {
 	CMatrix4 model = CMatrix4(1.0f);
-	if (renderItem.m_pTransform)
+	if (renderItem.m_pRenderable)
+	{
+		model = renderItem.m_pRenderable->GetRelativeModelMatrix(
+			renderOrigin);
+	}
+	else if (renderItem.m_pTransform)
 	{
 		model = renderItem.m_pTransform->GetRelativeWorldMatrix(
 			renderOrigin);
 	}
 
 	CMaterial* pShaderMaterial = pMaterial;
+	if (!pShaderMaterial && renderItem.m_pRenderable)
+	{
+		pShaderMaterial = renderItem.m_pRenderable->GetMaterial();
+	}
 	if (!pShaderMaterial || !pShaderMaterial->GetShader())
 	{
 		pShaderMaterial = GetDefaultMaterial(&renderer);
@@ -111,9 +127,23 @@ void DrawRenderItem(
 	{
 		Plane_t frustumPlanes[6];
 		renderer.ExtractFrustumPlanes(mvp, frustumPlanes);
+		CVector3 boundsCenter;
+		CVector3 boundsExtent;
+		if (renderItem.m_pRenderable)
+		{
+			renderItem.m_pRenderable->GetLocalBounds(
+				boundsCenter,
+				boundsExtent);
+		}
+		else
+		{
+			boundsCenter = renderItem.m_pMesh->GetAABBCenter();
+			boundsExtent = renderItem.m_pMesh->GetAABBExtent();
+		}
+
 		if (!renderer.TestAABBFrustum(
-			renderItem.m_pMesh->GetAABBCenter(),
-			renderItem.m_pMesh->GetAABBExtent(),
+			boundsCenter,
+			boundsExtent,
 			frustumPlanes))
 		{
 			return;
@@ -159,7 +189,11 @@ void DrawRenderItem(
 		constantBuffers.SetModel(renderer, mvp, model);
 	}
 
-	if (renderItem.m_SubMeshIndex >= 0 && renderItem.m_pMesh->HasSubMeshes())
+	if (renderItem.m_pRenderable)
+	{
+		renderItem.m_pRenderable->Draw(renderer);
+	}
+	else if (renderItem.m_SubMeshIndex >= 0 && renderItem.m_pMesh->HasSubMeshes())
 	{
 		const CUtlVector<SubMesh_t>& subMeshes =
 			renderItem.m_pMesh->GetSubMeshes();
