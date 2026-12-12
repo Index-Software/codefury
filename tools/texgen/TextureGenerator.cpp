@@ -14,6 +14,7 @@
 #include "renderer/texture/TextureData.h"
 #include "renderer/texture/TextureSerializer.h"
 #include "tools/common/FileIO.h"
+#include "tools/common/TextureEncode.h"
 #include "utils/ByteStream.h"
 #include "utils/FixedString.h"
 #include <ctype.h>
@@ -25,11 +26,6 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
 
-#define RGBCX_USE_SMALLER_TABLES 1
-#define RGBCX_IMPLEMENTATION
-#include "rgbcx/rgbcx.h"
-
-static const uint32 s_EncodeLevel = 10;
 static const int32 s_DdsHeaderSize = 128;
 static const uint32 s_DdsMagic = 0x20534444;
 static const uint32 s_DdsSize = 124;
@@ -63,19 +59,6 @@ struct DdsInfo_t
 	TextureFileFormat_t::Enum m_Format;
 };
 
-struct Level_t
-{
-	CUtlVector<float32> m_Channels;
-	uint32 m_Width;
-	uint32 m_Height;
-
-	Level_t() :
-		m_Width(0),
-		m_Height(0)
-	{
-	}
-};
-
 static bool Fail(GenerateContext_t& context, const char* pReason)
 {
 	context.m_Error = pReason;
@@ -94,90 +77,8 @@ static bool ReturnError(
 	return false;
 }
 
-static uint32 NextLevelSize(uint32 size)
-{
-	return CTextureLayout::GetMipLevelSize(size, 1);
-}
-
-static float32 DecodeChannel(uint8 value, bool isSRGB)
-{
-	const float32 normalized = float32(value) / 255.0f;
-
-	return isSRGB ? CColorSpace::SRGBToLinear(normalized) : normalized;
-}
-
-static void BuildChain(
-	const CUtlVector<uint8>& pixels,
-	uint32 width,
-	uint32 height,
-	bool isSRGB,
-	CUtlVector<Level_t>& outChain)
-{
-	Level_t base;
-	base.m_Width = width;
-	base.m_Height = height;
-	base.m_Channels.SetCount(int32(width * height * 4));
-	for (uint32 i = 0; i < width * height; i++)
-	{
-		for (uint32 channel = 0; channel < 3; channel++)
-		{
-			base.m_Channels[int32(i * 4 + channel)] = DecodeChannel(
-				pixels[int32(i * 4 + channel)],
-				isSRGB);
-		}
-		base.m_Channels[int32(i * 4 + 3)] =
-			float32(pixels[int32(i * 4 + 3)]) / 255.0f;
-	}
-
-	outChain.AddToTail(base);
-	while (outChain.Tail().m_Width > 1 || outChain.Tail().m_Height > 1)
-	{
-		const Level_t& source = outChain.Tail();
-		Level_t next;
-		next.m_Width = NextLevelSize(source.m_Width);
-		next.m_Height = NextLevelSize(source.m_Height);
-		next.m_Channels.SetCount(
-			int32(next.m_Width * next.m_Height * 4));
-		for (uint32 y = 0; y < next.m_Height; y++)
-		{
-			for (uint32 x = 0; x < next.m_Width; x++)
-			{
-				for (uint32 channel = 0; channel < 4; channel++)
-				{
-					float32 sum = 0.0f;
-					uint32 count = 0;
-					for (uint32 dy = 0; dy < 2; dy++)
-					{
-						const uint32 sy = y * 2 + dy;
-						if (sy >= source.m_Height)
-						{
-							continue;
-						}
-						for (uint32 dx = 0; dx < 2; dx++)
-						{
-							const uint32 sx = x * 2 + dx;
-							if (sx >= source.m_Width)
-							{
-								continue;
-							}
-							sum += source.m_Channels[
-								int32((sy * source.m_Width + sx) * 4 +
-									channel)];
-							count++;
-						}
-					}
-					next.m_Channels[int32(
-						(y * next.m_Width + x) * 4 + channel)] =
-						sum / float32(count);
-				}
-			}
-		}
-		outChain.AddToTail(next);
-	}
-}
-
 static float32 ScaledAlphaCoverage(
-	const Level_t& level,
+	const TextureLevel_t& level,
 	float32 cutoff,
 	float32 scale)
 {
@@ -203,7 +104,7 @@ static float32 ScaledAlphaCoverage(
 }
 
 static void ApplyAlphaCoverage(
-	CUtlVector<Level_t>& chain,
+	CUtlVector<TextureLevel_t>& chain,
 	float32 cutoff)
 {
 	if (chain.Count() <= 1)
@@ -217,7 +118,7 @@ static void ApplyAlphaCoverage(
 		1.0f);
 	for (int32 levelIndex = 1; levelIndex < chain.Count(); levelIndex++)
 	{
-		Level_t& level = chain[levelIndex];
+		TextureLevel_t& level = chain[levelIndex];
 		float32 lowScale = 0.0f;
 		float32 highScale = s_MaxAlphaCoverageScale;
 		for (uint32 iteration = 0;
@@ -270,153 +171,6 @@ static void ApplyAlphaCoverage(
 			}
 		}
 	}
-}
-
-static void EncodeChainLevel(
-	const Level_t& level,
-	bool isSRGB,
-	CUtlVector<uint8>& outBytes)
-{
-	outBytes.SetCount(int32(level.m_Width * level.m_Height * 4));
-	for (uint32 i = 0; i < level.m_Width * level.m_Height; i++)
-	{
-		for (uint32 channel = 0; channel < 3; channel++)
-		{
-			const float32 linear = level.m_Channels[int32(i * 4 + channel)];
-			const float32 value = isSRGB
-				? CColorSpace::LinearToSRGB(linear)
-				: linear;
-			outBytes[int32(i * 4 + channel)] =
-				uint8(value * 255.0f + 0.5f);
-		}
-		outBytes[int32(i * 4 + 3)] = uint8(
-			level.m_Channels[int32(i * 4 + 3)] * 255.0f + 0.5f);
-	}
-}
-
-static void InitEncoder()
-{
-	static bool s_IsInitialized = false;
-	if (!s_IsInitialized)
-	{
-		rgbcx::init(rgbcx::bc1_approx_mode::cBC1Ideal);
-		s_IsInitialized = true;
-	}
-}
-
-static void WriteArgbLevel(const CUtlVector<uint8>& pixels, uint8* pOut)
-{
-	for (int32 i = 0; i < pixels.Count(); i += 4)
-	{
-		pOut[i + 0] = pixels[i + 3];
-		pOut[i + 1] = pixels[i + 0];
-		pOut[i + 2] = pixels[i + 1];
-		pOut[i + 3] = pixels[i + 2];
-	}
-}
-
-static void WriteBlockLevel(
-	const CUtlVector<uint8>& pixels,
-	uint32 width,
-	uint32 height,
-	TextureFileFormat_t::Enum format,
-	uint8* pOut)
-{
-	InitEncoder();
-
-	CUtlVector<uint8> block;
-	block.SetCount(64);
-	const uint32 blockWidth = (width + 3) / 4;
-	const uint32 blockHeight = (height + 3) / 4;
-	const uint32 blockSize = format == TextureFileFormat_t::BC1 ? 8 : 16;
-	for (uint32 blockY = 0; blockY < blockHeight; blockY++)
-	{
-		for (uint32 blockX = 0; blockX < blockWidth; blockX++)
-		{
-			for (uint32 pixelY = 0; pixelY < 4; pixelY++)
-			{
-				const uint32 sourceY = blockY * 4 + pixelY < height
-					? blockY * 4 + pixelY
-					: height - 1;
-				for (uint32 pixelX = 0; pixelX < 4; pixelX++)
-				{
-					const uint32 sourceX = blockX * 4 + pixelX < width
-						? blockX * 4 + pixelX
-						: width - 1;
-					for (uint32 channel = 0; channel < 4; channel++)
-					{
-						block[int32((pixelY * 4 + pixelX) * 4 + channel)] =
-							pixels[int32(
-								(sourceY * width + sourceX) * 4 + channel)];
-					}
-				}
-			}
-			if (format == TextureFileFormat_t::BC1)
-			{
-				rgbcx::encode_bc1(
-					s_EncodeLevel,
-					pOut,
-					block.Base(),
-					true,
-					false);
-			}
-			else
-			{
-				rgbcx::encode_bc3(s_EncodeLevel, pOut, block.Base());
-			}
-			pOut += blockSize;
-		}
-	}
-}
-
-static bool BuildImagePayload(
-	const CUtlVector<Level_t>& chain,
-	const TextureDesc_t& desc,
-	TextureFileFormat_t::Enum format,
-	bool isSRGB,
-	GenerateContext_t& context)
-{
-	const uint32 payloadSize =
-		CTextureLayout::GetTexturePayloadByteSize(desc);
-	context.m_Texture.m_Payload.SetCount(int32(payloadSize));
-	memset(
-		context.m_Texture.m_Payload.Base(),
-		0,
-		size_t(payloadSize));
-
-	CUtlVector<uint8> levelBytes;
-	uint32 offset = 0;
-	for (uint32 level = 0; level < desc.m_MipCount; level++)
-	{
-		const uint32 levelWidth = CTextureLayout::GetMipLevelSize(
-			desc.m_Width,
-			level);
-		const uint32 levelHeight = CTextureLayout::GetMipLevelSize(
-			desc.m_Height,
-			level);
-		EncodeChainLevel(chain[int32(level)], isSRGB, levelBytes);
-		uint8* pOut = context.m_Texture.m_Payload.Base() + int32(offset);
-		if (format == TextureFileFormat_t::ARGB8)
-		{
-			WriteArgbLevel(levelBytes, pOut);
-		}
-		else
-		{
-			WriteBlockLevel(
-				levelBytes,
-				levelWidth,
-				levelHeight,
-				format,
-				pOut);
-		}
-		offset += CTextureLayout::GetTextureLevelByteSize(
-			desc.m_Format,
-			desc.m_Width,
-			desc.m_Height,
-			level);
-	}
-
-	return true;
 }
 
 static bool ResolveImageFormat(
@@ -543,14 +297,24 @@ static bool BuildImageTexture(
 	TextureDesc_t desc;
 	context.m_Texture.GetDesc(desc);
 
-	CUtlVector<Level_t> chain;
-	BuildChain(pixels, uint32(width), uint32(height), options.m_IsSRGB, chain);
+	CUtlVector<TextureLevel_t> chain;
+	CTextureEncoder::BuildChain(
+		pixels,
+		uint32(width),
+		uint32(height),
+		options.m_IsSRGB,
+		chain);
 	if (options.m_AlphaCoverage != 0.0f)
 	{
 		ApplyAlphaCoverage(chain, options.m_AlphaCoverage);
 	}
 
-	return BuildImagePayload(chain, desc, format, options.m_IsSRGB, context);
+	return CTextureEncoder::BuildPayload(
+		chain,
+		desc,
+		format,
+		options.m_IsSRGB,
+		context.m_Texture.m_Payload);
 }
 
 static bool BuildEquirectTexture(
@@ -653,8 +417,8 @@ static bool BuildEquirectTexture(
 	CUtlVector<uint8> levelBytes;
 	for (uint32 face = 0; face < 6; face++)
 	{
-		CUtlVector<Level_t> chain;
-		BuildChain(
+		CUtlVector<TextureLevel_t> chain;
+		CTextureEncoder::BuildChain(
 			faces[int32(face)],
 			faceSize,
 			faceSize,
@@ -669,16 +433,19 @@ static bool BuildEquirectTexture(
 			const uint32 levelHeight = CTextureLayout::GetMipLevelSize(
 				faceSize,
 				level);
-			EncodeChainLevel(chain[int32(level)], options.m_IsSRGB, levelBytes);
+			CTextureEncoder::EncodeChainLevel(
+				chain[int32(level)],
+				options.m_IsSRGB,
+				levelBytes);
 			uint8* pOut = context.m_Texture.m_Payload.Base() +
 				int32(face * faceStride + levelOffset);
 			if (format == TextureFileFormat_t::ARGB8)
 			{
-				WriteArgbLevel(levelBytes, pOut);
+				CTextureEncoder::WriteArgbLevel(levelBytes, pOut);
 			}
 			else
 			{
-				WriteBlockLevel(
+				CTextureEncoder::WriteBlockLevel(
 					levelBytes,
 					levelWidth,
 					levelHeight,

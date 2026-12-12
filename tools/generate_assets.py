@@ -172,6 +172,7 @@ class GenerateAssets:
             self._project_root / "thirdparty" / "mathsfury" / "Maths.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Matrix4.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Vector4.cpp",
+            self._common_dir / "TextureEncode.cpp",
             *self._get_support_sources(),
         ]
 
@@ -182,6 +183,7 @@ class GenerateAssets:
             self._texture_dir / "TextureData.h",
             self._texture_dir / "TextureSerializer.h",
             self._texture_dir / "ColorSpace.h",
+            self._common_dir / "TextureEncode.h",
             self._ibl_dir / "EnvironmentFaces.h",
             self._ibl_dir / "Cubemap.h",
             self._project_root / "thirdparty" / "mathsfury" / "Vector3.h",
