@@ -60,7 +60,14 @@ VertexOutput_t main(
     float3 position : POSITION,
     float2 texCoord : TEXCOORD0,
     float3 normal : NORMAL,
-    float4 color : COLOR0,
+    float4 color : COLOR0
+#ifdef CF_INSTANCED
+    ,
+    float4 instanceRow0 : TEXCOORD2,
+    float4 instanceRow1 : TEXCOORD3,
+    float4 instanceRow2 : TEXCOORD4
+#endif // CF_INSTANCED
+    ,
 
     uniform float4x4 g_Model,
 
@@ -69,6 +76,27 @@ VertexOutput_t main(
 {
     VertexOutput_t output;
 
+#ifdef CF_INSTANCED
+    float4 localPos = float4(position, 1.0);
+    float3 instanceOrigin = float3(
+        instanceRow0.w,
+        instanceRow1.w,
+        instanceRow2.w);
+    float3 worldPos = float3(
+        dot(instanceRow0, localPos),
+        dot(instanceRow1, localPos),
+        dot(instanceRow2, localPos));
+    float3 worldNormal = normalize(float3(
+        dot(instanceRow0.xyz, normal),
+        dot(instanceRow1.xyz, normal),
+        dot(instanceRow2.xyz, normal)));
+    worldPos += ApplyWind(
+        worldPos,
+        worldNormal,
+        color.a,
+        Wind,
+        instanceOrigin);
+#else // CF_INSTANCED
     float3 worldPos = mul(g_Model, float4(position, 1.0)).xyz;
     float3 worldNormal = normalize(mul((float3x3)g_Model, normal));
     worldPos += ApplyWind(
@@ -77,6 +105,7 @@ VertexOutput_t main(
         color.a,
         Wind,
         g_Model);
+#endif // CF_INSTANCED
     output.position = mul(g_LightSpaceMatrix, float4(worldPos, 1.0));
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = texCoord;

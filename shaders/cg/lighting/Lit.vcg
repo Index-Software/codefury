@@ -111,12 +111,42 @@ VertexOutput_t main(
     ,
     float4 tangent : TEXCOORD1
 #endif // CF_LIT_NORMAL_MAP
+#ifdef CF_INSTANCED
+    ,
+    float4 instanceRow0 : TEXCOORD2,
+    float4 instanceRow1 : TEXCOORD3,
+    float4 instanceRow2 : TEXCOORD4
+#endif // CF_INSTANCED
     ,
     uniform float4x4 g_MVP,
     uniform float4x4 g_Model,
     uniform float Wind)
 {
     VertexOutput_t output;
+#ifdef CF_INSTANCED
+    float4 localPos = float4(position, 1.0);
+    float3 instanceOrigin = float3(
+        instanceRow0.w,
+        instanceRow1.w,
+        instanceRow2.w);
+    float3 worldPosXYZ = float3(
+        dot(instanceRow0, localPos),
+        dot(instanceRow1, localPos),
+        dot(instanceRow2, localPos));
+    output.normal = normalize(float3(
+        dot(instanceRow0.xyz, normal),
+        dot(instanceRow1.xyz, normal),
+        dot(instanceRow2.xyz, normal)));
+    float3 windOffset = ApplyWind(
+        worldPosXYZ,
+        output.normal,
+        color.a,
+        Wind,
+        instanceOrigin);
+    worldPosXYZ += windOffset;
+    output.position = mul(g_MVP, float4(worldPosXYZ, 1.0));
+    float4 worldPos = float4(worldPosXYZ, 1.0);
+#else // CF_INSTANCED
     float4 worldPos = mul(g_Model, float4(position, 1.0));
     output.normal = normalize(mul((float3x3)g_Model, normal));
     float3 windOffset = ApplyWind(
@@ -129,15 +159,25 @@ VertexOutput_t main(
     output.position = mul(
         g_MVP,
         float4(position + WindToModelOffset(windOffset, g_Model), 1.0));
+#endif // CF_INSTANCED
     output.worldPos = worldPos.xyz;
     output.color = color.rgb;
 #ifdef CF_LIT_TEXTURED
     output.texCoord = texCoord;
 #endif // CF_LIT_TEXTURED
 #ifdef CF_LIT_NORMAL_MAP
+#ifdef CF_INSTANCED
+    output.tangent = float4(
+        float3(
+            dot(instanceRow0.xyz, tangent.xyz),
+            dot(instanceRow1.xyz, tangent.xyz),
+            dot(instanceRow2.xyz, tangent.xyz)),
+        tangent.w);
+#else // CF_INSTANCED
     output.tangent = float4(
         mul((float3x3)g_Model, tangent.xyz),
         tangent.w);
+#endif // CF_INSTANCED
 #endif // CF_LIT_NORMAL_MAP
 #ifndef LIT_PASS_ADD
     output.shadowPos = GetDirectionalShadowPos(

@@ -39,6 +39,11 @@ struct VertexInput_t
     [vk::location(1)] float3 normal : NORMAL;
     [vk::location(2)] float2 texCoord : TEXCOORD0;
     [vk::location(3)] float4 color : COLOR0;
+#ifdef CF_INSTANCED
+    [vk::location(5)] float4 instanceRow0 : TEXCOORD2;
+    [vk::location(6)] float4 instanceRow1 : TEXCOORD3;
+    [vk::location(7)] float4 instanceRow2 : TEXCOORD4;
+#endif // CF_INSTANCED
 #endif // CF_TERRAIN
 };
 
@@ -74,6 +79,30 @@ VertexOutput_t vertMain(VertexInput_t input)
     float4 worldPos = mul(float4(localPosition, 1.0), g_Model);
     output.position = mul(worldPos, g_LightSpaceMatrix);
 #else // CF_TERRAIN
+#ifdef CF_INSTANCED
+    float4 localPos = float4(input.position, 1.0);
+    float3 instanceOrigin = float3(
+        input.instanceRow0.w,
+        input.instanceRow1.w,
+        input.instanceRow2.w);
+    float3 worldPos = float3(
+        dot(input.instanceRow0, localPos),
+        dot(input.instanceRow1, localPos),
+        dot(input.instanceRow2, localPos));
+    if (Wind != 0.0)
+    {
+        float3 worldNormal = normalize(float3(
+            dot(input.instanceRow0.xyz, input.normal),
+            dot(input.instanceRow1.xyz, input.normal),
+            dot(input.instanceRow2.xyz, input.normal)));
+        worldPos += ApplyWind(
+            worldPos,
+            worldNormal,
+            input.color.a,
+            Wind,
+            instanceOrigin);
+    }
+#else // CF_INSTANCED
     float3 worldPos = mul(float4(input.position, 1.0), g_Model).xyz;
     if (Wind != 0.0)
     {
@@ -85,6 +114,7 @@ VertexOutput_t vertMain(VertexInput_t input)
             Wind,
             g_Model);
     }
+#endif // CF_INSTANCED
     output.position = mul(float4(worldPos, 1.0), g_LightSpaceMatrix);
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = input.texCoord;

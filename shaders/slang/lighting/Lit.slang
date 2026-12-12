@@ -67,6 +67,11 @@ struct VertexInput_t
 #ifdef CF_LIT_NORMAL_MAP
     [vk::location(4)] float4 tangent : TEXCOORD1;
 #endif // CF_LIT_NORMAL_MAP
+#ifdef CF_INSTANCED
+    [vk::location(5)] float4 instanceRow0 : TEXCOORD2;
+    [vk::location(6)] float4 instanceRow1 : TEXCOORD3;
+    [vk::location(7)] float4 instanceRow2 : TEXCOORD4;
+#endif // CF_INSTANCED
 #endif // CF_TERRAIN
 };
 
@@ -133,6 +138,33 @@ VertexOutput_t vertMain(VertexInput_t input)
 #endif // CF_TERRAIN_NEAR
     output.position = mul(float4(localPosition, 1.0), g_MVP);
 #else // CF_TERRAIN
+#ifdef CF_INSTANCED
+    float4 localPos = float4(input.position, 1.0);
+    float3 instanceOrigin = float3(
+        input.instanceRow0.w,
+        input.instanceRow1.w,
+        input.instanceRow2.w);
+    float3 worldPosXYZ = float3(
+        dot(input.instanceRow0, localPos),
+        dot(input.instanceRow1, localPos),
+        dot(input.instanceRow2, localPos));
+    float3 worldNormal = normalize(float3(
+        dot(input.instanceRow0.xyz, input.normal),
+        dot(input.instanceRow1.xyz, input.normal),
+        dot(input.instanceRow2.xyz, input.normal)));
+    float4 clipPos = mul(float4(worldPosXYZ, 1.0), g_MVP);
+    if (Wind != 0.0)
+    {
+        worldPosXYZ += ApplyWind(
+            worldPosXYZ,
+            worldNormal,
+            input.color.a,
+            Wind,
+            instanceOrigin);
+        clipPos = mul(float4(worldPosXYZ, 1.0), g_MVP);
+    }
+    float4 worldPos = float4(worldPosXYZ, 1.0);
+#else // CF_INSTANCED
     float4 worldPos = mul(float4(input.position, 1.0), g_Model);
     float3 worldNormal = normalize(mul(input.normal, (float3x3)g_Model));
     float4 clipPos = mul(float4(input.position, 1.0), g_MVP);
@@ -151,6 +183,7 @@ VertexOutput_t vertMain(VertexInput_t input)
                 1.0),
             g_MVP);
     }
+#endif // CF_INSTANCED
     output.worldPos = worldPos.xyz;
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
     output.normal = worldNormal;
@@ -159,9 +192,18 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.texCoord = input.texCoord;
 #endif // CF_LIT_TEXTURED
 #ifdef CF_LIT_NORMAL_MAP
+#ifdef CF_INSTANCED
+    output.tangent = float4(
+        float3(
+            dot(input.instanceRow0.xyz, input.tangent.xyz),
+            dot(input.instanceRow1.xyz, input.tangent.xyz),
+            dot(input.instanceRow2.xyz, input.tangent.xyz)),
+        input.tangent.w);
+#else // CF_INSTANCED
     output.tangent = float4(
         mul(input.tangent.xyz, (float3x3)g_Model),
         input.tangent.w);
+#endif // CF_INSTANCED
 #endif // CF_LIT_NORMAL_MAP
     output.position = clipPos;
 #endif // CF_TERRAIN

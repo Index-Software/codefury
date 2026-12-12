@@ -39,6 +39,34 @@ float3 ApplyWind(
         flutter * worldNormal);
 }
 
+#ifdef CF_INSTANCED
+float3 ApplyWind(
+    float3 worldPos,
+    float3 worldNormal,
+    float weight,
+    float wind,
+    float3 origin)
+{
+    float2 windDir = g_Wind.xy;
+    float t = g_Time.x * g_Wind.w;
+    float amplitude = wind * g_Wind.z * weight;
+    float2 originXZ = origin.xz + g_CameraWorldXZ;
+    float objPhase = dot(originXZ, windDir) * (6.2831853 / 32.0);
+    float bend = 0.6 + 0.4 * sin(t * 1.1 + objPhase);
+    float2 vertexXZ = worldPos.xz + g_CameraWorldXZ;
+    float flutter = 0.12 * sin(
+        t * 4.3 +
+        dot(
+            vertexXZ,
+            float2(6.2831853 / 4.0, 6.2831853 / 4.0)) +
+        objPhase);
+
+    return amplitude * (
+        bend * float3(windDir.x, 0.0, windDir.y) +
+        flutter * worldNormal);
+}
+#endif // CF_INSTANCED
+
 float3 WindToModelOffset(float3 worldOffset, float4x4 model)
 {
     float3 axisX = float3(model[0].x, model[1].x, model[2].x);

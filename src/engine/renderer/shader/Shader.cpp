@@ -14,6 +14,8 @@ CShader::CShader(IRenderer* pRenderer)
 	: m_pRenderer(pRenderer)
 	, m_hProgram(0)
 	, m_hAddPassProgram(0)
+	, m_hInstancedProgram(0)
+	, m_hInstancedAddPassProgram(0)
 	, m_Type(ShaderType_t::Default)
 {
 }
@@ -47,6 +49,33 @@ bool CShader::CreateFromSource(const char* pName)
 			Warning(
 				"[CShader] Failed to create add pass variant %s\n",
 				addPassName.Get());
+		}
+	}
+
+	CFixedString instancedName = m_Name + CFixedString("Instanced");
+	m_hInstancedProgram = 0;
+	if (m_pRenderer->HasShaderProgram(instancedName))
+	{
+		m_hInstancedProgram = m_pRenderer->CreateShaderProgram(instancedName);
+		if (!m_hInstancedProgram)
+		{
+			Warning(
+				"[CShader] Failed to create instanced variant %s\n",
+				instancedName.Get());
+		}
+	}
+
+	CFixedString instancedAddPassName = m_Name + CFixedString("InstancedAdd");
+	m_hInstancedAddPassProgram = 0;
+	if (m_pRenderer->HasShaderProgram(instancedAddPassName))
+	{
+		m_hInstancedAddPassProgram =
+			m_pRenderer->CreateShaderProgram(instancedAddPassName);
+		if (!m_hInstancedAddPassProgram)
+		{
+			Warning(
+				"[CShader] Failed to create instanced add pass variant %s\n",
+				instancedAddPassName.Get());
 		}
 	}
 

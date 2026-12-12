@@ -57,6 +57,16 @@ public:
 		return m_hAddPassProgram ? m_hAddPassProgram : m_hProgram;
 	}
 
+	ShaderProgramHandle GetInstancedHandle() const
+	{
+		return m_hInstancedProgram;
+	}
+
+	ShaderProgramHandle GetInstancedAddPassHandle() const
+	{
+		return m_hInstancedAddPassProgram;
+	}
+
 	const char* GetName() const WREN_BIND("getName")
 	{
 		return m_Name.Get();
@@ -79,6 +89,8 @@ private:
 	IRenderer* m_pRenderer;
 	ShaderProgramHandle m_hProgram;
 	ShaderProgramHandle m_hAddPassProgram;
+	ShaderProgramHandle m_hInstancedProgram;
+	ShaderProgramHandle m_hInstancedAddPassProgram;
 	ShaderType_t::Enum m_Type;
 };
 
