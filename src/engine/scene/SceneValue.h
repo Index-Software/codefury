@@ -32,14 +32,14 @@ struct SceneValueElement_t
 {
 	CFixedString m_String;
 	SceneValueType_t::Enum m_Type;
-	float32 m_Float;
+	float64 m_Float;
 	int32 m_Int;
 	bool m_Bool;
 
 	SceneValueElement_t() :
 		m_String(),
 		m_Type(SceneValueType_t::Null),
-		m_Float(0.0f),
+		m_Float(0.0),
 		m_Int(0),
 		m_Bool(false)
 	{

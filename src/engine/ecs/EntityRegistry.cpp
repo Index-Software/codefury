@@ -62,7 +62,7 @@ CEntity CEntityRegistry::CreateEntity(const char* pName)
 
 CEntity CEntityRegistry::CreateEntity(
 	const char* pName,
-	const CVector3& position,
+	const CVector3d& position,
 	const CVector3& rotation,
 	const CVector3& scale)
 {
@@ -337,7 +337,26 @@ const CUtlVector<uint32>* CEntityRegistry::GetChildren(uint32 hID) const
 		: CF_NULL;
 }
 
-CMatrix4 CEntityRegistry::GetWorldMatrix(uint32 hID) const
+static CVector3d TransformVector(
+	const CMatrix4& basis,
+	const CVector3d& value)
+{
+	return CVector3d(
+		float64(basis.m_Data[0]) * value.m_X +
+			float64(basis.m_Data[4]) * value.m_Y +
+			float64(basis.m_Data[8]) * value.m_Z,
+		float64(basis.m_Data[1]) * value.m_X +
+			float64(basis.m_Data[5]) * value.m_Y +
+			float64(basis.m_Data[9]) * value.m_Z,
+		float64(basis.m_Data[2]) * value.m_X +
+			float64(basis.m_Data[6]) * value.m_Y +
+			float64(basis.m_Data[10]) * value.m_Z);
+}
+
+void CEntityRegistry::ComputeWorldState(
+	uint32 hID,
+	CMatrix4& outBasis,
+	CVector3d& outPosition) const
 {
 	m_AncestorScratch.RemoveAll();
 
@@ -350,7 +369,8 @@ CMatrix4 CEntityRegistry::GetWorldMatrix(uint32 hID) const
 		hCurrentID = GetParent(hCurrentID);
 	}
 
-	CMatrix4 result;
+	outBasis = CMatrix4(1.0f);
+	outPosition = CVector3d(0.0, 0.0, 0.0);
 	for (int32 i = m_AncestorScratch.Count() - 1; i >= 0; i--)
 	{
 		const CEntityComponent* pComponent = GetComponentByType(
@@ -358,14 +378,27 @@ CMatrix4 CEntityRegistry::GetWorldMatrix(uint32 hID) const
 			"CTransform");
 		if (pComponent)
 		{
-			result = result *
-				static_cast<const CTransform*>(pComponent)->GetMatrix();
+			const CTransform* pTransform =
+				static_cast<const CTransform*>(pComponent);
+			outPosition = outPosition +
+				TransformVector(outBasis, pTransform->m_Position);
+			outBasis = outBasis * pTransform->GetBasisMatrix();
 		}
 	}
 
 	m_AncestorScratch.RemoveAll();
+}
 
-	return result;
+CMatrix4 CEntityRegistry::GetWorldMatrix(uint32 hID) const
+{
+	CMatrix4 basis;
+	CVector3d position;
+	ComputeWorldState(hID, basis, position);
+	basis.m_Data[12] = float32(position.m_X);
+	basis.m_Data[13] = float32(position.m_Y);
+	basis.m_Data[14] = float32(position.m_Z);
+
+	return basis;
 }
 
 void CEntityRegistry::UpdateWorldMatrices(const CUtlVector<uint32>& entities)
@@ -388,7 +421,8 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 	m_WorldChain.RemoveAll();
 	m_WorldChainTransforms.RemoveAll();
 
-	CMatrix4 parentWorld;
+	CMatrix4 parentBasis(1.0f);
+	CVector3d parentPosition(0.0, 0.0, 0.0);
 	uint32 parentStamp = 0;
 	uint32 stampedAncestorID = 0;
 	uint32 hCurrentID = hID;
@@ -400,7 +434,8 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 		CTransform* pTransform = GetTransformComponent(hCurrentID);
 		if (pTransform && pTransform->m_WorldFrame == m_WorldFrameCounter)
 		{
-			parentWorld = pTransform->m_WorldMatrix;
+			parentBasis = pTransform->m_WorldBasis;
+			parentPosition = pTransform->m_WorldPosition;
 			parentStamp = pTransform->m_RecomputeStamp;
 			stampedAncestorID = hCurrentID;
 
@@ -432,14 +467,17 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 		if (isClean)
 		{
 			pTransform->m_WorldFrame = m_WorldFrameCounter;
-			parentWorld = pTransform->m_WorldMatrix;
+			parentBasis = pTransform->m_WorldBasis;
+			parentPosition = pTransform->m_WorldPosition;
 			parentStamp = pTransform->m_RecomputeStamp;
 
 			continue;
 		}
 
-		CMatrix4 worldMatrix = parentWorld * pTransform->GetMatrix();
-		pTransform->SetWorldMatrix(worldMatrix);
+		CMatrix4 worldBasis = parentBasis * pTransform->GetBasisMatrix();
+		CVector3d worldPosition = parentPosition +
+			TransformVector(parentBasis, pTransform->m_Position);
+		pTransform->SetWorldState(worldBasis, worldPosition);
 		pTransform->m_WorldFrame = m_WorldFrameCounter;
 		pTransform->m_CachedPosition = pTransform->m_Position;
 		pTransform->m_CachedRotation = pTransform->m_Rotation;
@@ -447,7 +485,8 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 		pTransform->m_ConsumedParentID = parentID;
 		pTransform->m_ConsumedParentStamp = parentStamp;
 		pTransform->m_RecomputeStamp = AllocateRecomputeStamp();
-		parentWorld = worldMatrix;
+		parentBasis = worldBasis;
+		parentPosition = worldPosition;
 		parentStamp = pTransform->m_RecomputeStamp;
 	}
 
@@ -455,14 +494,13 @@ void CEntityRegistry::UpdateWorldMatrix(uint32 hID)
 	m_WorldChainTransforms.RemoveAll();
 }
 
-CVector3 CEntityRegistry::GetWorldPosition(uint32 hID) const
+CVector3d CEntityRegistry::GetWorldPosition(uint32 hID) const
 {
-	CMatrix4 worldMatrix = GetWorldMatrix(hID);
+	CMatrix4 basis;
+	CVector3d position;
+	ComputeWorldState(hID, basis, position);
 
-	return CVector3(
-		worldMatrix.m_Data[12],
-		worldMatrix.m_Data[13],
-		worldMatrix.m_Data[14]);
+	return position;
 }
 
 CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)

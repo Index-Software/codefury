@@ -50,6 +50,7 @@ static IRenderPass* CreatePass(const char* pName)
 }
 
 CRenderQueueManager::CRenderQueueManager() :
+	m_RenderOrigin(0.0, 0.0, 0.0),
 	m_pRenderer(CF_NULL),
 	m_HasWarnedPointShadows(false)
 {
@@ -165,6 +166,11 @@ void CRenderQueueManager::SortQueues()
 	}
 }
 
+void CRenderQueueManager::SetRenderOrigin(const CVector3d& origin)
+{
+	m_RenderOrigin = origin;
+}
+
 void CRenderQueueManager::SetLightContext(const LightContext_t& lights)
 {
 	m_LightContext = lights;
@@ -198,6 +204,11 @@ void CRenderQueueManager::Render(
 	const CCamera* pCamera)
 {
 	CTexture::UpdateAnisoLevels();
+
+	if (pCamera)
+	{
+		SetRenderOrigin(pCamera->GetWorldPosition());
+	}
 
 	m_ConstantBuffers.UpdateCamera(renderer, pCamera);
 
@@ -352,7 +363,9 @@ void CRenderQueueManager::UpdateGlobalBuffers(
 {
 	float32 shadowMapResolution = float32(m_ShadowResources.GetMainSize());
 
-	const float32 cameraY = pCamera ? pCamera->GetPosition().m_Y : 0.0f;
+	const float32 cameraY = pCamera
+		? float32(pCamera->GetWorldPosition().m_Y)
+		: 0.0f;
 	m_ConstantBuffers.UpdateScene(
 		*m_pRenderer,
 		lightSpaceMatrix,

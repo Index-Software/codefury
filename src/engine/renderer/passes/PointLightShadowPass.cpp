@@ -35,7 +35,7 @@ static bool IsShadowCasterQueue(int32 queueID)
 }
 
 CPointLightShadowPass::CPointLightShadowPass() :
-	m_LightPos(0.0f, 0.0f, 0.0f),
+	m_LightPos(0.0, 0.0, 0.0),
 	m_hRenderTarget(0),
 	m_RedrawFrames(0),
 	m_IsCached(false)
@@ -59,7 +59,7 @@ void CPointLightShadowPass::Render(
 
 	const Light_t& pointLight =
 		context.m_pLightContext->m_Lights[context.m_CurrentLightIndex];
-	CVector3 lightPos = pointLight.m_Position;
+	const CVector3d& lightPos = pointLight.m_WorldPosition;
 	const Viewport_t originalViewport = context.m_pRenderer->GetViewport();
 
 	const bool isEnabled = CShadowResources::IsEnabled();
@@ -127,8 +127,8 @@ void CPointLightShadowPass::Render(
 	for (int32 face = 0; face < 6; face++)
 	{
 		CMatrix4 lightView = CMaths::LookAt(
-			lightPos,
-			lightPos + targets[face],
+			CVector3(0.0f, 0.0f, 0.0f),
+			targets[face],
 			ups[face]);
 		CMatrix4 faceLightSpaceMatrix = lightProj * lightView;
 
@@ -193,6 +193,7 @@ void CPointLightShadowPass::Render(
 					*context.m_pRenderer,
 					*context.m_pConstantBuffers,
 					faceLightSpaceMatrix,
+					lightPos,
 					context.m_pShadowResources->GetCastMaterialFor(
 						pMaterial));
 			}
@@ -204,7 +205,7 @@ void CPointLightShadowPass::Render(
 
 bool CPointLightShadowPass::UpdateCache(
 	const RenderPassContext_t& context,
-	const CVector3& lightPos)
+	const CVector3d& lightPos)
 {
 	bool hasChanged = !m_IsCached ||
 		m_hRenderTarget != context.m_pShadowResources->GetPointRenderTarget() ||
@@ -226,9 +227,18 @@ bool CPointLightShadowPass::UpdateCache(
 		for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
 		{
 			const RenderItem_t& renderItem = queueEntry.m_Items[j];
-			CMatrix4 model = renderItem.m_pTransform
-				? renderItem.m_pTransform->GetWorldMatrix()
-				: CMatrix4(1.0f);
+			CMatrix4 model(1.0f);
+			if (renderItem.m_pTransform)
+			{
+				model = renderItem.m_pTransform->GetRelativeWorldMatrix(
+					lightPos);
+			}
+			else
+			{
+				model.m_Data[12] = float32(-lightPos.m_X);
+				model.m_Data[13] = float32(-lightPos.m_Y);
+				model.m_Data[14] = float32(-lightPos.m_Z);
+			}
 
 			if (casterCount == m_Casters.Count())
 			{

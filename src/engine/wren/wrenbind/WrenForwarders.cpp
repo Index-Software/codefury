@@ -15,6 +15,8 @@ extern "C" {
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Transform.h"
+#include "input/controllers/FreeCamera.h"
+#include "renderer/Skybox.h"
 #include "renderer/Renderer.h"
 #include "renderer/RenderQueue.h"
 #include "Maths.h"
@@ -50,7 +52,7 @@ void WrenFwd_CEntityRegistry_CreateEntity2(WrenVM* pVM)
 		static_cast<double>(
 			CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(
 				wrenGetSlotString(pVM, 1),
-				CWrenBindArg<CVector3>::Get(pVM, 2)).GetID()));
+				CWrenBindArg<CVector3d>::Get(pVM, 2)).GetID()));
 }
 
 void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM)
@@ -61,15 +63,58 @@ void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM)
 		static_cast<double>(
 			CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(
 				wrenGetSlotString(pVM, 1),
-				CWrenBindArg<CVector3>::Get(pVM, 2),
+				CWrenBindArg<CVector3d>::Get(pVM, 2),
 				CWrenBindArg<CVector3>::Get(pVM, 3)).GetID()));
+}
+
+void WrenFwd_CEntityRegistry_CreateEntity4(WrenVM* pVM)
+{
+	wrenSetSlotDouble(
+		pVM,
+		0,
+		static_cast<double>(
+			CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(
+				wrenGetSlotString(pVM, 1),
+				CWrenBindArg<CVector3d>::Get(pVM, 2),
+				CWrenBindArg<CVector3>::Get(pVM, 3),
+				CWrenBindArg<CVector3>::Get(pVM, 4)).GetID()));
+}
+
+void WrenFwd_CTransform_SetPosition(WrenVM* pVM)
+{
+	CTransform* pTransform = static_cast<CTransform*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	pTransform->SetPosition(CWrenBindArg<CVector3d>::Get(pVM, 1));
+}
+
+void WrenFwd_CFreeCamera_SetPosition(WrenVM* pVM)
+{
+	CFreeCamera* pFreeCamera = static_cast<CFreeCamera*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	pFreeCamera->SetPosition(CWrenBindArg<CVector3d>::Get(pVM, 1));
+}
+
+void WrenFwd_CSkybox_SetPosition(WrenVM* pVM)
+{
+	CSkybox* pSkybox = static_cast<CSkybox*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	pSkybox->SetPosition(CWrenBindArg<CVector3d>::Get(pVM, 1));
 }
 
 void WrenFwd_CTransform_LookAt(WrenVM* pVM)
 {
 	CTransform* pTransform = static_cast<CTransform*>(HandleToPtr(
 		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
-	pTransform->LookAt(CWrenBindArg<CVector3>::Get(pVM, 1));
+	pTransform->LookAt(CWrenBindArg<CVector3d>::Get(pVM, 1));
+}
+
+void WrenFwd_CTransform_LookAt2(WrenVM* pVM)
+{
+	CTransform* pTransform = static_cast<CTransform*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	pTransform->LookAt(
+		CWrenBindArg<CVector3d>::Get(pVM, 1),
+		CWrenBindArg<CVector3>::Get(pVM, 2));
 }
 
 void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM)

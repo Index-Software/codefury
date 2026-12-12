@@ -88,6 +88,7 @@ class GenerateAssets:
             *sorted(self._mdlgen_dir.glob("*.cpp")),
             self._model_dir / "ModelSerializer.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Vector3.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3d.cpp",
             *self._get_support_sources(),
             *sorted(self._meshoptimizer_dir.glob("*.cpp")),
         ]
@@ -100,6 +101,7 @@ class GenerateAssets:
             *sorted(self._meshoptimizer_dir.glob("*.h")),
             self._project_root / "thirdparty" / "cgltf" / "cgltf.h",
             self._project_root / "thirdparty" / "mathsfury" / "Vector3.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3d.h",
             *self._get_support_inputs(),
         ]
 
@@ -166,6 +168,7 @@ class GenerateAssets:
             self._ibl_dir / "EnvironmentFaces.cpp",
             self._ibl_dir / "Cubemap.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Vector3.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3d.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Maths.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Matrix4.cpp",
             self._project_root / "thirdparty" / "mathsfury" / "Vector4.cpp",
@@ -182,6 +185,7 @@ class GenerateAssets:
             self._ibl_dir / "EnvironmentFaces.h",
             self._ibl_dir / "Cubemap.h",
             self._project_root / "thirdparty" / "mathsfury" / "Vector3.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3d.h",
             self._project_root / "thirdparty" / "mathsfury" / "Vector4.h",
             self._project_root / "thirdparty" / "mathsfury" / "Matrix4.h",
             self._project_root / "thirdparty" / "mathsfury" / "Maths.h",

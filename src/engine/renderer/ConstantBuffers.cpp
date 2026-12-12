@@ -34,6 +34,7 @@ static CConfigVar s_rSpecularAA(
 
 static const float32 s_SpecularAAVariance = 0.15f;
 static const float32 s_SpecularAAThreshold = 0.2f;
+static const float64 s_CameraWorldWrap = 1024.0;
 
 CConstantBuffers::CConstantBuffers() :
 	m_hSceneUniformLayout(0),
@@ -162,7 +163,7 @@ void CConstantBuffers::UpdateScene(
 	sceneData.m_FogParams = CVector4(
 		fogEnabled ? fog.m_Density * fogHeightFactor : 0.0f,
 		fog.m_HeightFalloff,
-		0.0f,
+		cameraY,
 		fog.m_StartDistance);
 
 	renderer.UpdateBuffer(
@@ -306,7 +307,7 @@ void CConstantBuffers::UpdateCamera(IRenderer& renderer, const CCamera* pCamera)
 		return;
 	}
 
-	CVector3 pos = pCamera->GetPosition();
+	const CVector3d worldPos = pCamera->GetWorldPosition();
 	CVector3 forward = pCamera->GetForward();
 	CVector3 right = pCamera->GetRight();
 	CVector3 up = pCamera->GetUp();
@@ -316,7 +317,7 @@ void CConstantBuffers::UpdateCamera(IRenderer& renderer, const CCamera* pCamera)
 
 	CfCamera_t cameraData;
 
-	cameraData.m_Pos = CVector4(pos.m_X, pos.m_Y, pos.m_Z, 1.0f);
+	cameraData.m_Pos = CVector4(0.0f, 0.0f, 0.0f, 1.0f);
 	cameraData.m_Right = CVector4(right.m_X, right.m_Y, right.m_Z, 0.0f);
 	cameraData.m_Up = CVector4(up.m_X, up.m_Y, up.m_Z, 0.0f);
 	cameraData.m_Forward = CVector4(
@@ -326,8 +327,8 @@ void CConstantBuffers::UpdateCamera(IRenderer& renderer, const CCamera* pCamera)
 		0.0f);
 	cameraData.m_TanHalfFOV = tanHalfFOV;
 	cameraData.m_AspectRatio = aspect;
-	cameraData.m_Padding[0] = 0.0f;
-	cameraData.m_Padding[1] = 0.0f;
+	cameraData.m_WorldXZ[0] = float32(fmod(worldPos.m_X, s_CameraWorldWrap));
+	cameraData.m_WorldXZ[1] = float32(fmod(worldPos.m_Z, s_CameraWorldWrap));
 	cameraData.m_Clip = CVector4(
 		pCamera->GetNearPlane(),
 		pCamera->GetFarPlane(),

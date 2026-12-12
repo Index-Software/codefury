@@ -60,7 +60,7 @@ struct CfCamera_t
 	CVector4 m_Forward;
 	float32 m_TanHalfFOV;
 	float32 m_AspectRatio;
-	float32 m_Padding[2];
+	float32 m_WorldXZ[2];
 	CVector4 m_Clip;
 }; // 96 bytes
 
@@ -161,6 +161,7 @@ public:
 		layout.m_UniformNames.AddToTail("g_CameraForward");
 		layout.m_UniformNames.AddToTail("g_TanHalfFOV");
 		layout.m_UniformNames.AddToTail("g_AspectRatio");
+		layout.m_UniformNames.AddToTail("g_CameraWorldXZ");
 		layout.m_UniformNames.AddToTail("g_CameraClip");
 		layout.m_UniformOffsets.AddToTail(0);
 		layout.m_UniformOffsets.AddToTail(16);
@@ -168,6 +169,7 @@ public:
 		layout.m_UniformOffsets.AddToTail(48);
 		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(68);
+		layout.m_UniformOffsets.AddToTail(72);
 		layout.m_UniformOffsets.AddToTail(80);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
@@ -175,6 +177,7 @@ public:
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(4);
 		layout.m_UniformSizes.AddToTail(4);
+		layout.m_UniformSizes.AddToTail(8);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_Binding = CF_BINDING_CAMERA;
 		layout.m_Size = sizeof(CfCamera_t);

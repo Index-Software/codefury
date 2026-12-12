@@ -16,31 +16,38 @@
 static const float32 s_FallbackShadowHalfSize = 100.0f;
 static const float32 s_MinShadowDepthRange = 0.01f;
 
-static float32 SnapToTexel(float32 value, float32 texelSize)
+static float64 SnapToTexel(float64 value, float64 texelSize)
 {
-	return CMaths::Round(value / texelSize) * texelSize;
+	return round(value / texelSize) * texelSize;
 }
 
-static CVector3 SnapToTexelGrid(
-	const CVector3& center,
+static float64 DotD(const CVector3d& a, const CVector3& b)
+{
+	return a.m_X * float64(b.m_X) + a.m_Y * float64(b.m_Y) +
+		a.m_Z * float64(b.m_Z);
+}
+
+static CVector3d SnapToTexelGrid(
+	const CVector3d& center,
 	const CVector3& direction,
 	const CVector3& up,
-	float32 texelSize)
+	float64 texelSize)
 {
 	const CVector3 lightRight = CMaths::Normalise(CMaths::Cross(direction, up));
 	const CVector3 lightUp = CMaths::Cross(lightRight, direction);
-	const float32 centerX = CMaths::Dot(center, lightRight);
-	const float32 centerY = CMaths::Dot(center, lightUp);
+	const float64 centerX = DotD(center, lightRight);
+	const float64 centerY = DotD(center, lightUp);
 
 	return center +
-		lightRight * (SnapToTexel(centerX, texelSize) - centerX) +
-		lightUp * (SnapToTexel(centerY, texelSize) - centerY);
+		CVector3d(lightRight) * (SnapToTexel(centerX, texelSize) - centerX) +
+		CVector3d(lightUp) * (SnapToTexel(centerY, texelSize) - centerY);
 }
 
 static CMatrix4 BuildLightSpaceMatrix(
 	const Light_t& dirLight,
 	const CCamera* pCamera,
-	float32 shadowMapSize)
+	float32 shadowMapSize,
+	const CVector3d& renderOrigin)
 {
 	CVector3 center = CVector3(0.0f, 0.0f, 0.0f);
 	float32 halfSize = dirLight.m_ShadowOrthoSize;
@@ -51,9 +58,7 @@ static CMatrix4 BuildLightSpaceMatrix(
 	{
 		if (pCamera)
 		{
-			const CVector3 camPos = pCamera->GetPosition();
-			center = camPos + pCamera->GetForward() *
-				dirLight.m_ShadowCenterOffset;
+			center = pCamera->GetForward() * dirLight.m_ShadowCenterOffset;
 		}
 	}
 	else if (pCamera)
@@ -79,11 +84,13 @@ static CMatrix4 BuildLightSpaceMatrix(
 		up = CVector3(0.0f, 0.0f, 1.0f);
 	}
 
-	center = SnapToTexelGrid(
-		center,
+	const CVector3d worldCenter = renderOrigin + CVector3d(center);
+	const CVector3d snappedWorldCenter = SnapToTexelGrid(
+		worldCenter,
 		direction,
 		up,
-		halfSize * 2.0f / shadowMapSize);
+		float64(halfSize * 2.0f / shadowMapSize));
+	center = (snappedWorldCenter - renderOrigin).ToVector3();
 
 	const CMatrix4 lightView = CMaths::LookAt(
 		center - direction * eyeDistance,
@@ -127,7 +134,8 @@ void CMainLightShadowPass::Render(
 		context.m_LightSpaceMatrix = BuildLightSpaceMatrix(
 			dirLight,
 			context.m_pCamera,
-			float32(context.m_pShadowResources->GetMainSize()));
+			float32(context.m_pShadowResources->GetMainSize()),
+			pManager->GetRenderOrigin());
 
 		pManager->UpdateGlobalBuffers(
 			context.m_LightSpaceMatrix,
@@ -179,6 +187,7 @@ void CMainLightShadowPass::Render(
 					*context.m_pRenderer,
 					*context.m_pConstantBuffers,
 					context.m_LightSpaceMatrix,
+					pManager->GetRenderOrigin(),
 					context.m_pShadowResources->GetCastMaterialFor(
 						pMaterial));
 			}

@@ -98,6 +98,7 @@ set(ENGINE_SRCS
 	thirdparty/mathsfury/Maths.cpp
 	thirdparty/mathsfury/Vector2.cpp
 	thirdparty/mathsfury/Vector3.cpp
+	thirdparty/mathsfury/Vector3d.cpp
 	thirdparty/mathsfury/Vector4.cpp
 	thirdparty/mathsfury/Matrix4.cpp
 	thirdparty/mathsfury/Quaternion.cpp
@@ -148,6 +149,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CColor.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector2.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector3.h
+	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector3d.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CMatrix4.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CMaths.h
 	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/IRenderer.h

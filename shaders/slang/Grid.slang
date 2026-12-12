@@ -75,7 +75,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         smoothness = 0.5;
     }
 
-    float2 coord = input.worldPos.xz / s_GridSpacing;
+    float2 coord = (input.worldPos.xz + g_CameraWorldXZ) / s_GridSpacing;
     float2 grid = abs(frac(coord - 0.5) - 0.5) / fwidth(coord);
     float line = 1.0 - min(min(grid.x, grid.y), 1.0);
     float viewDistance = length(input.worldPos.xz - g_CameraPos.xz);

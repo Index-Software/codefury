@@ -35,11 +35,12 @@ public:
 		return "CTransform";
 	}
 
-	CMatrix4 m_WorldMatrix;
-	CVector3 m_Position;
+	CMatrix4 m_WorldBasis;
+	CVector3d m_WorldPosition;
+	CVector3d m_Position;
 	CVector3 m_Rotation;
 	CVector3 m_Scale;
-	CVector3 m_CachedPosition;
+	CVector3d m_CachedPosition;
 	CVector3 m_CachedRotation;
 	CVector3 m_CachedScale;
 	uint32 m_WorldFrame;
@@ -48,7 +49,7 @@ public:
 	uint32 m_ConsumedParentStamp;
 	bool m_HasWorldMatrix;
 
-	CMatrix4 GetMatrix() const WREN_BIND("getMatrix")
+	CMatrix4 GetBasisMatrix() const
 	{
 		CMatrix4 rotX = CMaths::Rotate(
 			CMatrix4(1.0f),
@@ -65,66 +66,98 @@ public:
 
 		CMatrix4 rotationMatrix = rotY * rotX * rotZ;
 
-		return rotationMatrix.ToTransformMatrix(m_Position, m_Scale);
+		return rotationMatrix.ToTransformMatrix(
+			CVector3(0.0f, 0.0f, 0.0f),
+			m_Scale);
+	}
+
+	CMatrix4 GetMatrix() const WREN_BIND("getMatrix")
+	{
+		CMatrix4 matrix = GetBasisMatrix();
+		matrix.m_Data[12] = float32(m_Position.m_X);
+		matrix.m_Data[13] = float32(m_Position.m_Y);
+		matrix.m_Data[14] = float32(m_Position.m_Z);
+
+		return matrix;
 	}
 
 	CMatrix4 GetWorldMatrix() const WREN_BIND("getWorldMatrix")
 	{
-		return m_HasWorldMatrix ? m_WorldMatrix : GetMatrix();
+		CMatrix4 matrix = GetWorldBasis();
+		const CVector3d& position =
+			m_HasWorldMatrix ? m_WorldPosition : m_Position;
+		matrix.m_Data[12] = float32(position.m_X);
+		matrix.m_Data[13] = float32(position.m_Y);
+		matrix.m_Data[14] = float32(position.m_Z);
+
+		return matrix;
 	}
 
-	void SetWorldMatrix(const CMatrix4& matrix)
+	CMatrix4 GetRelativeWorldMatrix(const CVector3d& origin) const
 	{
-		m_WorldMatrix = matrix;
+		CMatrix4 matrix = GetWorldMatrix();
+		const CVector3d relative = GetWorldPosition() - origin;
+		matrix.m_Data[12] = float32(relative.m_X);
+		matrix.m_Data[13] = float32(relative.m_Y);
+		matrix.m_Data[14] = float32(relative.m_Z);
+
+		return matrix;
+	}
+
+	CMatrix4 GetWorldBasis() const
+	{
+		return m_HasWorldMatrix ? m_WorldBasis : GetBasisMatrix();
+	}
+
+	void SetWorldState(const CMatrix4& basis, const CVector3d& position)
+	{
+		m_WorldBasis = basis;
+		m_WorldPosition = position;
 		m_HasWorldMatrix = true;
 	}
 
-	CVector3 GetWorldPosition() const WREN_BIND("getWorldPosition")
+	CVector3d GetWorldPosition() const WREN_BIND("getWorldPosition")
 	{
-		CMatrix4 worldMatrix = GetWorldMatrix();
-
-		return CVector3(
-			worldMatrix.m_Data[12],
-			worldMatrix.m_Data[13],
-			worldMatrix.m_Data[14]);
+		return m_HasWorldMatrix ? m_WorldPosition : m_Position;
 	}
 
 	CVector3 GetForward() const WREN_BIND("getForward")
 	{
-		CMatrix4 worldMatrix = GetWorldMatrix();
+		CMatrix4 basis = GetWorldBasis();
 
 		return CMaths::Normalise(CVector3(
-			worldMatrix.m_Data[8],
-			worldMatrix.m_Data[9],
-			worldMatrix.m_Data[10]));
+			basis.m_Data[8],
+			basis.m_Data[9],
+			basis.m_Data[10]));
 	}
 
 	CVector3 GetUp() const WREN_BIND("getUp")
 	{
-		CMatrix4 worldMatrix = GetWorldMatrix();
+		CMatrix4 basis = GetWorldBasis();
 
 		return CMaths::Normalise(CVector3(
-			worldMatrix.m_Data[4],
-			worldMatrix.m_Data[5],
-			worldMatrix.m_Data[6]));
+			basis.m_Data[4],
+			basis.m_Data[5],
+			basis.m_Data[6]));
 	}
 
 	CVector3 GetRight() const WREN_BIND("getRight")
 	{
-		CMatrix4 worldMatrix = GetWorldMatrix();
+		CMatrix4 basis = GetWorldBasis();
 
 		return CMaths::Normalise(CVector3(
-			-worldMatrix.m_Data[0],
-			-worldMatrix.m_Data[1],
-			-worldMatrix.m_Data[2]));
+			-basis.m_Data[0],
+			-basis.m_Data[1],
+			-basis.m_Data[2]));
 	}
 
-	const CVector3& GetPosition() const WREN_BIND("getPosition")
+	const CVector3d& GetPosition() const WREN_BIND("getPosition")
 	{
 		return m_Position;
 	}
 
-	void SetPosition(const CVector3& v) WREN_BIND("setPosition(_)")
+	void SetPosition(const CVector3d& v)
+		WREN_BIND_FWD("setPosition(_)", "WrenFwd_CTransform_SetPosition")
 	{
 		m_Position = v;
 		m_HasWorldMatrix = false;
@@ -153,18 +186,18 @@ public:
 	}
 
 	void LookAt(
-		const CVector3& target,
+		const CVector3d& target,
 		const CVector3& up = CVector3(0.0f, 1.0f, 0.0f))
-		WREN_BIND("lookAt(_,_)")
+		WREN_BIND_FWD("lookAt(_,_)", "WrenFwd_CTransform_LookAt2")
 		WREN_BIND_FWD("lookAt(_)", "WrenFwd_CTransform_LookAt")
 	{
-		CVector3 forward = target - m_Position;
-		if (forward.LengthSq() < 1e-12f)
+		const CVector3d delta = target - m_Position;
+		if (delta.LengthSq() < 1e-24)
 		{
 			return;
 		}
 
-		forward = CMaths::Normalise(forward);
+		CVector3 forward = CMaths::Normalise(delta.ToVector3());
 
 		CVector3 upHint = up.LengthSq() < 1e-12f
 			? CVector3(0.0f, 1.0f, 0.0f)

@@ -76,12 +76,11 @@ void CCamera::GetFrustumSliceSphere(
 	const float32 tanHalfDiagonalSq = tanHalfDiagonal * tanHalfDiagonal;
 	const float32 depthSum = farDepth + nearDepth;
 	const float32 depthDiff = farDepth - nearDepth;
-	const CVector3 position = GetPosition();
 	const CVector3 forward = GetForward();
 
 	if (tanHalfDiagonalSq >= depthDiff / depthSum)
 	{
-		outCenter = position + forward * farDepth;
+		outCenter = forward * farDepth;
 		outRadius = farDepth * tanHalfDiagonal;
 
 		return;
@@ -89,7 +88,7 @@ void CCamera::GetFrustumSliceSphere(
 
 	const float32 centerDepth =
 		0.5f * depthSum * (1.0f + tanHalfDiagonalSq);
-	outCenter = position + forward * centerDepth;
+	outCenter = forward * centerDepth;
 	outRadius = 0.5f * CMaths::Sqrt(
 		depthDiff * depthDiff +
 		2.0f * (farDepth * farDepth + nearDepth * nearDepth) *
@@ -99,9 +98,7 @@ void CCamera::GetFrustumSliceSphere(
 
 CMatrix4 CCamera::GetViewMatrix() const
 {
-	const CVector3 position = GetPosition();
-
-	return CMaths::LookAt(position, position + GetForward(), GetUp());
+	return CMaths::LookAt(CVector3(0.0f, 0.0f, 0.0f), GetForward(), GetUp());
 }
 
 CMatrix4 CCamera::GetProjectionMatrix() const

@@ -37,6 +37,7 @@ extern "C" {
 class CFixedString;
 class CVector4;
 class CVector3;
+class CVector3d;
 class CVector2;
 class CMatrix4;
 class CColor;
@@ -147,6 +148,61 @@ struct CWrenBindArg<CVector3>
 		{
 			*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, slot)) =
 				PtrToHandle(new(pMem) CVector3(v));
+		}
+	}
+};
+
+template<>
+struct CWrenBindArg<CVector3d>
+{
+	static CVector3d Get(WrenVM* pVM, int32 slot)
+	{
+		void* pData = wrenGetSlotForeign(pVM, slot);
+		if (pData)
+		{
+			Handle_t h = *static_cast<Handle_t*>(pData);
+			if (h)
+			{
+				void* pObject = HandleToPtr(h);
+				if (WrenBindIsVector3Foreign(pObject))
+				{
+					return CVector3d(*static_cast<CVector3*>(pObject));
+				}
+
+				return *static_cast<CVector3d*>(pObject);
+			}
+		}
+
+		return CVector3d(
+			wrenGetSlotDouble(pVM, slot),
+			wrenGetSlotDouble(pVM, slot + 1),
+			wrenGetSlotDouble(pVM, slot + 2));
+	}
+
+	static void Set(WrenVM* pVM, const CVector3d& v)
+	{
+		SetAt(pVM, 0, v);
+	}
+
+	static void SetAt(WrenVM* pVM, int32 slot, const CVector3d& v)
+	{
+		WrenHandle* pClass = CWrenBindClassOf<CVector3d>::Get(pVM);
+		if (!pClass)
+		{
+			wrenSetSlotNull(pVM, slot);
+
+			return;
+		}
+
+		wrenEnsureSlots(pVM, slot + 1);
+		wrenSetSlotHandle(pVM, slot, pClass);
+		wrenSetSlotNewForeign(pVM, slot, slot, sizeof(Handle_t));
+
+		void* pMem = CWrenBindAllocator<CVector3d>::Alloc(sizeof(CVector3d));
+		if (pMem)
+		{
+			*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, slot)) =
+				PtrToHandle(new(pMem) CVector3d(v));
 		}
 	}
 };

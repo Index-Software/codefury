@@ -13,6 +13,7 @@
 
 #include "renderer/RenderQueue.h"
 #include "Vector3.h"
+#include "Vector3d.h"
 
 class CPointLightShadowPass : public IRenderPass
 {
@@ -48,10 +49,10 @@ private:
 
 	bool UpdateCache(
 		const RenderPassContext_t& context,
-		const CVector3& lightPos);
+		const CVector3d& lightPos);
 
 	CUtlVector<ShadowCaster_t> m_Casters;
-	CVector3 m_LightPos;
+	CVector3d m_LightPos;
 	RenderTargetHandle m_hRenderTarget;
 	int32 m_RedrawFrames;
 	bool m_IsCached;

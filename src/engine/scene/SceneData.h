@@ -17,7 +17,7 @@
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 
-static const uint32 s_SceneVersion = 4;
+static const uint32 s_SceneVersion = 5;
 static const uint32 s_MaxSceneArrayCount = 256;
 
 struct ScenePropertyData_t

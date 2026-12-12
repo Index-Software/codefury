@@ -30,7 +30,8 @@ class CCamera : public CEntityComponent
 {
 public:
 	CCamera() WREN_CONSTRUCTOR("init new()") :
-		m_WorldMatrix(),
+		m_WorldBasis(),
+		m_WorldPosition(),
 		m_BackgroundColor(0.1f, 0.1f, 0.1f, 1.0f),
 		m_FOV(45.0f),
 		m_Aspect(1.0f),
@@ -57,41 +58,39 @@ public:
 		float32 aspect,
 		float32 nearPlane,
 		float32 farPlane) WREN_BIND("setPerspective(_,_,_,_)");
-	CVector3 GetPosition() const
+	CVector3d GetWorldPosition() const WREN_BIND("getPosition")
 	{
-		return CVector3(
-			m_WorldMatrix.m_Data[12],
-			m_WorldMatrix.m_Data[13],
-			m_WorldMatrix.m_Data[14]);
+		return m_WorldPosition;
 	}
 
 	CVector3 GetForward() const
 	{
 		return CMaths::Normalise(CVector3(
-			m_WorldMatrix.m_Data[8],
-			m_WorldMatrix.m_Data[9],
-			m_WorldMatrix.m_Data[10]));
+			m_WorldBasis.m_Data[8],
+			m_WorldBasis.m_Data[9],
+			m_WorldBasis.m_Data[10]));
 	}
 
 	CVector3 GetUp() const
 	{
 		return CMaths::Normalise(CVector3(
-			m_WorldMatrix.m_Data[4],
-			m_WorldMatrix.m_Data[5],
-			m_WorldMatrix.m_Data[6]));
+			m_WorldBasis.m_Data[4],
+			m_WorldBasis.m_Data[5],
+			m_WorldBasis.m_Data[6]));
 	}
 
 	CVector3 GetRight() const
 	{
 		return CMaths::Normalise(CVector3(
-			-m_WorldMatrix.m_Data[0],
-			-m_WorldMatrix.m_Data[1],
-			-m_WorldMatrix.m_Data[2]));
+			-m_WorldBasis.m_Data[0],
+			-m_WorldBasis.m_Data[1],
+			-m_WorldBasis.m_Data[2]));
 	}
 
-	void SetWorldMatrix(const CMatrix4& worldMatrix)
+	void SetWorldState(const CMatrix4& basis, const CVector3d& position)
 	{
-		m_WorldMatrix = worldMatrix;
+		m_WorldBasis = basis;
+		m_WorldPosition = position;
 	}
 
 	float32 GetAspect() const WREN_BIND("getAspect")
@@ -164,7 +163,8 @@ public:
 	CMatrix4 GetViewProjectionMatrix() const
 		WREN_BIND("getViewProjectionMatrix");
 private:
-	CMatrix4 m_WorldMatrix;
+	CMatrix4 m_WorldBasis;
+	CVector3d m_WorldPosition;
 	CColor m_BackgroundColor;
 
 	float32 m_FOV;

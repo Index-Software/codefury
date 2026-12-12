@@ -16,7 +16,7 @@
 static const float32 s_LookSpeed = 0.1f;
 
 CFreeCamera::CFreeCamera()
-	: m_Position(0.0f, 5.0f, 9.33f)
+	: m_Position(0.0, 5.0, 9.33)
 	, m_Yaw(180.0f)
 	, m_Pitch(0.0f)
 	, m_Speed(20.0f)
@@ -56,12 +56,12 @@ void CFreeCamera::Update(
 	CVector3 right = CMaths::Normalise(
 		CMaths::Cross(forward, CVector3(0.0f, 1.0f, 0.0f)));
 
-	m_Position += right * moveX * m_Speed * deltaTime;
-	m_Position += forward * moveY * m_Speed * deltaTime;
+	m_Position += CVector3d(right * moveX * m_Speed * deltaTime);
+	m_Position += CVector3d(forward * moveY * m_Speed * deltaTime);
 
 	transform.SetPosition(m_Position);
 	transform.LookAt(
-		m_Position + forward,
+		m_Position + CVector3d(forward),
 		CVector3(0.0f, 1.0f, 0.0f));
 }
 
@@ -80,7 +80,7 @@ void CFreeCamera::SetFromTransform(const CTransform& transform)
 	}
 }
 
-void CFreeCamera::SetPosition(const CVector3& position)
+void CFreeCamera::SetPosition(const CVector3d& position)
 {
 	m_Position = position;
 }
@@ -96,7 +96,7 @@ void CFreeCamera::SetSpeed(float32 speed)
 	m_Speed = speed;
 }
 
-CVector3 CFreeCamera::GetPosition() const
+CVector3d CFreeCamera::GetPosition() const
 {
 	return m_Position;
 }

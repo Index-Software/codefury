@@ -9,6 +9,8 @@ foreign class CCamera {
 
   foreign setPerspective(fov, aspect, nearPlane, farPlane)
 
+  foreign getPosition
+
   foreign getAspect
 
   foreign getFOV

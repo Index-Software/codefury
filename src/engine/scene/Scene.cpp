@@ -138,25 +138,32 @@ static bool ApplyComponentProperties(
 static float32 ComputeScreenSize(
 	const CMesh& mesh,
 	const CTransform* pTransform,
-	const CVector3& cameraPos,
+	const CVector3d& cameraPos,
 	float32 tanHalfFOV)
 {
 	CMatrix4 worldMatrix(1.0f);
+	const CVector3& modelCenter = mesh.GetAABBCenter();
+	CVector3 worldCenter;
 	if (pTransform)
 	{
-		worldMatrix = pTransform->GetWorldMatrix();
+		worldMatrix = pTransform->GetRelativeWorldMatrix(cameraPos);
+		const CVector4 worldCenter4 = worldMatrix * CVector4(
+			modelCenter.m_X,
+			modelCenter.m_Y,
+			modelCenter.m_Z,
+			1.0f);
+		worldCenter = CVector3(
+			worldCenter4.m_X,
+			worldCenter4.m_Y,
+			worldCenter4.m_Z);
 	}
-
-	const CVector3& modelCenter = mesh.GetAABBCenter();
-	const CVector4 worldCenter4 = worldMatrix * CVector4(
-		modelCenter.m_X,
-		modelCenter.m_Y,
-		modelCenter.m_Z,
-		1.0f);
-	const CVector3 worldCenter(
-		worldCenter4.m_X,
-		worldCenter4.m_Y,
-		worldCenter4.m_Z);
+	else
+	{
+		worldCenter = (CVector3d(
+			modelCenter.m_X,
+			modelCenter.m_Y,
+			modelCenter.m_Z) - cameraPos).ToVector3();
+	}
 	float32 maxScale = 0.0f;
 	for (int32 i = 0; i < 3; i++)
 	{
@@ -171,10 +178,7 @@ static float32 ComputeScreenSize(
 	}
 
 	const float32 boundingRadius = mesh.GetAABBExtent().Length() * maxScale;
-	const CVector3 cameraOffsetCenter = worldCenter - cameraPos;
-	const float32 distance = CMaths::Max(
-		cameraOffsetCenter.Length(),
-		0.001f);
+	const float32 distance = CMaths::Max(worldCenter.Length(), 0.001f);
 
 	return boundingRadius / (distance * tanHalfFOV);
 }
@@ -491,8 +495,9 @@ void CScene::Update(
 				m_pRegistry->UpdateWorldMatrix(hCamera);
 			}
 
-			pCameraComponent->SetWorldMatrix(
-				pCameraTransform->GetWorldMatrix());
+			pCameraComponent->SetWorldState(
+				pCameraTransform->GetWorldBasis(),
+				pCameraTransform->GetWorldPosition());
 		}
 		else if (!m_HasWarnedCameraTransform)
 		{
@@ -503,7 +508,8 @@ void CScene::Update(
 		}
 	}
 
-	CVector3 cameraPos = pCameraComponent->GetPosition();
+	const CVector3d cameraPos = pCameraComponent->GetWorldPosition();
+	renderQueueManager.SetRenderOrigin(cameraPos);
 
 	if (m_pSkybox && m_pSkybox->GetMesh())
 	{
@@ -545,9 +551,11 @@ void CScene::Update(
 
 		CTransform* pTransform = m_pRegistry->GetComponent<CTransform>(hID);
 		Light_t& light = lightContext.m_Lights[lightContext.m_Count++];
-		light.m_Position = pTransform
+		light.m_WorldPosition = pTransform
 			? pTransform->GetWorldPosition()
-			: CVector3(0.0f, 0.0f, 0.0f);
+			: CVector3d(0.0, 0.0, 0.0);
+		light.m_Position =
+			(light.m_WorldPosition - cameraPos).ToVector3();
 		light.m_Direction = pLight->m_Direction;
 		light.m_Color = pLight->m_Color;
 		light.m_Intensity = pLight->m_Intensity;
@@ -583,11 +591,11 @@ void CScene::Update(
 			continue;
 		}
 
-		CVector3 entityPosition = pTransform
+		CVector3d entityPosition = pTransform
 			? pTransform->GetWorldPosition()
-			: CVector3(0.0f, 0.0f, 0.0f);
-		CVector3 cameraOffset = entityPosition - cameraPos;
-		float32 sortKey = CMaths::Dot(cameraOffset, cameraOffset);
+			: CVector3d(0.0, 0.0, 0.0);
+		CVector3d cameraOffset = entityPosition - cameraPos;
+		float32 sortKey = float32(cameraOffset.LengthSq());
 
 		if (pMesh->HasSubMeshes())
 		{

@@ -34,14 +34,15 @@ public:
 		WREN_BIND_SINGLETON("createEntity(_)", s_pRegistry);
 	CEntity CreateEntity(
 		const char* pName,
-		const CVector3& position,
+		const CVector3d& position,
 		const CVector3& rotation = CVector3(0.0f, 0.0f, 0.0f),
 		const CVector3& scale = CVector3(1.0f, 1.0f, 1.0f))
 		WREN_BIND_FWD(
 			"createEntity(_,_)", "WrenFwd_CEntityRegistry_CreateEntity2")
 		WREN_BIND_FWD(
 			"createEntity(_,_,_)", "WrenFwd_CEntityRegistry_CreateEntity3")
-		WREN_BIND_SINGLETON("createEntity(_,_,_,_)", s_pRegistry);
+		WREN_BIND_FWD(
+			"createEntity(_,_,_,_)", "WrenFwd_CEntityRegistry_CreateEntity4");
 	CUtlVector<CEntity> FindEntities(const char* pComponentTypeName)
 		WREN_BIND_SINGLETON("findEntities(_)", s_pRegistry);
 	CEntity FindEntityByName(const char* pName)
@@ -108,12 +109,17 @@ public:
 		return m_WorldFrameCounter;
 	}
 
-	CVector3 GetWorldPosition(uint32 hID) const
+	CVector3d GetWorldPosition(uint32 hID) const
 		WREN_BIND_SINGLETON("getWorldPosition(_)", s_pRegistry);
 	CCamera* GetCameraComponent(uint32 hID);
 	CTransform* GetTransformComponent(uint32 hID);
 private:
 	static const int32 s_MaxEntities = 8192;
+
+	void ComputeWorldState(
+		uint32 hID,
+		CMatrix4& outBasis,
+		CVector3d& outPosition) const;
 
 	void BeginWorldFrame();
 	uint32 AllocateRecomputeStamp();

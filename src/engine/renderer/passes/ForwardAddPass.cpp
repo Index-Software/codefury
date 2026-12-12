@@ -282,6 +282,7 @@ void CForwardAddPass::Render(
 				*context.m_pRenderer,
 				*context.m_pConstantBuffers,
 				context.m_ViewProjection,
+				pManager->GetRenderOrigin(),
 				pMaterial,
 				true);
 		}

@@ -95,6 +95,38 @@ struct ByteReader_t
 		return true;
 	}
 
+	bool ReadUint64(uint64& outValue)
+	{
+		if (!CanRead(8))
+		{
+			return false;
+		}
+
+		const uint8* pSrc = m_pData + m_Offset;
+		uint64 value = 0;
+		for (int32 i = 0; i < 8; i++)
+		{
+			value |= uint64(pSrc[i]) << (i * 8);
+		}
+		outValue = value;
+		m_Offset += 8;
+
+		return true;
+	}
+
+	bool ReadFloat64(float64& outValue)
+	{
+		uint64 bits;
+		if (!ReadUint64(bits))
+		{
+			return false;
+		}
+
+		memcpy(&outValue, &bits, sizeof(outValue));
+
+		return true;
+	}
+
 	bool ReadBytes(void* pOutData, int32 size)
 	{
 		if (!CanRead(size))
@@ -150,6 +182,22 @@ struct ByteWriter_t
 		uint32 bits;
 		memcpy(&bits, &value, sizeof(bits));
 		WriteUint32(bits);
+	}
+
+	void WriteUint64(uint64 value)
+	{
+		for (int32 i = 0; i < 8; i++)
+		{
+			m_pData[m_Offset] = uint8(value >> (i * 8));
+			m_Offset++;
+		}
+	}
+
+	void WriteFloat64(float64 value)
+	{
+		uint64 bits;
+		memcpy(&bits, &value, sizeof(bits));
+		WriteUint64(bits);
 	}
 
 	void WriteBytes(const void* pData, int32 size)

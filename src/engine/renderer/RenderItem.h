@@ -15,6 +15,7 @@
 
 class CConstantBuffers;
 class CMaterial;
+class CVector3d;
 struct CMatrix4;
 class CMesh;
 class CTransform;
@@ -65,6 +66,7 @@ void DrawRenderItem(
 	IRenderer& renderer,
 	CConstantBuffers& constantBuffers,
 	const CMatrix4& viewProjection,
+	const CVector3d& renderOrigin,
 	CMaterial* pMaterial = CF_NULL,
 	bool isAddPass = false);
 

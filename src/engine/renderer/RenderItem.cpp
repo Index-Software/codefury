@@ -85,13 +85,15 @@ void DrawRenderItem(
 	IRenderer& renderer,
 	CConstantBuffers& constantBuffers,
 	const CMatrix4& viewProjection,
+	const CVector3d& renderOrigin,
 	CMaterial* pMaterial,
 	bool isAddPass)
 {
 	CMatrix4 model = CMatrix4(1.0f);
 	if (renderItem.m_pTransform)
 	{
-		model = renderItem.m_pTransform->GetWorldMatrix();
+		model = renderItem.m_pTransform->GetRelativeWorldMatrix(
+			renderOrigin);
 	}
 
 	CMaterial* pShaderMaterial = pMaterial;

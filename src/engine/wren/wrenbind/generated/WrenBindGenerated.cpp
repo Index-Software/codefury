@@ -42,6 +42,7 @@
 #include "wren/bindings/CColor.h"
 #include "wren/bindings/CVector2.h"
 #include "wren/bindings/CVector3.h"
+#include "wren/bindings/CVector3d.h"
 #include "wren/bindings/CMatrix4.h"
 #include "wren/bindings/CMaths.h"
 #include "wren/bindings/CTime.h"
@@ -60,9 +61,14 @@
 #include "wren/bindings/TextureWrapMode.h"
 
 extern void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM);
+extern void WrenFwd_CTransform_SetPosition(WrenVM* pVM);
+extern void WrenFwd_CTransform_LookAt2(WrenVM* pVM);
 extern void WrenFwd_CTransform_LookAt(WrenVM* pVM);
+extern void WrenFwd_CSkybox_SetPosition(WrenVM* pVM);
+extern void WrenFwd_CFreeCamera_SetPosition(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity2(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM);
+extern void WrenFwd_CEntityRegistry_CreateEntity4(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_AddComponent(WrenVM* pVM);
 extern void WrenFwd_CMaths_DirectionToEquirect(WrenVM* pVM);
 
@@ -641,7 +647,7 @@ static void WrenBindForward_CTransform_getWorldMatrix_0param(WrenVM* pVM)
 
 static void WrenBindForward_CTransform_getWorldPosition_0param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldPosition());
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldPosition());
 }
 
 static void WrenBindForward_CTransform_getForward_0param(WrenVM* pVM)
@@ -661,13 +667,7 @@ static void WrenBindForward_CTransform_getRight_0param(WrenVM* pVM)
 
 static void WrenBindForward_CTransform_getPosition_0param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
-}
-
-static void WrenBindForward_CTransform_setPosition_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
 }
 
 static void WrenBindForward_CTransform_getRotation_0param(WrenVM* pVM)
@@ -692,12 +692,6 @@ static void WrenBindForward_CTransform_setScale_1param(WrenVM* pVM)
 	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetScale(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
-static void WrenBindForward_CTransform_lookAt_2param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->LookAt(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
-}
-
 static void WrenBindForward_CSkybox_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -713,12 +707,6 @@ static void WrenBindForward_CSkybox_init_0param(WrenVM* pVM)
 static void WrenBindForward_CSkybox_setMaterial_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
-}
-
-static void WrenBindForward_CSkybox_setPosition_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
 static void WrenBindForward_CSkybox_getMesh_0param(WrenVM* pVM)
@@ -1074,12 +1062,6 @@ static void WrenBindForward_CFreeCamera_setFromTransform_1param(WrenVM* pVM)
 	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetFromTransform(( *static_cast<CTransform*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
 }
 
-static void WrenBindForward_CFreeCamera_setPosition_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
-}
-
 static void WrenBindForward_CFreeCamera_setRotation_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -1094,7 +1076,7 @@ static void WrenBindForward_CFreeCamera_setSpeed_1param(WrenVM* pVM)
 
 static void WrenBindForward_CFreeCamera_getPosition_0param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetPosition());
 }
 
 static void WrenBindForward_CFreeCamera_getRotation_0param(WrenVM* pVM)
@@ -1137,6 +1119,11 @@ static void WrenBindForward_CCamera_setPerspective_4param(WrenVM* pVM)
 {
 	(void)pVM;
 	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPerspective(static_cast<float32>(wrenGetSlotDouble(pVM, 1)), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<float32>(wrenGetSlotDouble(pVM, 4)));
+}
+
+static void WrenBindForward_CCamera_getPosition_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldPosition());
 }
 
 static void WrenBindForward_CCamera_getAspect_0param(WrenVM* pVM)
@@ -1207,11 +1194,6 @@ static void WrenBindForward_CEntityRegistry_createEntity_1param(WrenVM* pVM)
 	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1)));
 }
 
-static void WrenBindForward_CEntityRegistry_createEntity_4param(WrenVM* pVM)
-{
-	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 4)))))));
-}
-
 static void WrenBindForward_CEntityRegistry_findEntities_1param(WrenVM* pVM)
 {
 	CWrenBindArg<CUtlVector<CEntity> >::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->FindEntities(wrenGetSlotString(pVM, 1)));
@@ -1273,7 +1255,7 @@ static void WrenBindForward_CEntityRegistry_getChildren_1param(WrenVM* pVM)
 
 static void WrenBindForward_CEntityRegistry_getWorldPosition_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->GetWorldPosition(static_cast<uint32>(wrenGetSlotDouble(pVM, 1))));
+	CWrenBindArg<CVector3d>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->GetWorldPosition(static_cast<uint32>(wrenGetSlotDouble(pVM, 1))));
 }
 
 static void WrenBindForward_CLight_init_new_0param(WrenVM* pVM)
@@ -1743,6 +1725,88 @@ static void WrenBindForward_CVector3_equals_1param(WrenVM* pVM)
 static void WrenBindForward_CVector3_notEquals_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator!=(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_init_new_3param(WrenVM* pVM)
+{
+	(void)pVM;
+	void* pMem = CWrenBindAllocator<CVector3d>::Alloc(sizeof(CVector3d));
+	*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0)) = PtrToHandle(new(pMem) CVector3d(wrenGetSlotDouble(pVM, 1), wrenGetSlotDouble(pVM, 2), wrenGetSlotDouble(pVM, 3)));
+}
+
+static void WrenBindForward_CVector3d_x_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->m_X);
+}
+
+static void WrenBindForward_CVector3d_y_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->m_Y);
+}
+
+static void WrenBindForward_CVector3d_z_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->m_Z);
+}
+
+static void WrenBindForward_CVector3d_length_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Length());
+}
+
+static void WrenBindForward_CVector3d_lengthSq_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->LengthSq());
+}
+
+static void WrenBindForward_CVector3d_distance_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Distance(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_distanceSq_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->DistanceSq(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_dot_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Dot(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_add_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator+(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_subtract_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator-(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_multiplyScalar_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator*(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVector3d_divideScalar_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator/(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVector3d_equals_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator==(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_notEquals_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator!=(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+}
+
+static void WrenBindForward_CVector3d_toVector3_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->ToVector3());
 }
 
 static void WrenBindForward_CMatrix4_init_new_0param(WrenVM* pVM)
@@ -2288,17 +2352,17 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTransform", "getUp", WrenBindForward_CTransform_getUp_0param, false),
 	BIND("CTransform", "getRight", WrenBindForward_CTransform_getRight_0param, false),
 	BIND("CTransform", "getPosition", WrenBindForward_CTransform_getPosition_0param, false),
-	BIND("CTransform", "setPosition(_)", WrenBindForward_CTransform_setPosition_1param, false),
+	BIND("CTransform", "setPosition(_)", WrenFwd_CTransform_SetPosition, false),
 	BIND("CTransform", "getRotation", WrenBindForward_CTransform_getRotation_0param, false),
 	BIND("CTransform", "setRotation(_)", WrenBindForward_CTransform_setRotation_1param, false),
 	BIND("CTransform", "getScale", WrenBindForward_CTransform_getScale_0param, false),
 	BIND("CTransform", "setScale(_)", WrenBindForward_CTransform_setScale_1param, false),
-	BIND("CTransform", "lookAt(_,_)", WrenBindForward_CTransform_lookAt_2param, false),
+	BIND("CTransform", "lookAt(_,_)", WrenFwd_CTransform_LookAt2, false),
 	BIND("CTransform", "lookAt(_)", WrenFwd_CTransform_LookAt, false),
 	BIND("CSkybox", "init new()", WrenBindForward_CSkybox_init_new_0param, false),
 	BIND("CSkybox", "init", WrenBindForward_CSkybox_init_0param, false),
 	BIND("CSkybox", "setMaterial(_)", WrenBindForward_CSkybox_setMaterial_1param, false),
-	BIND("CSkybox", "setPosition(_)", WrenBindForward_CSkybox_setPosition_1param, false),
+	BIND("CSkybox", "setPosition(_)", WrenFwd_CSkybox_SetPosition, false),
 	BIND("CSkybox", "getMesh", WrenBindForward_CSkybox_getMesh_0param, false),
 	BIND("CSkybox", "getMaterial", WrenBindForward_CSkybox_getMaterial_0param, false),
 	BIND("CSkybox", "getTransform", WrenBindForward_CSkybox_getTransform_0param, false),
@@ -2365,7 +2429,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CFreeCamera", "init new()", WrenBindForward_CFreeCamera_init_new_0param, false),
 	BIND("CFreeCamera", "update(_,_)", WrenBindForward_CFreeCamera_update_2param, false),
 	BIND("CFreeCamera", "setFromTransform(_)", WrenBindForward_CFreeCamera_setFromTransform_1param, false),
-	BIND("CFreeCamera", "setPosition(_)", WrenBindForward_CFreeCamera_setPosition_1param, false),
+	BIND("CFreeCamera", "setPosition(_)", WrenFwd_CFreeCamera_SetPosition, false),
 	BIND("CFreeCamera", "setRotation(_)", WrenBindForward_CFreeCamera_setRotation_1param, false),
 	BIND("CFreeCamera", "setSpeed(_)", WrenBindForward_CFreeCamera_setSpeed_1param, false),
 	BIND("CFreeCamera", "getPosition", WrenBindForward_CFreeCamera_getPosition_0param, false),
@@ -2376,6 +2440,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTextureCache", "releaseUnused()", WrenBindForward_CTextureCache_releaseUnused_0param, true),
 	BIND("CCamera", "init new()", WrenBindForward_CCamera_init_new_0param, false),
 	BIND("CCamera", "setPerspective(_,_,_,_)", WrenBindForward_CCamera_setPerspective_4param, false),
+	BIND("CCamera", "getPosition", WrenBindForward_CCamera_getPosition_0param, false),
 	BIND("CCamera", "getAspect", WrenBindForward_CCamera_getAspect_0param, false),
 	BIND("CCamera", "getFOV", WrenBindForward_CCamera_getFOV_0param, false),
 	BIND("CCamera", "setAntialiasing(_)", WrenBindForward_CCamera_setAntialiasing_1param, false),
@@ -2391,7 +2456,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CEntityRegistry", "createEntity(_)", WrenBindForward_CEntityRegistry_createEntity_1param, true),
 	BIND("CEntityRegistry", "createEntity(_,_)", WrenFwd_CEntityRegistry_CreateEntity2, true),
 	BIND("CEntityRegistry", "createEntity(_,_,_)", WrenFwd_CEntityRegistry_CreateEntity3, true),
-	BIND("CEntityRegistry", "createEntity(_,_,_,_)", WrenBindForward_CEntityRegistry_createEntity_4param, true),
+	BIND("CEntityRegistry", "createEntity(_,_,_,_)", WrenFwd_CEntityRegistry_CreateEntity4, true),
 	BIND("CEntityRegistry", "findEntities(_)", WrenBindForward_CEntityRegistry_findEntities_1param, true),
 	BIND("CEntityRegistry", "findEntityByName(_)", WrenBindForward_CEntityRegistry_findEntityByName_1param, true),
 	BIND("CEntityRegistry", "setEntityName(_,_)", WrenBindForward_CEntityRegistry_setEntityName_2param, true),
@@ -2493,6 +2558,22 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CVector3", "divideScalar(_)", WrenBindForward_CVector3_divideScalar_1param, false),
 	BIND("CVector3", "equals(_)", WrenBindForward_CVector3_equals_1param, false),
 	BIND("CVector3", "notEquals(_)", WrenBindForward_CVector3_notEquals_1param, false),
+	BIND("CVector3d", "init new(_,_,_)", WrenBindForward_CVector3d_init_new_3param, false),
+	BIND("CVector3d", "x", WrenBindForward_CVector3d_x_0param, false),
+	BIND("CVector3d", "y", WrenBindForward_CVector3d_y_0param, false),
+	BIND("CVector3d", "z", WrenBindForward_CVector3d_z_0param, false),
+	BIND("CVector3d", "length", WrenBindForward_CVector3d_length_0param, false),
+	BIND("CVector3d", "lengthSq", WrenBindForward_CVector3d_lengthSq_0param, false),
+	BIND("CVector3d", "distance(_)", WrenBindForward_CVector3d_distance_1param, false),
+	BIND("CVector3d", "distanceSq(_)", WrenBindForward_CVector3d_distanceSq_1param, false),
+	BIND("CVector3d", "dot(_)", WrenBindForward_CVector3d_dot_1param, false),
+	BIND("CVector3d", "add(_)", WrenBindForward_CVector3d_add_1param, false),
+	BIND("CVector3d", "subtract(_)", WrenBindForward_CVector3d_subtract_1param, false),
+	BIND("CVector3d", "multiplyScalar(_)", WrenBindForward_CVector3d_multiplyScalar_1param, false),
+	BIND("CVector3d", "divideScalar(_)", WrenBindForward_CVector3d_divideScalar_1param, false),
+	BIND("CVector3d", "equals(_)", WrenBindForward_CVector3d_equals_1param, false),
+	BIND("CVector3d", "notEquals(_)", WrenBindForward_CVector3d_notEquals_1param, false),
+	BIND("CVector3d", "toVector3", WrenBindForward_CVector3d_toVector3_0param, false),
 	BIND("CMatrix4", "init new()", WrenBindForward_CMatrix4_init_new_0param, false),
 	BIND("CMatrix4", "multiply(_)", WrenBindForward_CMatrix4_multiply_1param, false),
 	BIND("CMatrix4", "add(_)", WrenBindForward_CMatrix4_add_1param, false),
@@ -3012,6 +3093,21 @@ static void s_Fini_CVector3(void* pData)
 	}
 }
 
+static void s_Alloc_CVector3d(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CVector3d(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	if (*pHandle)
+	{
+		CVector3d* p = static_cast<CVector3d*>(HandleToPtr(*pHandle));
+		CWrenBindAllocator<CVector3d>::Free(p);
+	}
+}
+
 static void s_Alloc_FaceOrientation_t(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -3136,6 +3232,7 @@ static CWrenBindClass s_Class_CTexture("engine/renderer/texture", "CTexture");
 static CWrenBindClass s_Class_CTransform("engine/ecs/components/transform", "CTransform");
 static CWrenBindClass s_Class_CVector2("engine/maths/vector2", "CVector2");
 static CWrenBindClass s_Class_CVector3("engine/maths/vector3", "CVector3");
+static CWrenBindClass s_Class_CVector3d("engine/maths/vector3d", "CVector3d");
 
 CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
 {
@@ -3153,6 +3250,7 @@ CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
 	&s_Class_CTransform,
 	&s_Class_CVector2,
 	&s_Class_CVector3,
+	&s_Class_CVector3d,
 	WB_NULL
 };
 
@@ -3174,6 +3272,7 @@ void CWrenBind::RegisterClasses()
 	CWrenBindClassOf<CTransform>::s_pClass = &s_Class_CTransform;
 	CWrenBindClassOf<CVector2>::s_pClass = &s_Class_CVector2;
 	CWrenBindClassOf<CVector3>::s_pClass = &s_Class_CVector3;
+	CWrenBindClassOf<CVector3d>::s_pClass = &s_Class_CVector3d;
 }
 
 WrenForeignClassMethods s_GeneratedClassMethods(
@@ -3416,6 +3515,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CVector3;
 		methods.finalize = s_Fini_CVector3;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CVector3d") == 0)
+	{
+		methods.allocate = s_Alloc_CVector3d;
+		methods.finalize = s_Fini_CVector3d;
 
 		return methods;
 	}

@@ -9,6 +9,7 @@
 #include "scene/SceneSerializer.h"
 #include "renderer/model/ModelData.h"
 #include "utils/ByteStream.h"
+#include <float.h>
 #include <string.h>
 
 static const uint32 s_FileMagic =
@@ -29,6 +30,16 @@ static int32 RemainingBytes(const ByteReader_t& reader)
 static bool ReadFloat32(ByteReader_t& reader, float32& outValue)
 {
 	return reader.ReadFloat32(outValue) && IsFinite(outValue);
+}
+
+static bool IsFinite(float64 value)
+{
+	return value == value && value <= DBL_MAX && value >= -DBL_MAX;
+}
+
+static bool ReadFloat64(ByteReader_t& reader, float64& outValue)
+{
+	return reader.ReadFloat64(outValue) && IsFinite(outValue);
 }
 
 static bool ReadGUID(ByteReader_t& reader, AssetGUID_t& outGUID)
@@ -110,7 +121,7 @@ static bool ReadScalarPayload(
 		case SceneValueType_t::Int:
 			return reader.ReadInt32(element.m_Int);
 		case SceneValueType_t::Float:
-			return ReadFloat32(reader, element.m_Float);
+			return ReadFloat64(reader, element.m_Float);
 		case SceneValueType_t::String:
 			return ReadString16(reader, element.m_String, true);
 	}
@@ -436,8 +447,9 @@ static uint32 ElementSize(const SceneValueElement_t& element)
 		case SceneValueType_t::Bool:
 			return 2;
 		case SceneValueType_t::Int:
-		case SceneValueType_t::Float:
 			return 5;
+		case SceneValueType_t::Float:
+			return 9;
 		case SceneValueType_t::String:
 			return 3 + uint32(element.m_String.Length());
 		case SceneValueType_t::Array:
@@ -535,7 +547,7 @@ static void WriteValueElement(
 
 			break;
 		case SceneValueType_t::Float:
-			writer.WriteFloat32(element.m_Float);
+			writer.WriteFloat64(element.m_Float);
 
 			break;
 		case SceneValueType_t::String:

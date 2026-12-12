@@ -20,7 +20,7 @@ CSkybox::CSkybox(IRenderer* pRenderer) :
 bool CSkybox::Init()
 {
 	m_pTransform->SetScale(CVector3(1.0f, 1.0f, 1.0f));
-	m_pTransform->SetPosition(CVector3(0.0f, 0.0f, 0.0f));
+	m_pTransform->SetPosition(CVector3d(0.0, 0.0, 0.0));
 
 	return true;
 }
@@ -117,7 +117,7 @@ bool CSkybox::SetMaterial(CMaterial* pMaterial)
 	return true;
 }
 
-void CSkybox::SetPosition(const CVector3& position)
+void CSkybox::SetPosition(const CVector3d& position)
 {
 	m_pTransform->SetPosition(position);
 }

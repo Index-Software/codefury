@@ -17,6 +17,7 @@
 static void RenderItems(
 	const CUtlVector<const RenderItem_t*>& items,
 	RenderPassContext_t& context,
+	CRenderQueueManager* pManager,
 	bool isBlendEnabled,
 	TextureHandle hShadowMapTexture)
 {
@@ -52,6 +53,7 @@ static void RenderItems(
 			*context.m_pRenderer,
 			*context.m_pConstantBuffers,
 			context.m_ViewProjection,
+			pManager->GetRenderOrigin(),
 			pMaterial);
 	}
 }
@@ -123,7 +125,7 @@ void CForwardBasePass::Render(
 			}
 		}
 
-		RenderItems(opaqueItems, context, false, hShadowMapTexture);
-		RenderItems(transparentItems, context, true, hShadowMapTexture);
+		RenderItems(opaqueItems, context, pManager, false, hShadowMapTexture);
+		RenderItems(transparentItems, context, pManager, true, hShadowMapTexture);
 	}
 }

@@ -11,6 +11,7 @@
 #include "tools/common/FileIO.h"
 #include "tools/common/JSONUtils.h"
 #include "yyjson/yyjson.h"
+#include <float.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -133,8 +134,10 @@ static bool ConvertScalarElement(
 
 	if (yyjson_is_real(pValue))
 	{
-		float32 floatValue;
-		if (!ConvertNumber(pValue, floatValue))
+		const double floatValue = yyjson_get_real(pValue);
+		if (floatValue != floatValue ||
+			floatValue > DBL_MAX ||
+			floatValue < -DBL_MAX)
 		{
 			return FailProperty(
 				outError,
@@ -738,7 +741,7 @@ static void PrintSceneElement(const SceneValueElement_t& element)
 
 			break;
 		case SceneValueType_t::Float:
-			printf("%g", double(element.m_Float));
+			printf("%g", element.m_Float);
 
 			break;
 		case SceneValueType_t::String:

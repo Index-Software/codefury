@@ -15,6 +15,7 @@
 #include "ecs/EntityComponent.h"
 #include "scene/SceneValue.h"
 #include "mathsfury/Vector3.h"
+#include "mathsfury/Vector3d.h"
 #include "utils/AssetDatabase.h"
 #include "utils/Color.h"
 #include "utils/FixedString.h"
@@ -41,6 +42,18 @@ static inline bool SceneIsFinite(float32 value)
 	return value == value && value <= FLT_MAX && value >= -FLT_MAX;
 }
 
+static inline bool SceneIsFinite(float64 value)
+{
+	return value == value && value <= DBL_MAX && value >= -DBL_MAX;
+}
+
+static inline bool SceneFloatInRange(float64 value)
+{
+	return SceneIsFinite(value) &&
+		value <= float64(FLT_MAX) &&
+		value >= -float64(FLT_MAX);
+}
+
 static inline bool SceneElementToFloat(
 	const SceneValueElement_t& element,
 	float32& outValue)
@@ -48,6 +61,28 @@ static inline bool SceneElementToFloat(
 	if (element.m_Type == SceneValueType_t::Int)
 	{
 		outValue = float32(element.m_Int);
+
+		return true;
+	}
+
+	if (element.m_Type == SceneValueType_t::Float &&
+		SceneFloatInRange(element.m_Float))
+	{
+		outValue = float32(element.m_Float);
+
+		return true;
+	}
+
+	return false;
+}
+
+static inline bool SceneElementToDouble(
+	const SceneValueElement_t& element,
+	float64& outValue)
+{
+	if (element.m_Type == SceneValueType_t::Int)
+	{
+		outValue = float64(element.m_Int);
 
 		return true;
 	}
@@ -133,6 +168,31 @@ struct ScenePropertyTraits_t<float32> :
 		}
 
 		if (value.m_Type == SceneValueType_t::Float &&
+			SceneFloatInRange(value.m_Float))
+		{
+			outValue = float32(value.m_Float);
+
+			return true;
+		}
+
+		return false;
+	}
+};
+
+template<>
+struct ScenePropertyTraits_t<float64> :
+	ScenePropertyRange_t<>
+{
+	static bool From(const SceneValue_t& value, float64& outValue)
+	{
+		if (value.m_Type == SceneValueType_t::Int)
+		{
+			outValue = float64(value.m_Int);
+
+			return true;
+		}
+
+		if (value.m_Type == SceneValueType_t::Float &&
 			SceneIsFinite(value.m_Float))
 		{
 			outValue = value.m_Float;
@@ -163,6 +223,36 @@ struct ScenePropertyTraits_t<CVector3> :
 		for (int32 i = 0; i < 3; i++)
 		{
 			if (!SceneElementToFloat(value.m_Elements[i], *components[i]))
+			{
+				return false;
+			}
+		}
+
+		outValue = parsed;
+
+		return true;
+	}
+};
+
+template<>
+struct ScenePropertyTraits_t<CVector3d> :
+	ScenePropertyRange_t<>
+{
+	static bool From(
+		const SceneValue_t& value,
+		CVector3d& outValue)
+	{
+		if (value.m_Type != SceneValueType_t::Array ||
+			value.m_Elements.Count() != 3)
+		{
+			return false;
+		}
+
+		CVector3d parsed;
+		float64* components[3] = { &parsed.m_X, &parsed.m_Y, &parsed.m_Z };
+		for (int32 i = 0; i < 3; i++)
+		{
+			if (!SceneElementToDouble(value.m_Elements[i], *components[i]))
 			{
 				return false;
 			}

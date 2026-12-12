@@ -45,6 +45,7 @@ struct Light_t
 {
 	CColor m_Color;
 	CVector3 m_Position;
+	CVector3d m_WorldPosition;
 	CVector3 m_Direction;
 	float32 m_Intensity;
 	float32 m_Radius;
@@ -61,6 +62,7 @@ struct Light_t
 	Light_t() :
 		m_Color(1.0f, 1.0f, 1.0f),
 		m_Position(0.0f, 0.0f, 0.0f),
+		m_WorldPosition(0.0, 0.0, 0.0),
 		m_Direction(0.0f, -1.0f, 0.0f),
 		m_Intensity(1.0f),
 		m_Radius(10.0f),
@@ -175,6 +177,12 @@ public:
 	void Clear() WREN_BIND_SINGLETON("clear()", s_pRenderQueue);
 	void AddItem(int32 queueID, const RenderItem_t& renderItem);
 	void SortQueues();
+	void SetRenderOrigin(const CVector3d& origin);
+	const CVector3d& GetRenderOrigin() const
+	{
+		return m_RenderOrigin;
+	}
+
 	void SetLightContext(const LightContext_t& lights);
 	void SetFog(const Fog_t& fog);
 	void SetGlobalEnvironmentMap(CTexture* pTexture) WREN_BIND_SINGLETON(
@@ -195,6 +203,7 @@ public:
 		const CCamera* pCamera = CF_NULL);
 
 private:
+	CVector3d m_RenderOrigin;
 	LightContext_t m_LightContext;
 	Fog_t m_Fog;
 	CEnvironmentLighting m_EnvironmentLighting;
