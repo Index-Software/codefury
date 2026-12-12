@@ -193,11 +193,14 @@ float4 fragMain(
     float4 weightsSample = TerrainWeightsMap.SampleLevel(
         input.baseWeightsUV.zw,
         0.0);
+    float weightsTotal = weightsSample.r + weightsSample.g +
+        weightsSample.b + weightsSample.a;
     float3 detailColor =
         weightsSample.r * TerrainLayer0.Sample(input.layerUV01.xy).rgb +
         weightsSample.g * TerrainLayer1.Sample(input.layerUV01.zw).rgb +
         weightsSample.b * TerrainLayer2.Sample(input.layerUV23.xy).rgb +
-        weightsSample.a * TerrainLayer3.Sample(input.layerUV23.zw).rgb;
+        weightsSample.a * TerrainLayer3.Sample(input.layerUV23.zw).rgb +
+        saturate(1.0 - weightsTotal) * baseColor;
     float detailFade = 0.0;
     if (DetailFadeEnd > DetailFadeStart)
     {

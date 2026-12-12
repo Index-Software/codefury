@@ -1969,7 +1969,8 @@ static bool BuildWeights(
 	const NodeCoord_t& coord,
 	CUtlVector<uint8>& outBlob,
 	uint8 outPalette[4],
-	bool& outDroppedOverFive)
+	bool& outDroppedOverFive,
+	bool& outDroppedAny)
 {
 	for (int32 i = 0; i < 4; i++)
 	{
@@ -1977,6 +1978,7 @@ static bool BuildWeights(
 	}
 
 	outDroppedOverFive = false;
+	outDroppedAny = false;
 	const size_t paletteCount = build.m_Config.m_Palette.size();
 	if (paletteCount == 0)
 	{
@@ -2083,6 +2085,10 @@ static bool BuildWeights(
 
 		totalCoverage += texelTotal;
 		droppedCoverage += texelTotal - kept;
+		if (texelTotal - kept > 1e-12)
+		{
+			outDroppedAny = true;
+		}
 	}
 
 	if (totalCoverage > 0.0 &&
@@ -2095,26 +2101,22 @@ static bool BuildWeights(
 	pixels.SetCount(int32(texelCount * 4));
 	for (size_t texel = 0; texel < texelCount; texel++)
 	{
-		double remaining = 0.0;
-		for (size_t slot = 0; slot < slotCount; slot++)
-		{
-			remaining += double(
-				blurred[texel * paletteCount + size_t(ranking[slot])]);
-		}
-
 		for (int32 slot = 0; slot < 4; slot++)
 		{
 			float32 value = 0.0f;
-			if (remaining <= 1e-12)
+			if (outPalette[slot] != 0xFF)
 			{
-				value = slot == 0 ? 1.0f : 0.0f;
+				value = blurred[
+					texel * paletteCount + outPalette[slot]];
 			}
-			else if (outPalette[slot] != 0xFF)
+
+			if (value < 0.0f)
 			{
-				value = float32(
-					double(blurred[
-						texel * paletteCount + outPalette[slot]]) /
-					remaining);
+				value = 0.0f;
+			}
+			else if (value > 1.0f)
+			{
+				value = 1.0f;
 			}
 
 			int32 byteValue = int32(value * 255.0f + 0.5f);
@@ -2338,6 +2340,7 @@ static bool BuildNodeRecord(
 	CUtlVector<uint8>& payload,
 	TerrainNodeRecord_t& outRecord,
 	int32& outDroppedNodeCount,
+	int32& outDroppedAnyNodeCount,
 	CFixedString& outError)
 {
 	const int32 samplesPerSide =
@@ -2414,7 +2417,14 @@ static bool BuildNodeRecord(
 		CUtlVector<uint8> blob;
 		uint8 palette[4];
 		bool droppedOverFive = false;
-		if (!BuildWeights(build, coord, blob, palette, droppedOverFive))
+		bool droppedAny = false;
+		if (!BuildWeights(
+			build,
+			coord,
+			blob,
+			palette,
+			droppedOverFive,
+			droppedAny))
 		{
 			outError = "failed to encode terrain weights";
 
@@ -2432,6 +2442,11 @@ static bool BuildNodeRecord(
 		if (droppedOverFive)
 		{
 			outDroppedNodeCount++;
+		}
+
+		if (droppedAny)
+		{
+			outDroppedAnyNodeCount++;
 		}
 	}
 
@@ -2462,6 +2477,7 @@ static bool BuildNodes(
 	CUtlVector<TerrainNodeRecord_t>& outRecords,
 	CUtlVector<uint8>& payload,
 	int32& outDroppedNodeCount,
+	int32& outDroppedAnyNodeCount,
 	CFixedString& outError)
 {
 	outRecords.RemoveAll();
@@ -2475,6 +2491,7 @@ static bool BuildNodes(
 				payload,
 				record,
 				outDroppedNodeCount,
+				outDroppedAnyNodeCount,
 				outError))
 		{
 			return false;
@@ -3043,6 +3060,7 @@ bool CTerrainGenerator::Generate(
 	}
 
 	int32 droppedNodeCount = 0;
+	int32 droppedAnyNodeCount = 0;
 	uint64 totalNodeCount = 0;
 	int32 rebuiltRegionCount = 0;
 	int32 unchangedRegionCount = 0;
@@ -3096,6 +3114,7 @@ bool CTerrainGenerator::Generate(
 					region.m_NodeRecords,
 					region.m_Payload,
 					droppedNodeCount,
+					droppedAnyNodeCount,
 					outError))
 			{
 				return false;
@@ -3206,6 +3225,7 @@ bool CTerrainGenerator::Generate(
 			world.m_NodeRecords,
 			world.m_Payload,
 			droppedNodeCount,
+			droppedAnyNodeCount,
 			outError))
 	{
 		return false;
@@ -3233,6 +3253,7 @@ bool CTerrainGenerator::Generate(
 	outResult.m_RebuiltRegionCount = rebuiltRegionCount;
 	outResult.m_UnchangedRegionCount = unchangedRegionCount;
 	outResult.m_DroppedCoverageNodeCount = droppedNodeCount;
+	outResult.m_DroppedAnyCoverageNodeCount = droppedAnyNodeCount;
 	outResult.m_WorldBytes = uint32(worldBytes.Count());
 
 	return true;
@@ -3406,12 +3427,13 @@ static int GenerateTerrainFile(
 	}
 
 	printf(
-		"%s: %d nodes, %d regions rebuilt, %d unchanged, %d nodes dropped over 5%% coverage, %u bytes\n",
+		"%s: %d nodes, %d regions rebuilt, %d unchanged, %d nodes dropped over 5%% coverage, %d nodes dropped any coverage, %u bytes\n",
 		pOutputPath,
 		int(result.m_NodeCount),
 		int(result.m_RebuiltRegionCount),
 		int(result.m_UnchangedRegionCount),
 		int(result.m_DroppedCoverageNodeCount),
+		int(result.m_DroppedAnyCoverageNodeCount),
 		unsigned(result.m_WorldBytes));
 
 	return 0;

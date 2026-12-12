@@ -22,6 +22,7 @@ struct TerrainGenerateResult_t
 	int32 m_RebuiltRegionCount;
 	int32 m_UnchangedRegionCount;
 	int32 m_DroppedCoverageNodeCount;
+	int32 m_DroppedAnyCoverageNodeCount;
 	uint32 m_WorldBytes;
 
 	TerrainGenerateResult_t() :
@@ -30,6 +31,7 @@ struct TerrainGenerateResult_t
 		m_RebuiltRegionCount(0),
 		m_UnchangedRegionCount(0),
 		m_DroppedCoverageNodeCount(0),
+		m_DroppedAnyCoverageNodeCount(0),
 		m_WorldBytes(0)
 	{
 	}

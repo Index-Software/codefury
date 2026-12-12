@@ -109,11 +109,14 @@ FragmentOutput_t main(
     float4 weightsSample = tex2Dlod(
         TerrainWeightsMap,
         float4(input.baseWeightsUV.zw, 0.0, 0.0));
+    float weightsTotal = weightsSample.r + weightsSample.g +
+        weightsSample.b + weightsSample.a;
     float3 detailColor =
         weightsSample.r * tex2D(TerrainLayer0, input.layerUV01.xy).rgb +
         weightsSample.g * tex2D(TerrainLayer1, input.layerUV01.zw).rgb +
         weightsSample.b * tex2D(TerrainLayer2, input.layerUV23.xy).rgb +
-        weightsSample.a * tex2D(TerrainLayer3, input.layerUV23.zw).rgb;
+        weightsSample.a * tex2D(TerrainLayer3, input.layerUV23.zw).rgb +
+        saturate(1.0 - weightsTotal) * baseColor;
     float detailFade = 0.0;
     if (DetailFadeEnd > DetailFadeStart)
     {
