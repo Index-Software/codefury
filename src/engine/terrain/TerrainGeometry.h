@@ -122,6 +122,27 @@ public:
 		uint32 level,
 		float32& outStart,
 		float32& outEnd);
+	static void GetDetailFadeRange(
+		float64 baseRange,
+		uint32 materialLevels,
+		float32& outStart,
+		float32& outEnd);
+	static void GetBaseUvTransform(
+		uint32 level,
+		uint32 ix,
+		uint32 iz,
+		uint32 tileLevel,
+		float32& outOffsetX,
+		float32& outOffsetZ,
+		float32& outScale);
+	static void GetLayerUvParams(
+		float64 nodeOriginX,
+		float64 nodeOriginZ,
+		float64 extent,
+		const float32* pTilings,
+		float32* outScales,
+		float32* outOffsetX,
+		float32* outOffsetZ);
 	static uint16 DecodeHeightSample(
 		const uint8* pData,
 		uint32 offset);

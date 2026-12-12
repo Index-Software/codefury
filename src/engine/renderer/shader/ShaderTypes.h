@@ -71,6 +71,15 @@ struct CfModel_t
 	CMatrix4 m_Model;
 }; // 128 bytes
 
+// CF_BINDING_TERRAIN_NODE
+struct CfTerrainNode_t
+{
+	CVector4 m_BaseUV;
+	CVector4 m_LayerScale;
+	CVector4 m_LayerOffsetX;
+	CVector4 m_LayerOffsetZ;
+}; // 64 bytes
+
 class CShaderLayouts
 {
 public:
@@ -167,7 +176,6 @@ public:
 		layout.m_UniformOffsets.AddToTail(16);
 		layout.m_UniformOffsets.AddToTail(32);
 		layout.m_UniformOffsets.AddToTail(48);
-		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(68);
 		layout.m_UniformOffsets.AddToTail(72);
 		layout.m_UniformOffsets.AddToTail(80);
@@ -181,6 +189,28 @@ public:
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_Binding = CF_BINDING_CAMERA;
 		layout.m_Size = sizeof(CfCamera_t);
+
+		return layout;
+	}
+
+	static UniformBlockLayout_t GetTerrainNodeLayout()
+	{
+		UniformBlockLayout_t layout;
+		layout.m_UniformNames.AddToTail("g_TerrainBaseUV");
+		layout.m_UniformNames.AddToTail("g_TerrainLayerScale");
+		layout.m_UniformNames.AddToTail("g_TerrainLayerOffsetX");
+		layout.m_UniformNames.AddToTail("g_TerrainLayerOffsetZ");
+		layout.m_UniformOffsets.AddToTail(0);
+		layout.m_UniformOffsets.AddToTail(16);
+		layout.m_UniformOffsets.AddToTail(32);
+		layout.m_UniformOffsets.AddToTail(48);
+		layout.m_UniformOffsets.AddToTail(64);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_UniformSizes.AddToTail(16);
+		layout.m_Binding = CF_BINDING_TERRAIN_NODE;
+		layout.m_Size = sizeof(CfTerrainNode_t);
 
 		return layout;
 	}

@@ -32,6 +32,13 @@ struct VertexOutput_t
 #ifdef CF_LIT_TEXTURED
     float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_TERRAIN
+    float4 baseWeightsUV : TEXCOORD4;
+#endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+    float4 layerUV01 : TEXCOORD5;
+    float4 layerUV23 : TEXCOORD6;
+#endif // CF_TERRAIN_NEAR
 };
 
 #ifdef CF_TERRAIN
@@ -42,7 +49,11 @@ VertexOutput_t main(
     uniform float4x4 g_MVP,
     uniform float4x4 g_Model,
     uniform float MorphStart,
-    uniform float MorphEnd)
+    uniform float MorphEnd,
+    uniform float4 g_TerrainBaseUV,
+    uniform float4 g_TerrainLayerScale,
+    uniform float4 g_TerrainLayerOffsetX,
+    uniform float4 g_TerrainLayerOffsetZ)
 {
     VertexOutput_t output;
     float3 unmorphedWorldPos = mul(
@@ -63,6 +74,20 @@ VertexOutput_t main(
     output.worldPos = worldPos.xyz;
     output.normal = normalize(normal.xyz * 2.0 - 1.0);
     output.color = float3(1.0, 1.0, 1.0);
+    float2 localXZ = position.xz;
+    output.baseWeightsUV.xy =
+        g_TerrainBaseUV.xy + localXZ * g_TerrainBaseUV.z;
+    output.baseWeightsUV.zw = localXZ;
+#ifdef CF_TERRAIN_NEAR
+    output.layerUV01.xy = localXZ * g_TerrainLayerScale.x +
+        float2(g_TerrainLayerOffsetX.x, g_TerrainLayerOffsetZ.x);
+    output.layerUV01.zw = localXZ * g_TerrainLayerScale.y +
+        float2(g_TerrainLayerOffsetX.y, g_TerrainLayerOffsetZ.y);
+    output.layerUV23.xy = localXZ * g_TerrainLayerScale.z +
+        float2(g_TerrainLayerOffsetX.z, g_TerrainLayerOffsetZ.z);
+    output.layerUV23.zw = localXZ * g_TerrainLayerScale.w +
+        float2(g_TerrainLayerOffsetX.w, g_TerrainLayerOffsetZ.w);
+#endif // CF_TERRAIN_NEAR
     output.position = mul(g_MVP, float4(localPosition, 1.0));
 #ifndef LIT_PASS_ADD
     output.shadowPos = GetDirectionalShadowPos(worldPos.xyz, output.normal);

@@ -25,6 +25,7 @@
 	#define CF_BINDING_GLOBAL_ENV_MAP 13
 	#define CF_BINDING_SHADOW_MAP 14
 	#define CF_BINDING_POINT_SHADOW_MAP 15
+	#define CF_BINDING_TERRAIN_NODE 17
 #else // defined(__cplusplus) || defined(__SLANG__)
 	#define CF_BINDING_FXAA register(c6)
 	#define CF_BINDING_SMAA register(c6)
@@ -38,6 +39,7 @@
 	#define CF_BINDING_GLOBAL_ENV_MAP TEXUNIT13
 	#define CF_BINDING_SHADOW_MAP TEXUNIT14
 	#define CF_BINDING_POINT_SHADOW_MAP TEXUNIT15
+	#define CF_BINDING_TERRAIN_NODE register(c17)
 #endif // !defined(__cplusplus) && !defined(__SLANG__)
 
 #endif // SHADER_BINDINGS_H

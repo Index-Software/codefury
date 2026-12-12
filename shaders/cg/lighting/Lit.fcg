@@ -35,6 +35,13 @@ struct FragmentInput_t
 #ifdef CF_LIT_TEXTURED
     float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_TERRAIN
+    float4 baseWeightsUV : TEXCOORD4;
+#endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+    float4 layerUV01 : TEXCOORD5;
+    float4 layerUV23 : TEXCOORD6;
+#endif // CF_TERRAIN_NEAR
     float isFrontFace : VFACE;
     float4 position : WPOS;
 };
@@ -48,6 +55,17 @@ struct FragmentOutput_t
 uniform sampler2D AlbedoMap : TEXUNIT0;
 #endif // CF_LIT_TEXTURED
 
+#ifdef CF_TERRAIN
+uniform sampler2D TerrainBaseColorMap : TEXUNIT5;
+#endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+uniform sampler2D TerrainLayer0 : TEXUNIT0;
+uniform sampler2D TerrainLayer1 : TEXUNIT1;
+uniform sampler2D TerrainLayer2 : TEXUNIT2;
+uniform sampler2D TerrainLayer3 : TEXUNIT3;
+uniform sampler2D TerrainWeightsMap : TEXUNIT4;
+#endif // CF_TERRAIN_NEAR
+
 FragmentOutput_t main(
     FragmentInput_t input,
     uniform float Smoothness,
@@ -60,6 +78,11 @@ FragmentOutput_t main(
     ,
     uniform float4 Color
 #endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+    ,
+    uniform float DetailFadeStart,
+    uniform float DetailFadeEnd
+#endif // CF_TERRAIN_NEAR
 )
 {
     FragmentOutput_t output;
@@ -79,7 +102,35 @@ FragmentOutput_t main(
     }
 
 #ifdef CF_TERRAIN
-    float3 albedo_srgb = Color.rgb;
+#ifdef CF_TERRAIN_NEAR
+    float3 baseColor = tex2D(
+        TerrainBaseColorMap,
+        input.baseWeightsUV.xy).rgb;
+    float4 weightsSample = tex2Dlod(
+        TerrainWeightsMap,
+        float4(input.baseWeightsUV.zw, 0.0, 0.0));
+    float3 detailColor =
+        weightsSample.r * tex2D(TerrainLayer0, input.layerUV01.xy).rgb +
+        weightsSample.g * tex2D(TerrainLayer1, input.layerUV01.zw).rgb +
+        weightsSample.b * tex2D(TerrainLayer2, input.layerUV23.xy).rgb +
+        weightsSample.a * tex2D(TerrainLayer3, input.layerUV23.zw).rgb;
+    float detailFade = 0.0;
+    if (DetailFadeEnd > DetailFadeStart)
+    {
+        detailFade = saturate(
+            (length(input.worldPos) - DetailFadeStart) /
+            (DetailFadeEnd - DetailFadeStart));
+    }
+
+    float3 albedo_srgb = Color.rgb * lerp(
+        detailColor,
+        baseColor,
+        detailFade);
+#else // CF_TERRAIN_NEAR
+    float3 albedo_srgb = Color.rgb * tex2D(
+        TerrainBaseColorMap,
+        input.baseWeightsUV.xy).rgb;
+#endif // CF_TERRAIN_NEAR
 #else // CF_TERRAIN
 #ifdef CF_LIT_TEXTURED
     float4 albedoSample = tex2D(AlbedoMap, input.texCoord);

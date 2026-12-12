@@ -27,7 +27,25 @@
 {
     float MorphEnd;
 };
+
+[vk::binding(CF_BINDING_TERRAIN_NODE, 0)] cbuffer TerrainNodeParams
+{
+    float4 g_TerrainBaseUV;
+    float4 g_TerrainLayerScale;
+    float4 g_TerrainLayerOffsetX;
+    float4 g_TerrainLayerOffsetZ;
+};
 #endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+[vk::binding(18, 0)] cbuffer DetailFadeStartParams
+{
+    float DetailFadeStart;
+};
+[vk::binding(19, 0)] cbuffer DetailFadeEndParams
+{
+    float DetailFadeEnd;
+};
+#endif // CF_TERRAIN_NEAR
 
 struct VertexInput_t
 {
@@ -52,6 +70,13 @@ struct VertexOutput_t
 #ifdef CF_LIT_TEXTURED
     [vk::location(4)] float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_TERRAIN
+    [vk::location(4)] float4 baseWeightsUV : TEXCOORD4;
+#endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+    [vk::location(5)] float4 layerUV01 : TEXCOORD5;
+    [vk::location(6)] float4 layerUV23 : TEXCOORD6;
+#endif // CF_TERRAIN_NEAR
 };
 
 [shader("vertex")]
@@ -79,6 +104,20 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
     output.normal = normalize(input.normal.xyz * 2.0 - 1.0);
     output.color = float3(1.0, 1.0, 1.0);
+    float2 localXZ = input.position.xz;
+    output.baseWeightsUV.xy =
+        g_TerrainBaseUV.xy + localXZ * g_TerrainBaseUV.z;
+    output.baseWeightsUV.zw = localXZ;
+#ifdef CF_TERRAIN_NEAR
+    output.layerUV01.xy = localXZ * g_TerrainLayerScale.x +
+        float2(g_TerrainLayerOffsetX.x, g_TerrainLayerOffsetZ.x);
+    output.layerUV01.zw = localXZ * g_TerrainLayerScale.y +
+        float2(g_TerrainLayerOffsetX.y, g_TerrainLayerOffsetZ.y);
+    output.layerUV23.xy = localXZ * g_TerrainLayerScale.z +
+        float2(g_TerrainLayerOffsetX.z, g_TerrainLayerOffsetZ.z);
+    output.layerUV23.zw = localXZ * g_TerrainLayerScale.w +
+        float2(g_TerrainLayerOffsetX.w, g_TerrainLayerOffsetZ.w);
+#endif // CF_TERRAIN_NEAR
     output.position = mul(float4(localPosition, 1.0), g_MVP);
 #else // CF_TERRAIN
     float4 worldPos = mul(float4(input.position, 1.0), g_Model);
@@ -118,6 +157,16 @@ VertexOutput_t vertMain(VertexInput_t input)
 #ifdef CF_LIT_TEXTURED
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_TERRAIN
+[vk::binding(5, 0)] uniform Sampler2D TerrainBaseColorMap;
+#endif // CF_TERRAIN
+#ifdef CF_TERRAIN_NEAR
+[vk::binding(0, 0)] uniform Sampler2D TerrainLayer0;
+[vk::binding(1, 0)] uniform Sampler2D TerrainLayer1;
+[vk::binding(2, 0)] uniform Sampler2D TerrainLayer2;
+[vk::binding(3, 0)] uniform Sampler2D TerrainLayer3;
+[vk::binding(4, 0)] uniform Sampler2D TerrainWeightsMap;
+#endif // CF_TERRAIN_NEAR
 
 [shader("fragment")]
 float4 fragMain(
@@ -138,7 +187,33 @@ float4 fragMain(
     }
 
 #ifdef CF_TERRAIN
-    float3 albedo_srgb = Color.rgb;
+#ifdef CF_TERRAIN_NEAR
+    float3 baseColor = TerrainBaseColorMap.Sample(
+        input.baseWeightsUV.xy).rgb;
+    float4 weightsSample = TerrainWeightsMap.SampleLevel(
+        input.baseWeightsUV.zw,
+        0.0);
+    float3 detailColor =
+        weightsSample.r * TerrainLayer0.Sample(input.layerUV01.xy).rgb +
+        weightsSample.g * TerrainLayer1.Sample(input.layerUV01.zw).rgb +
+        weightsSample.b * TerrainLayer2.Sample(input.layerUV23.xy).rgb +
+        weightsSample.a * TerrainLayer3.Sample(input.layerUV23.zw).rgb;
+    float detailFade = 0.0;
+    if (DetailFadeEnd > DetailFadeStart)
+    {
+        detailFade = saturate(
+            (length(input.worldPos) - DetailFadeStart) /
+            (DetailFadeEnd - DetailFadeStart));
+    }
+
+    float3 albedo_srgb = Color.rgb * lerp(
+        detailColor,
+        baseColor,
+        detailFade);
+#else // CF_TERRAIN_NEAR
+    float3 albedo_srgb = Color.rgb * TerrainBaseColorMap.Sample(
+        input.baseWeightsUV.xy).rgb;
+#endif // CF_TERRAIN_NEAR
 #else // CF_TERRAIN
 #ifdef CF_LIT_TEXTURED
     float4 albedoSample = AlbedoMap.Sample(input.texCoord);

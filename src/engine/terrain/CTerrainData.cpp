@@ -14,7 +14,12 @@
 #include "debug/Profiler.h"
 #include "config/ConfigVar.h"
 #include "renderer/material/Material.h"
+#include "renderer/material/MaterialCache.h"
 #include "renderer/model/Model.h"
+#include "renderer/shader/ShaderTypes.h"
+#include "renderer/texture/TextureData.h"
+#include "renderer/texture/TextureSerializer.h"
+#include "utils/AssetDatabase.h"
 #include "utils/UtlMemory.h"
 #include "utils/Utils.h"
 #include "mathsfury/Vector4.h"
@@ -28,6 +33,22 @@ static CConfigVar s_rTerrainNodePool(
 	1,
 	1048576,
 	"Terrain node pool size");
+
+static CConfigVar s_rTerrainWeightsPool(
+	"r_terrainWeightsPool",
+	CApplication::GetPlatform() == Platform_t::PS3 ? 128 : 256,
+	ConfigVarArchive,
+	0,
+	1048576,
+	"Terrain weights texture pool size");
+
+static CConfigVar s_rTerrainBaseColorPool(
+	"r_terrainBaseColorPool",
+	CApplication::GetPlatform() == Platform_t::PS3 ? 128 : 256,
+	ConfigVarArchive,
+	0,
+	1048576,
+	"Terrain base color texture pool size");
 
 static CConfigVar s_rTerrainLod(
 	"r_terrainLod",
@@ -275,21 +296,112 @@ static bool BuildVerticesFromHeightBytes(
 	return true;
 }
 
-static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
+static bool ParseTextureBlock(
+	const uint8* pBytes,
+	uint32 byteCount,
+	TextureFileFormat_t::Enum expectedFormat,
+	uint32 expectedSize,
+	bool expectSRGB,
+	CUtlVector<uint8>& outPayload)
+{
+	if (!pBytes || byteCount == 0)
+	{
+		return false;
+	}
+
+	CUtlVector<uint8> bytes;
+	bytes.SetCount(int32(byteCount));
+	memcpy(bytes.Base(), pBytes, byteCount);
+	TextureData_t data;
+	if (!CTextureSerializer::Deserialize(bytes, data) ||
+		data.m_Format != uint8(expectedFormat) ||
+		data.m_Kind != uint8(TextureFileKind_t::Texture2D) ||
+		data.m_Width != expectedSize ||
+		data.m_Height != expectedSize ||
+		data.m_MipCount != uint8(
+			CTextureLayout::GetFullMipCount(expectedSize, expectedSize)) ||
+		((data.m_Flags & uint8(TextureFileFlags_t::SRGB)) != 0) !=
+			expectSRGB)
+	{
+		return false;
+	}
+
+	outPayload = data.m_Payload;
+
+	return true;
+}
+
+static bool LoadTextureBlock(
+	const char* pPath,
+	uint32 offset,
+	uint32 size,
+	TextureFileFormat_t::Enum expectedFormat,
+	uint32 expectedSize,
+	bool expectSRGB,
+	CUtlVector<uint8>& outPayload)
 {
 	CUtlVector<uint8> bytes;
-	pJob->m_IsLoaded = ReadHeightBlock(
-			pJob->m_Path.c_str(),
-			pJob->m_Offset,
-			pJob->m_Size,
-			bytes) &&
-		BuildVerticesFromHeightBytes(
+	return ReadHeightBlock(pPath, offset, size, bytes) &&
+		ParseTextureBlock(
 			bytes.Base(),
 			uint32(bytes.Count()),
-			pJob->m_MinH,
-			pJob->m_MaxH,
-			pJob->m_Spacing,
-			pJob->m_Vertices);
+			expectedFormat,
+			expectedSize,
+			expectSRGB,
+			outPayload);
+}
+
+static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
+{
+	pJob->m_AreVerticesLoaded = !pJob->m_LoadVertices;
+	pJob->m_AreWeightsLoaded = !pJob->m_LoadWeights;
+	pJob->m_AreBaseColorLoaded = !pJob->m_LoadBaseColor;
+	if (pJob->m_LoadVertices)
+	{
+		CUtlVector<uint8> bytes;
+		pJob->m_AreVerticesLoaded = ReadHeightBlock(
+				pJob->m_Path.c_str(),
+				pJob->m_Offset,
+				pJob->m_Size,
+				bytes) &&
+			BuildVerticesFromHeightBytes(
+				bytes.Base(),
+				uint32(bytes.Count()),
+				pJob->m_MinH,
+				pJob->m_MaxH,
+				pJob->m_Spacing,
+				pJob->m_Vertices);
+	}
+
+	if (pJob->m_LoadWeights)
+	{
+		pJob->m_AreWeightsLoaded = pJob->m_WeightsSize > 0 &&
+			LoadTextureBlock(
+				pJob->m_Path.c_str(),
+				pJob->m_WeightsOffset,
+				pJob->m_WeightsSize,
+				TextureFileFormat_t::ARGB8,
+				pJob->m_ExpectedWeightsSize,
+				false,
+				pJob->m_WeightsPayload);
+	}
+
+	if (pJob->m_LoadBaseColor)
+	{
+		pJob->m_AreBaseColorLoaded = pJob->m_BaseColorSize > 0 &&
+			LoadTextureBlock(
+				pJob->m_Path.c_str(),
+				pJob->m_BaseColorOffset,
+				pJob->m_BaseColorSize,
+				TextureFileFormat_t::BC1,
+				pJob->m_ExpectedBaseColorSize,
+				true,
+				pJob->m_BaseColorPayload);
+	}
+
+	pJob->m_IsLoaded = pJob->m_AreVerticesLoaded &&
+		pJob->m_AreWeightsLoaded &&
+		pJob->m_AreBaseColorLoaded;
 }
 
 bool TerrainNodeIsResident(int32 nodeIndex, void* pContext)
@@ -418,7 +530,22 @@ CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_RenderableCursor(0),
 	m_HasRefreshedMaterials(false),
 	m_LastShowLod(false),
-	m_HasWarnedLodRangeClamp(false)
+	m_HasWarnedLodRangeClamp(false),
+	m_hWhiteTexture(0),
+	m_hTerrainNodeBuffer(0),
+	m_hTerrainNodeLayout(0),
+	m_MaterialLevels(0),
+	m_BaseColorMinLevel(0xFF),
+	m_WeightsTextureSize(0),
+	m_BaseColorTextureSize(0),
+	m_WeightsPoolSize(0),
+	m_BaseColorPoolSize(0),
+	m_WeightsLoads(0),
+	m_BaseColorLoads(0),
+	m_WeightsEvictions(0),
+	m_BaseColorEvictions(0),
+	m_DetailFadeStart(0.0f),
+	m_DetailFadeEnd(0.0f)
 {
 	m_Layout = BuildTerrainLayout();
 }
@@ -463,6 +590,11 @@ CMaterial* CTerrainData::GetLevelMaterial(uint32 level) const
 	}
 
 	return m_Materials.Get(int32(level));
+}
+
+CMaterial* CTerrainData::GetNearLevelMaterial(uint32 level) const
+{
+	return m_NearMaterials.Get(int32(level));
 }
 
 const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
@@ -526,6 +658,19 @@ const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
 		if (nodeIndex >= 0 && nodeIndex < m_NodeLastUsedFrames.Count())
 		{
 			m_NodeLastUsedFrames[nodeIndex] = m_FrameCounter;
+		}
+
+		if (nodeIndex >= 0 &&
+			nodeIndex < m_NodeWeightsSlots.Count() &&
+			m_NodeWeightsSlots[nodeIndex] >= 0)
+		{
+			m_NodeWeightsLastUsed[nodeIndex] = m_FrameCounter;
+		}
+
+		const int32 tileNodeIndex = FindResidentBaseColorTile(nodeIndex);
+		if (tileNodeIndex >= 0)
+		{
+			m_NodeBaseColorLastUsed[tileNodeIndex] = m_FrameCounter;
 		}
 	}
 
@@ -595,6 +740,8 @@ void CTerrainData::PrintStats() const
 	uint32 pinnedCount = 0;
 	uint32 pendingCount = 0;
 	uint32 failedCount = 0;
+	uint32 weightsResidentCount = 0;
+	uint32 baseColorResidentCount = 0;
 	for (int32 i = 0; i < m_Nodes.Count(); i++)
 	{
 		if (i < m_NodeSlotIndices.Count() && m_NodeSlotIndices[i] >= 0)
@@ -616,6 +763,18 @@ void CTerrainData::PrintStats() const
 		{
 			failedCount++;
 		}
+
+		if (i < m_NodeWeightsSlots.Count() &&
+			m_NodeWeightsSlots[i] >= 0)
+		{
+			weightsResidentCount++;
+		}
+
+		if (i < m_NodeBaseColorSlots.Count() &&
+			m_NodeBaseColorSlots[i] >= 0)
+		{
+			baseColorResidentCount++;
+		}
 	}
 
 	Msg("Terrain nodes %u\n", uint32(m_Nodes.Count()));
@@ -630,6 +789,18 @@ void CTerrainData::PrintStats() const
 		m_LoadsCompleted,
 		m_Evictions,
 		failedCount);
+	Msg(
+		"Terrain weights pool %u resident %u loads %u evictions %u\n",
+		m_WeightsPoolSize,
+		weightsResidentCount,
+		m_WeightsLoads,
+		m_WeightsEvictions);
+	Msg(
+		"Terrain base color pool %u resident %u loads %u evictions %u\n",
+		m_BaseColorPoolSize,
+		baseColorResidentCount,
+		m_BaseColorLoads,
+		m_BaseColorEvictions);
 	Msg(
 		"Terrain metadata %llu bytes\n",
 		static_cast<unsigned long long>(m_MetadataBytes));
@@ -662,6 +833,22 @@ bool CTerrainData::Load(const char* pPath)
 	m_MinLevel = requestedLod < m_LevelCount - 1
 		? requestedLod
 		: m_LevelCount - 1;
+	m_MaterialLevels = uint32(world.m_MaterialLevels) < m_LevelCount
+		? uint32(world.m_MaterialLevels)
+		: m_LevelCount;
+	m_BaseColorMinLevel = uint32(world.m_BaseColorMinLevel);
+	m_WeightsTextureSize = uint32(1) << uint32(world.m_WeightsSizeLog2);
+	m_BaseColorTextureSize =
+		uint32(1) << uint32(world.m_BaseColorTileSizeLog2);
+	m_Palette = world.m_Palette;
+	const int32 weightsPoolValue = s_rTerrainWeightsPool.GetInt();
+	m_WeightsPoolSize = weightsPoolValue < 0
+		? 0
+		: uint32(weightsPoolValue);
+	const int32 baseColorPoolValue = s_rTerrainBaseColorPool.GetInt();
+	m_BaseColorPoolSize = baseColorPoolValue < 0
+		? 0
+		: uint32(baseColorPoolValue);
 	char stem[1024];
 	if (!GetRegionStem(pPath, stem, uint32(sizeof(stem))))
 	{
@@ -740,6 +927,20 @@ bool CTerrainData::Load(const char* pPath)
 		m_NodePinFlags[i] = 0;
 	}
 
+	m_NodeWeightsSlots.SetCount(m_Nodes.Count());
+	m_NodeWeightsLastUsed.SetCount(m_Nodes.Count());
+	m_NodeWeightsPinFlags.SetCount(m_Nodes.Count());
+	m_NodeBaseColorSlots.SetCount(m_Nodes.Count());
+	m_NodeBaseColorLastUsed.SetCount(m_Nodes.Count());
+	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	{
+		m_NodeWeightsSlots[i] = -1;
+		m_NodeWeightsLastUsed[i] = 0;
+		m_NodeWeightsPinFlags[i] = 0;
+		m_NodeBaseColorSlots[i] = -1;
+		m_NodeBaseColorLastUsed[i] = 0;
+	}
+
 	int32 errorNodeIndex = -1;
 	if (!CTerrainGeometry::BuildNodeGrid(
 			m_NodeInfos,
@@ -807,6 +1008,31 @@ bool CTerrainData::Load(const char* pPath)
 		return false;
 	}
 
+	if (m_BaseColorMinLevel != 0xFF)
+	{
+		uint32 pinnedBaseColorCount = 0;
+		for (int32 i = 0; i < m_Nodes.Count(); i++)
+		{
+			if (m_NodePinFlags[i] != 0 &&
+				m_Nodes[i].m_Record.m_BaseColorSize > 0)
+			{
+				pinnedBaseColorCount++;
+			}
+		}
+
+		if (pinnedBaseColorCount > m_BaseColorPoolSize)
+		{
+			Warning(
+				"[CTerrainData] Terrain %s needs %u pinned base color "
+				"tiles, over the %u base color pool\n",
+				pPath,
+				pinnedBaseColorCount,
+				m_BaseColorPoolSize);
+
+			return false;
+		}
+	}
+
 	if (!CreatePool(m_PoolSize))
 	{
 		Warning(
@@ -817,11 +1043,30 @@ bool CTerrainData::Load(const char* pPath)
 		return false;
 	}
 
+	if (!CreateTexturePools())
+	{
+		Warning(
+			"[CTerrainData] Failed to create texture pools for %s\n",
+			pPath);
+		ReleaseBuffers();
+
+		return false;
+	}
+
+	ResolvePaletteMaterials();
+
 	const uint32 worldPayloadStart = CTerrainSerializer::GetWorldPayloadOffset(
 		uint32(world.m_Palette.Count()),
 		world.m_RegionsPerSide,
 		uint32(world.m_NodeRecords.Count()));
 	if (!LoadPinnedNodes(world.m_Payload, worldPayloadStart))
+	{
+		ReleaseBuffers();
+
+		return false;
+	}
+
+	if (!LoadPinnedBaseColorTiles(world.m_Payload, worldPayloadStart))
 	{
 		ReleaseBuffers();
 
@@ -893,6 +1138,257 @@ bool CTerrainData::CreatePool(uint32 poolSize)
 		BufferUsage_t::Dynamic);
 
 	return m_hPoolBuffer != 0;
+}
+
+bool CTerrainData::CreateTexturePools()
+{
+	const bool hasWeights = m_MaterialLevels > 0 && !m_Palette.IsEmpty();
+	if (hasWeights && m_WeightsPoolSize > 0 &&
+		!CreatePoolTextures(
+			m_WeightsPoolSize,
+			TextureFormat_t::ARGB8,
+			m_WeightsTextureSize,
+			m_WeightsPoolTextures))
+	{
+		return false;
+	}
+
+	if (hasWeights && m_WeightsPoolSize > 0)
+	{
+		m_WeightsSlotOwners.SetCount(int32(m_WeightsPoolSize));
+		for (uint32 i = 0; i < m_WeightsPoolSize; i++)
+		{
+			m_WeightsSlotOwners[int32(i)] = -1;
+		}
+	}
+
+	if (m_BaseColorMinLevel != 0xFF && m_BaseColorPoolSize > 0 &&
+		!CreatePoolTextures(
+			m_BaseColorPoolSize,
+			TextureFormat_t::SBC1,
+			m_BaseColorTextureSize,
+			m_BaseColorPoolTextures))
+	{
+		return false;
+	}
+
+	if (m_BaseColorMinLevel != 0xFF && m_BaseColorPoolSize > 0)
+	{
+		m_BaseColorSlotOwners.SetCount(int32(m_BaseColorPoolSize));
+		for (uint32 i = 0; i < m_BaseColorPoolSize; i++)
+		{
+			m_BaseColorSlotOwners[int32(i)] = -1;
+		}
+	}
+
+	const uint32 whitePixel = 0xFFFFFFFF;
+	m_hWhiteTexture = m_pRenderer->CreateTexture2D(
+		1,
+		1,
+		TextureFormat_t::RGBA8,
+		&whitePixel,
+		false);
+	if (!m_hWhiteTexture)
+	{
+		Warning("[CTerrainData] Failed to create white texture\n");
+
+		return false;
+	}
+
+	return CreateTerrainNodeBuffer();
+}
+
+bool CTerrainData::CreatePoolTextures(
+	uint32 poolSize,
+	TextureFormat_t::Enum format,
+	uint32 textureSize,
+	CUtlVector<TextureHandle>& outTextures)
+{
+	TextureDesc_t desc;
+	desc.m_Kind = TextureKind_t::Texture2D;
+	desc.m_Format = format;
+	desc.m_Width = textureSize;
+	desc.m_Height = textureSize;
+	desc.m_MipCount = CTextureLayout::GetFullMipCount(textureSize, textureSize);
+	const uint32 payloadSize = CTextureLayout::GetTexturePayloadByteSize(desc);
+	CUtlVector<uint8> zeroPayload;
+	zeroPayload.SetCount(int32(payloadSize));
+	memset(zeroPayload.Base(), 0, size_t(payloadSize));
+	outTextures.RemoveAll();
+	for (uint32 i = 0; i < poolSize; i++)
+	{
+		const TextureHandle hTexture = m_pRenderer->CreateTexture(
+			desc,
+			zeroPayload.Base(),
+			payloadSize);
+		if (!hTexture)
+		{
+			Warning("[CTerrainData] Failed to create texture pool\n");
+			DestroyPoolTextures(outTextures);
+
+			return false;
+		}
+
+		outTextures.AddToTail(hTexture);
+	}
+
+	return true;
+}
+
+void CTerrainData::DestroyPoolTextures(CUtlVector<TextureHandle>& textures)
+{
+	if (m_pRenderer)
+	{
+		for (int32 i = 0; i < textures.Count(); i++)
+		{
+			if (textures[i] != 0)
+			{
+				m_pRenderer->DestroyTexture(textures[i]);
+			}
+		}
+	}
+
+	textures.RemoveAll();
+}
+
+bool CTerrainData::CreateTerrainNodeBuffer()
+{
+	UniformBlockLayout_t layout = CShaderLayouts::GetTerrainNodeLayout();
+	m_hTerrainNodeLayout = m_pRenderer->CreateUniformBlockLayout(layout);
+	if (!m_hTerrainNodeLayout)
+	{
+		Warning("[CTerrainData] Failed to create terrain node layout\n");
+
+		return false;
+	}
+
+	m_hTerrainNodeBuffer = m_pRenderer->CreateConstantBuffer(
+		layout.m_Size,
+		BufferUsage_t::Dynamic);
+	if (!m_hTerrainNodeBuffer)
+	{
+		Warning("[CTerrainData] Failed to create terrain node buffer\n");
+		m_pRenderer->DestroyUniformBlockLayout(m_hTerrainNodeLayout);
+		m_hTerrainNodeLayout = 0;
+
+		return false;
+	}
+
+	return true;
+}
+
+void CTerrainData::ResolvePaletteMaterials()
+{
+	m_PaletteMaterials.RemoveAll();
+	m_PaletteTextures.RemoveAll();
+	for (int32 i = 0; i < m_Palette.Count(); i++)
+	{
+		CTexture* pTexture = CF_NULL;
+		const AssetGUID_t& guid = m_Palette[i].m_GUID;
+		const AssetEntry_t* pEntry = CAssetDatabase::FindByGUID(guid);
+		if (!pEntry)
+		{
+			char guidBuffer[33];
+			guid.WriteHex(guidBuffer);
+			Warning(
+				"[CTerrainData] Failed to resolve terrain palette "
+				"material %s\n",
+				guidBuffer);
+		}
+		else if (pEntry->m_Type != AssetType_t::Material)
+		{
+			Warning(
+				"[CTerrainData] Failed to resolve terrain palette "
+				"material %s\n",
+				pEntry->m_Path.c_str());
+		}
+		else
+		{
+			CRef<CMaterial> material = CMaterialCache::LoadFromFile(
+				m_pRenderer,
+				pEntry->m_Path.c_str());
+			if (material.IsValid())
+			{
+				m_PaletteMaterials.Add(material.Get());
+				const CRef<CTexture>& texture =
+					material->GetTexture(MaterialTextureSlot_t::BaseColor);
+				if (texture.IsValid())
+				{
+					pTexture = texture.Get();
+				}
+			}
+
+			if (!pTexture)
+			{
+				Warning(
+					"[CTerrainData] Terrain palette material %s has no "
+					"base color texture\n",
+					pEntry->m_Path.c_str());
+			}
+		}
+
+		m_PaletteTextures.AddToTail(pTexture);
+	}
+}
+
+int32 CTerrainData::GetBaseColorTileNode(int32 nodeIndex) const
+{
+	if (nodeIndex < 0 || nodeIndex >= m_Nodes.Count() ||
+		m_BaseColorMinLevel == 0xFF)
+	{
+		return -1;
+	}
+
+	const TerrainNodeInfo_t& node = m_Nodes[nodeIndex].m_Info;
+	if (node.m_Level >= m_BaseColorMinLevel)
+	{
+		return nodeIndex;
+	}
+
+	const uint32 diff = m_BaseColorMinLevel - node.m_Level;
+	int32 tileNodeIndex = -1;
+	if (!CTerrainGeometry::FindNode(
+			m_NodeGrid,
+			m_LevelOffsets,
+			m_NodesPerSide,
+			m_BaseColorMinLevel,
+			node.m_IX >> diff,
+			node.m_IZ >> diff,
+			tileNodeIndex))
+	{
+		return -1;
+	}
+
+	return tileNodeIndex;
+}
+
+int32 CTerrainData::FindResidentBaseColorTile(int32 nodeIndex) const
+{
+	int32 tileNodeIndex = GetBaseColorTileNode(nodeIndex);
+	while (tileNodeIndex >= 0 &&
+		tileNodeIndex < m_NodeBaseColorSlots.Count())
+	{
+		if (m_NodeBaseColorSlots[tileNodeIndex] >= 0)
+		{
+			return tileNodeIndex;
+		}
+
+		const TerrainNodeInfo_t& tile = m_Nodes[tileNodeIndex].m_Info;
+		if (tile.m_Level + 1 >= m_LevelCount ||
+			!CTerrainGeometry::FindNode(
+				m_NodeGrid,
+				m_LevelOffsets,
+				m_NodesPerSide,
+				tile.m_Level + 1,
+				tile.m_IX >> 1,
+				tile.m_IZ >> 1,
+				tileNodeIndex))
+		{
+			return -1;
+		}
+	}
+
+	return -1;
 }
 
 bool CTerrainData::LoadPinnedNodes(
@@ -973,6 +1469,269 @@ bool CTerrainData::LoadPinnedNodes(
 	return true;
 }
 
+bool CTerrainData::LoadPinnedBaseColorTiles(
+	const CUtlVector<uint8>& worldPayload,
+	uint32 worldPayloadStart)
+{
+	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	{
+		if (m_NodePinFlags[i] == 0 ||
+			m_Nodes[i].m_Record.m_BaseColorSize == 0)
+		{
+			continue;
+		}
+
+		const TerrainRuntimeNode_t& node = m_Nodes[i];
+		const TerrainNodeRecord_t& record = node.m_Record;
+		CUtlVector<uint8> payload;
+		bool isLoaded = false;
+		if (node.m_SourceIndex == 0)
+		{
+			if (record.m_BaseColorOffset >= worldPayloadStart)
+			{
+				const uint32 payloadOffset =
+					record.m_BaseColorOffset - worldPayloadStart;
+				if (payloadOffset <= uint32(worldPayload.Count()) &&
+					record.m_BaseColorSize <=
+						uint32(worldPayload.Count()) - payloadOffset)
+				{
+					isLoaded = ParseTextureBlock(
+						worldPayload.Base() + payloadOffset,
+						record.m_BaseColorSize,
+						TextureFileFormat_t::BC1,
+						m_BaseColorTextureSize,
+						true,
+						payload);
+				}
+			}
+		}
+		else
+		{
+			CUtlVector<uint8> bytes;
+			isLoaded = ReadHeightBlock(
+					m_SourcePaths[node.m_SourceIndex].c_str(),
+					record.m_BaseColorOffset,
+					record.m_BaseColorSize,
+					bytes) &&
+				ParseTextureBlock(
+					bytes.Base(),
+					uint32(bytes.Count()),
+					TextureFileFormat_t::BC1,
+					m_BaseColorTextureSize,
+					true,
+					payload);
+		}
+
+		if (!isLoaded)
+		{
+			Warning(
+				"[CTerrainData] Failed to load pinned terrain base "
+				"color tile from %s\n",
+				m_SourcePaths[node.m_SourceIndex].c_str());
+
+			return false;
+		}
+
+		if (!UploadBaseColor(i, payload, false))
+		{
+			Warning(
+				"[CTerrainData] Failed to upload pinned terrain base "
+				"color tile from %s\n",
+				m_SourcePaths[node.m_SourceIndex].c_str());
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+int32 CTerrainData::FindFreeWeightsSlot() const
+{
+	for (int32 i = 0; i < m_WeightsSlotOwners.Count(); i++)
+	{
+		if (m_WeightsSlotOwners[i] < 0)
+		{
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+int32 CTerrainData::AssignWeightsSlot(int32 nodeIndex)
+{
+	int32 slot = FindFreeWeightsSlot();
+	if (slot < 0)
+	{
+		const int32 victim = CTerrainGeometry::FindLruVictim(
+			m_NodeWeightsSlots,
+			m_NodeWeightsLastUsed,
+			m_NodeWeightsPinFlags,
+			m_FrameCounter,
+			m_pRenderer->GetMaxFrameLatency() + 1);
+		if (victim < 0)
+		{
+			return -1;
+		}
+
+		slot = m_NodeWeightsSlots[victim];
+		m_NodeWeightsSlots[victim] = -1;
+		m_WeightsEvictions++;
+	}
+
+	m_WeightsSlotOwners[slot] = nodeIndex;
+	m_NodeWeightsSlots[nodeIndex] = slot;
+
+	return slot;
+}
+
+int32 CTerrainData::FindFreeBaseColorSlot() const
+{
+	for (int32 i = 0; i < m_BaseColorSlotOwners.Count(); i++)
+	{
+		if (m_BaseColorSlotOwners[i] < 0)
+		{
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+int32 CTerrainData::AssignBaseColorSlot(int32 nodeIndex)
+{
+	int32 slot = FindFreeBaseColorSlot();
+	if (slot < 0)
+	{
+		const int32 victim = CTerrainGeometry::FindLruVictim(
+			m_NodeBaseColorSlots,
+			m_NodeBaseColorLastUsed,
+			m_NodePinFlags,
+			m_FrameCounter,
+			m_pRenderer->GetMaxFrameLatency() + 1);
+		if (victim < 0)
+		{
+			return -1;
+		}
+
+		slot = m_NodeBaseColorSlots[victim];
+		m_NodeBaseColorSlots[victim] = -1;
+		m_BaseColorEvictions++;
+	}
+
+	m_BaseColorSlotOwners[slot] = nodeIndex;
+	m_NodeBaseColorSlots[nodeIndex] = slot;
+
+	return slot;
+}
+
+bool CTerrainData::UploadPoolTexture(
+	TextureHandle hTexture,
+	const CUtlVector<uint8>& payload,
+	TextureFormat_t::Enum format,
+	uint32 textureSize)
+{
+	TextureDesc_t desc;
+	desc.m_Kind = TextureKind_t::Texture2D;
+	desc.m_Format = format;
+	desc.m_Width = textureSize;
+	desc.m_Height = textureSize;
+	desc.m_MipCount = CTextureLayout::GetFullMipCount(textureSize, textureSize);
+	if (uint32(payload.Count()) !=
+		CTextureLayout::GetTexturePayloadByteSize(desc))
+	{
+		return false;
+	}
+
+	uint32 offset = 0;
+	for (uint32 mip = 0; mip < desc.m_MipCount; mip++)
+	{
+		const uint32 levelSize = CTextureLayout::GetTextureLevelByteSize(
+			format,
+			textureSize,
+			textureSize,
+			mip);
+		m_pRenderer->UpdateTexture(
+			hTexture,
+			payload.Base() + int32(offset),
+			mip);
+		offset += levelSize;
+	}
+
+	return true;
+}
+
+bool CTerrainData::UploadWeights(
+	int32 nodeIndex,
+	const CUtlVector<uint8>& payload,
+	bool shouldEvict)
+{
+	if (m_WeightsPoolTextures.IsEmpty() ||
+		nodeIndex < 0 || nodeIndex >= m_NodeWeightsSlots.Count())
+	{
+		return false;
+	}
+
+	int32 slot = FindFreeWeightsSlot();
+	if (slot < 0 && shouldEvict)
+	{
+		slot = AssignWeightsSlot(nodeIndex);
+	}
+
+	if (slot < 0 ||
+		!UploadPoolTexture(
+			m_WeightsPoolTextures[slot],
+			payload,
+			TextureFormat_t::ARGB8,
+			m_WeightsTextureSize))
+	{
+		return false;
+	}
+
+	m_WeightsSlotOwners[slot] = nodeIndex;
+	m_NodeWeightsSlots[nodeIndex] = slot;
+	m_NodeWeightsLastUsed[nodeIndex] = m_FrameCounter;
+	m_WeightsLoads++;
+
+	return true;
+}
+
+bool CTerrainData::UploadBaseColor(
+	int32 nodeIndex,
+	const CUtlVector<uint8>& payload,
+	bool shouldEvict)
+{
+	if (m_BaseColorPoolTextures.IsEmpty() ||
+		nodeIndex < 0 || nodeIndex >= m_NodeBaseColorSlots.Count())
+	{
+		return false;
+	}
+
+	int32 slot = FindFreeBaseColorSlot();
+	if (slot < 0 && shouldEvict)
+	{
+		slot = AssignBaseColorSlot(nodeIndex);
+	}
+
+	if (slot < 0 ||
+		!UploadPoolTexture(
+			m_BaseColorPoolTextures[slot],
+			payload,
+			TextureFormat_t::SBC1,
+			m_BaseColorTextureSize))
+	{
+		return false;
+	}
+
+	m_BaseColorSlotOwners[slot] = nodeIndex;
+	m_NodeBaseColorSlots[nodeIndex] = slot;
+	m_NodeBaseColorLastUsed[nodeIndex] = m_FrameCounter;
+	m_BaseColorLoads++;
+
+	return true;
+}
+
 int32 CTerrainData::FindFreeSlot() const
 {
 	for (int32 i = 0; i < m_SlotOwners.Count(); i++)
@@ -1041,52 +1800,139 @@ bool CTerrainData::UploadNode(
 	return true;
 }
 
+void CTerrainData::WarnLoadFailed(const CFixedString& path)
+{
+	for (int32 w = 0; w < m_WarnedFailedFiles.Count(); w++)
+	{
+		if (m_WarnedFailedFiles[w] == path)
+		{
+			return;
+		}
+	}
+
+	Warning(
+		"[CTerrainData] Failed to load terrain node from %s\n",
+		path.c_str());
+	m_WarnedFailedFiles.AddToTail(path);
+}
+
+uint32 CTerrainData::GetJobUploadCost(
+	const TerrainNodeLoadJob_t* pJob) const
+{
+	if (!pJob || pJob->m_Generation != m_Generation ||
+		pJob->m_NodeIndex < 0 || pJob->m_NodeIndex >= m_Nodes.Count())
+	{
+		return 0;
+	}
+
+	uint32 cost = 0;
+	if (pJob->m_LoadVertices && pJob->m_AreVerticesLoaded)
+	{
+		cost++;
+	}
+
+	if (pJob->m_LoadWeights && pJob->m_AreWeightsLoaded)
+	{
+		cost++;
+	}
+
+	if (pJob->m_LoadBaseColor && pJob->m_AreBaseColorLoaded)
+	{
+		cost++;
+	}
+
+	return cost;
+}
+
+void CTerrainData::ProcessJob(TerrainNodeLoadJob_t* pJob)
+{
+	if (!pJob || pJob->m_Generation != m_Generation ||
+		pJob->m_NodeIndex < 0 || pJob->m_NodeIndex >= m_Nodes.Count())
+	{
+		return;
+	}
+
+	TerrainRuntimeNode_t& node = m_Nodes[pJob->m_NodeIndex];
+	if (pJob->m_LoadVertices)
+	{
+		node.m_IsPending = false;
+		if (!pJob->m_AreVerticesLoaded)
+		{
+			node.m_IsFailed = true;
+			WarnLoadFailed(pJob->m_Path);
+		}
+		else if (m_NodeSlotIndices[pJob->m_NodeIndex] < 0 &&
+			UploadNode(pJob->m_NodeIndex, pJob->m_Vertices, true))
+		{
+			m_LoadsCompleted++;
+		}
+	}
+
+	if (pJob->m_LoadWeights)
+	{
+		node.m_IsWeightsPending = false;
+		if (!pJob->m_AreWeightsLoaded)
+		{
+			node.m_IsWeightsFailed = true;
+			WarnLoadFailed(pJob->m_Path);
+		}
+		else if (m_NodeWeightsSlots[pJob->m_NodeIndex] < 0)
+		{
+			UploadWeights(
+				pJob->m_NodeIndex,
+				pJob->m_WeightsPayload,
+				true);
+		}
+	}
+
+	if (pJob->m_LoadBaseColor)
+	{
+		node.m_IsBaseColorPending = false;
+		if (!pJob->m_AreBaseColorLoaded)
+		{
+			node.m_IsBaseColorFailed = true;
+			WarnLoadFailed(pJob->m_Path);
+		}
+		else if (m_NodeBaseColorSlots[pJob->m_NodeIndex] < 0)
+		{
+			UploadBaseColor(
+				pJob->m_NodeIndex,
+				pJob->m_BaseColorPayload,
+				true);
+		}
+	}
+}
+
 void CTerrainData::ProcessCompletions()
 {
 	PROFILE_SCOPE("Terrain Stream");
 
-	CUtlVector<TerrainNodeLoadJob_t*> jobs;
-	m_LoadQueue.CollectCompletions(
-		jobs,
-		s_rTerrainUploadsPerFrame.GetInt());
-	for (int32 i = 0; i < jobs.Count(); i++)
+	CUtlVector<TerrainNodeLoadJob_t*> completedJobs;
+	m_LoadQueue.CollectCompletions(completedJobs);
+	for (int32 i = 0; i < completedJobs.Count(); i++)
 	{
-		TerrainNodeLoadJob_t* pJob = jobs[i];
-		if (pJob->m_Generation == m_Generation &&
-			pJob->m_NodeIndex >= 0 &&
-			pJob->m_NodeIndex < m_Nodes.Count())
+		m_DeferredJobs.AddToTail(completedJobs[i]);
+	}
+
+	int32 budget = s_rTerrainUploadsPerFrame.GetInt();
+	if (budget < 1)
+	{
+		budget = 1;
+	}
+
+	uint32 used = 0;
+	while (m_DeferredJobs.Count() > 0)
+	{
+		TerrainNodeLoadJob_t* pJob = m_DeferredJobs[0];
+		const uint32 cost = GetJobUploadCost(pJob);
+		if (used > 0 && used + cost > uint32(budget))
 		{
-			m_Nodes[pJob->m_NodeIndex].m_IsPending = false;
-			if (!pJob->m_IsLoaded)
-			{
-				m_Nodes[pJob->m_NodeIndex].m_IsFailed = true;
-				bool hasWarned = false;
-				for (int32 w = 0; w < m_WarnedFailedFiles.Count(); w++)
-				{
-					if (m_WarnedFailedFiles[w] == pJob->m_Path)
-					{
-						hasWarned = true;
-
-						break;
-					}
-				}
-
-				if (!hasWarned)
-				{
-					Warning(
-						"[CTerrainData] Failed to load terrain node "
-						"from %s\n",
-						pJob->m_Path.c_str());
-					m_WarnedFailedFiles.AddToTail(pJob->m_Path);
-				}
-			}
-			else if (m_NodeSlotIndices[pJob->m_NodeIndex] < 0 &&
-				UploadNode(pJob->m_NodeIndex, pJob->m_Vertices, true))
-			{
-				m_LoadsCompleted++;
-			}
+			break;
 		}
 
+		m_DeferredJobs.RemoveAt(0);
+		ProcessJob(pJob);
+		used += cost;
 		CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(pJob);
 	}
 }
@@ -1094,11 +1940,6 @@ void CTerrainData::ProcessCompletions()
 void CTerrainData::PushRequests()
 {
 	PROFILE_SCOPE("Terrain Stream");
-
-	if (m_Requests.Count() == 0)
-	{
-		return;
-	}
 
 	if (!m_LoadQueue.Start(
 			"TerrainLoader",
@@ -1132,10 +1973,28 @@ void CTerrainData::PushRequests()
 		}
 
 		const TerrainNodeRecord_t& record = node.m_Record;
+		const bool shouldLoadWeights = record.m_WeightsSize > 0 &&
+			!m_WeightsPoolTextures.IsEmpty() &&
+			nodeIndex < m_NodeWeightsSlots.Count() &&
+			m_NodeWeightsSlots[nodeIndex] < 0 &&
+			!node.m_IsWeightsPending && !node.m_IsWeightsFailed &&
+			node.m_Info.m_Level < m_MaterialLevels;
+		const bool shouldLoadBaseColor = record.m_BaseColorSize > 0 &&
+			!m_BaseColorPoolTextures.IsEmpty() &&
+			nodeIndex < m_NodeBaseColorSlots.Count() &&
+			m_NodeBaseColorSlots[nodeIndex] < 0 &&
+			!node.m_IsBaseColorPending && !node.m_IsBaseColorFailed &&
+			node.m_Info.m_Level >= m_BaseColorMinLevel;
 		pJob->m_Path =
 			m_SourcePaths[node.m_SourceIndex];
 		pJob->m_Offset = record.m_HeightsOffset;
 		pJob->m_Size = record.m_HeightsSize;
+		pJob->m_WeightsOffset = record.m_WeightsOffset;
+		pJob->m_WeightsSize = record.m_WeightsSize;
+		pJob->m_BaseColorOffset = record.m_BaseColorOffset;
+		pJob->m_BaseColorSize = record.m_BaseColorSize;
+		pJob->m_ExpectedWeightsSize = m_WeightsTextureSize;
+		pJob->m_ExpectedBaseColorSize = m_BaseColorTextureSize;
 		pJob->m_NodeIndex = nodeIndex;
 		pJob->m_Generation = m_Generation;
 		pJob->m_Level = node.m_Info.m_Level;
@@ -1145,6 +2004,9 @@ void CTerrainData::PushRequests()
 			CTerrainGeometry::GetLevelSampleSpacing(
 				node.m_Info.m_Level,
 				m_SampleSpacing));
+		pJob->m_LoadVertices = true;
+		pJob->m_LoadWeights = shouldLoadWeights;
+		pJob->m_LoadBaseColor = shouldLoadBaseColor;
 		if (!m_LoadQueue.Push(pJob))
 		{
 			CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(pJob);
@@ -1153,18 +2015,214 @@ void CTerrainData::PushRequests()
 		}
 
 		node.m_IsPending = true;
+		if (shouldLoadWeights)
+		{
+			node.m_IsWeightsPending = true;
+		}
+
+		if (shouldLoadBaseColor)
+		{
+			node.m_IsBaseColorPending = true;
+		}
+	}
+
+	PushTextureRequests();
+}
+
+static bool TextureRequestComesFirst(
+	const TerrainTextureRequest_t& first,
+	const TerrainTextureRequest_t& second)
+{
+	if (first.m_Level != second.m_Level)
+	{
+		return first.m_Level > second.m_Level;
+	}
+
+	if (first.m_DistanceSq != second.m_DistanceSq)
+	{
+		return first.m_DistanceSq < second.m_DistanceSq;
+	}
+
+	return first.m_Kind < second.m_Kind;
+}
+
+static void SortTextureRequests(
+	CUtlVector<TerrainTextureRequest_t>& requests)
+{
+	for (int32 i = 1; i < requests.Count(); i++)
+	{
+		const TerrainTextureRequest_t request = requests[i];
+		int32 j = i - 1;
+		while (j >= 0 && TextureRequestComesFirst(request, requests[j]))
+		{
+			requests[j + 1] = requests[j];
+			j--;
+		}
+
+		requests[j + 1] = request;
+	}
+}
+
+void CTerrainData::PushTextureRequests()
+{
+	m_TextureRequests.RemoveAll();
+	for (int32 i = 0; i < m_Selections.Count(); i++)
+	{
+		const int32 nodeIndex = m_Selections[i].m_NodeIndex;
+		if (nodeIndex < 0 || nodeIndex >= m_Nodes.Count())
+		{
+			continue;
+		}
+
+		TerrainRuntimeNode_t& node = m_Nodes[nodeIndex];
+		const float32 distanceSq = m_Selections[i].m_SortKey;
+		if (!m_WeightsPoolTextures.IsEmpty() &&
+			node.m_Info.m_Level < m_MaterialLevels &&
+			node.m_Record.m_WeightsSize > 0 &&
+			nodeIndex < m_NodeWeightsSlots.Count() &&
+			m_NodeWeightsSlots[nodeIndex] < 0 &&
+			!node.m_IsPending && !node.m_IsWeightsPending &&
+			!node.m_IsWeightsFailed)
+		{
+			bool isDuplicate = false;
+			for (int32 r = 0; r < m_TextureRequests.Count(); r++)
+			{
+				if (m_TextureRequests[r].m_NodeIndex == nodeIndex &&
+					m_TextureRequests[r].m_Kind ==
+						uint32(TerrainTextureRequestKind_t::Weights))
+				{
+					isDuplicate = true;
+
+					break;
+				}
+			}
+
+			if (!isDuplicate)
+			{
+				m_TextureRequests.AddToTail(TerrainTextureRequest_t(
+					nodeIndex,
+					node.m_Info.m_Level,
+					uint32(TerrainTextureRequestKind_t::Weights),
+					distanceSq));
+			}
+		}
+
+		const int32 tileNodeIndex = GetBaseColorTileNode(nodeIndex);
+		if (tileNodeIndex >= 0 &&
+			!m_BaseColorPoolTextures.IsEmpty())
+		{
+			TerrainRuntimeNode_t& tileNode = m_Nodes[tileNodeIndex];
+			if (tileNode.m_Record.m_BaseColorSize > 0 &&
+				tileNodeIndex < m_NodeBaseColorSlots.Count() &&
+				m_NodeBaseColorSlots[tileNodeIndex] < 0 &&
+				!tileNode.m_IsPending &&
+				!tileNode.m_IsBaseColorPending &&
+				!tileNode.m_IsBaseColorFailed)
+			{
+				bool isDuplicate = false;
+				for (int32 r = 0; r < m_TextureRequests.Count(); r++)
+				{
+					if (m_TextureRequests[r].m_NodeIndex == tileNodeIndex &&
+						m_TextureRequests[r].m_Kind ==
+							uint32(
+								TerrainTextureRequestKind_t::BaseColor))
+					{
+						isDuplicate = true;
+
+						break;
+					}
+				}
+
+				if (!isDuplicate)
+				{
+					m_TextureRequests.AddToTail(TerrainTextureRequest_t(
+						tileNodeIndex,
+						tileNode.m_Info.m_Level,
+						uint32(TerrainTextureRequestKind_t::BaseColor),
+						distanceSq));
+				}
+			}
+		}
+	}
+
+	SortTextureRequests(m_TextureRequests);
+	for (int32 i = 0; i < m_TextureRequests.Count(); i++)
+	{
+		const TerrainTextureRequest_t& request = m_TextureRequests[i];
+		const int32 nodeIndex = request.m_NodeIndex;
+		if (nodeIndex < 0 || nodeIndex >= m_Nodes.Count())
+		{
+			continue;
+		}
+
+		TerrainRuntimeNode_t& node = m_Nodes[nodeIndex];
+		const bool isWeights =
+			request.m_Kind == uint32(TerrainTextureRequestKind_t::Weights);
+		if (isWeights &&
+			(node.m_IsWeightsPending || node.m_IsWeightsFailed ||
+				m_NodeWeightsSlots[nodeIndex] >= 0))
+		{
+			continue;
+		}
+
+		if (!isWeights &&
+			(node.m_IsBaseColorPending || node.m_IsBaseColorFailed ||
+				m_NodeBaseColorSlots[nodeIndex] >= 0))
+		{
+			continue;
+		}
+
+		TerrainNodeLoadJob_t* pJob = m_LoadQueue.CreateJob();
+		if (!pJob)
+		{
+			break;
+		}
+
+		const TerrainNodeRecord_t& record = node.m_Record;
+		pJob->m_Path = m_SourcePaths[node.m_SourceIndex];
+		pJob->m_WeightsOffset = record.m_WeightsOffset;
+		pJob->m_WeightsSize = record.m_WeightsSize;
+		pJob->m_BaseColorOffset = record.m_BaseColorOffset;
+		pJob->m_BaseColorSize = record.m_BaseColorSize;
+		pJob->m_ExpectedWeightsSize = m_WeightsTextureSize;
+		pJob->m_ExpectedBaseColorSize = m_BaseColorTextureSize;
+		pJob->m_NodeIndex = nodeIndex;
+		pJob->m_Generation = m_Generation;
+		pJob->m_Level = node.m_Info.m_Level;
+		pJob->m_LoadWeights = isWeights;
+		pJob->m_LoadBaseColor = !isWeights;
+		if (!m_LoadQueue.Push(pJob))
+		{
+			CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(pJob);
+
+			break;
+		}
+
+		if (isWeights)
+		{
+			node.m_IsWeightsPending = true;
+		}
+		else
+		{
+			node.m_IsBaseColorPending = true;
+		}
 	}
 }
 
 bool CTerrainData::CreateLevelMaterials()
 {
 	m_Materials.RemoveAll();
+	m_NearMaterials.RemoveAll();
 	m_MorphStarts.SetCount(int32(m_LevelCount));
 	m_MorphEnds.SetCount(int32(m_LevelCount));
+	m_NearMorphStarts.SetCount(int32(m_LevelCount));
+	m_NearMorphEnds.SetCount(int32(m_LevelCount));
 	for (uint32 i = 0; i < m_LevelCount; i++)
 	{
 		m_MorphStarts[int32(i)] = -1.0f;
 		m_MorphEnds[int32(i)] = -1.0f;
+		m_NearMorphStarts[int32(i)] = -1.0f;
+		m_NearMorphEnds[int32(i)] = -1.0f;
 	}
 
 	for (uint32 level = 0; level < m_LevelCount; level++)
@@ -1190,6 +2248,34 @@ bool CTerrainData::CreateLevelMaterials()
 		m_Materials.Add(material.Get());
 	}
 
+	if (!m_WeightsPoolTextures.IsEmpty())
+	{
+		for (uint32 level = 0; level < m_MaterialLevels; level++)
+		{
+			CRef<CMaterial> material = CRef<CMaterial>::Create(m_pRenderer);
+			if (!material.IsValid())
+			{
+				return false;
+			}
+
+			material->SetShader("lighting/TerrainNear");
+			if (material->GetShader().IsValid())
+			{
+				material->SetFloat("Smoothness", 0.0f);
+				material->SetFloat("Metallic", 0.0f);
+				material->SetFloat("MorphStart", 0.0f);
+				material->SetFloat("MorphEnd", 0.0f);
+				material->SetFloat("DetailFadeStart", 0.0f);
+				material->SetFloat("DetailFadeEnd", 0.0f);
+				material->SetVector(
+					"Color",
+					CVector4(0.5f, 0.5f, 0.5f, 1.0f));
+			}
+
+			m_NearMaterials.Add(material.Get());
+		}
+	}
+
 	return true;
 }
 
@@ -1204,6 +2290,16 @@ void CTerrainData::RefreshLevelMaterials(
 		color.m_G != m_LastColor.m_G ||
 		color.m_B != m_LastColor.m_B ||
 		color.m_A != m_LastColor.m_A;
+	float32 detailFadeStart = 0.0f;
+	float32 detailFadeEnd = 0.0f;
+	CTerrainGeometry::GetDetailFadeRange(
+		baseRange,
+		m_MaterialLevels,
+		detailFadeStart,
+		detailFadeEnd);
+	const bool isFadeChanged = !m_HasRefreshedMaterials ||
+		detailFadeStart != m_DetailFadeStart ||
+		detailFadeEnd != m_DetailFadeEnd;
 	for (uint32 level = 0; level < m_LevelCount; level++)
 	{
 		CMaterial* pMaterial = GetLevelMaterial(level);
@@ -1244,6 +2340,51 @@ void CTerrainData::RefreshLevelMaterials(
 		}
 	}
 
+	for (uint32 level = 0; level < m_MaterialLevels; level++)
+	{
+		CMaterial* pMaterial = GetNearLevelMaterial(level);
+		if (!pMaterial || !pMaterial->GetShader().IsValid())
+		{
+			continue;
+		}
+
+		float32 morphStart = 0.0f;
+		float32 morphEnd = 0.0f;
+		CTerrainGeometry::GetMorphRange(
+			baseRange,
+			level,
+			morphStart,
+			morphEnd);
+		if (!m_HasRefreshedMaterials ||
+			morphStart != m_NearMorphStarts[int32(level)] ||
+			morphEnd != m_NearMorphEnds[int32(level)] ||
+			isFadeChanged)
+		{
+			pMaterial->SetFloat("MorphStart", morphStart);
+			pMaterial->SetFloat("MorphEnd", morphEnd);
+			pMaterial->SetFloat("DetailFadeStart", detailFadeStart);
+			pMaterial->SetFloat("DetailFadeEnd", detailFadeEnd);
+			m_NearMorphStarts[int32(level)] = morphStart;
+			m_NearMorphEnds[int32(level)] = morphEnd;
+		}
+
+		if (isColorChanged)
+		{
+			const CColor levelColor = showLod
+				? GetDebugLodColor(level)
+				: color;
+			pMaterial->SetVector(
+				"Color",
+				CVector4(
+					levelColor.m_R,
+					levelColor.m_G,
+					levelColor.m_B,
+					levelColor.m_A));
+		}
+	}
+
+	m_DetailFadeStart = detailFadeStart;
+	m_DetailFadeEnd = detailFadeEnd;
 	m_LastColor = color;
 	m_LastShowLod = showLod;
 	m_HasRefreshedMaterials = true;
@@ -1273,6 +2414,29 @@ void CTerrainData::ReleaseBuffers()
 		m_pRenderer->DestroyBuffer(m_hPoolBuffer);
 		m_hPoolBuffer = 0;
 	}
+
+	DestroyPoolTextures(m_WeightsPoolTextures);
+	DestroyPoolTextures(m_BaseColorPoolTextures);
+	if (m_hWhiteTexture)
+	{
+		m_pRenderer->DestroyTexture(m_hWhiteTexture);
+		m_hWhiteTexture = 0;
+	}
+
+	if (m_hTerrainNodeBuffer)
+	{
+		m_pRenderer->DestroyBuffer(m_hTerrainNodeBuffer);
+		m_hTerrainNodeBuffer = 0;
+	}
+
+	if (m_hTerrainNodeLayout)
+	{
+		m_pRenderer->DestroyUniformBlockLayout(m_hTerrainNodeLayout);
+		m_hTerrainNodeLayout = 0;
+	}
+
+	m_PaletteMaterials.RemoveAll();
+	m_PaletteTextures.RemoveAll();
 }
 
 void CTerrainData::StopLoadQueue()
@@ -1290,6 +2454,14 @@ void CTerrainData::StopLoadQueue()
 	{
 		CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(queuedJobs[i]);
 	}
+
+	for (int32 i = 0; i < m_DeferredJobs.Count(); i++)
+	{
+		CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(
+			m_DeferredJobs[i]);
+	}
+
+	m_DeferredJobs.RemoveAll();
 }
 
 CTerrainNodeRenderable::CTerrainNodeRenderable() :
@@ -1351,8 +2523,19 @@ CMaterial* CTerrainNodeRenderable::GetMaterial() const
 		return CF_NULL;
 	}
 
-	return m_pData->GetLevelMaterial(
-		m_pData->m_Nodes[m_NodeIndex].m_Info.m_Level);
+	const uint32 level = m_pData->m_Nodes[m_NodeIndex].m_Info.m_Level;
+	if (level < m_pData->m_MaterialLevels &&
+		m_NodeIndex < m_pData->m_NodeWeightsSlots.Count() &&
+		m_pData->m_NodeWeightsSlots[m_NodeIndex] >= 0)
+	{
+		CMaterial* pNearMaterial = m_pData->GetNearLevelMaterial(level);
+		if (pNearMaterial)
+		{
+			return pNearMaterial;
+		}
+	}
+
+	return m_pData->GetLevelMaterial(level);
 }
 
 bool CTerrainNodeRenderable::IsShadowCaster() const
@@ -1379,6 +2562,147 @@ void CTerrainNodeRenderable::Draw(IRenderer& renderer) const
 		!m_pData->m_hPoolBuffer || !m_pData->m_hIndexBuffer)
 	{
 		return;
+	}
+
+	const TerrainRuntimeNode_t& node = m_pData->m_Nodes[m_NodeIndex];
+	const uint32 level = node.m_Info.m_Level;
+	const float64 extent = CTerrainGeometry::GetNodeExtent(
+		level,
+		m_pData->m_SampleSpacing);
+	const int32 tileNodeIndex =
+		m_pData->FindResidentBaseColorTile(m_NodeIndex);
+	float32 baseOffsetX = 0.0f;
+	float32 baseOffsetZ = 0.0f;
+	float32 baseScale = 1.0f;
+	if (tileNodeIndex >= 0)
+	{
+		CTerrainGeometry::GetBaseUvTransform(
+			level,
+			node.m_Info.m_IX,
+			node.m_Info.m_IZ,
+			m_pData->m_Nodes[tileNodeIndex].m_Info.m_Level,
+			baseOffsetX,
+			baseOffsetZ,
+			baseScale);
+	}
+	float32 tilings[4];
+	float32 layerScales[4];
+	float32 layerOffsetX[4];
+	float32 layerOffsetZ[4];
+	for (uint32 layerSlot = 0; layerSlot < 4; layerSlot++)
+	{
+		tilings[layerSlot] = 0.0f;
+		const uint8 paletteIndex = node.m_Record.m_Palette[layerSlot];
+		if (paletteIndex != 0xFF &&
+			paletteIndex < m_pData->m_Palette.Count())
+		{
+			tilings[layerSlot] =
+				m_pData->m_Palette[int32(paletteIndex)].m_Tiling;
+		}
+	}
+
+	CTerrainGeometry::GetLayerUvParams(
+		float64(node.m_Info.m_IX) * extent,
+		float64(node.m_Info.m_IZ) * extent,
+		extent,
+		tilings,
+		layerScales,
+		layerOffsetX,
+		layerOffsetZ);
+	CfTerrainNode_t nodeParams;
+	nodeParams.m_BaseUV = CVector4(baseOffsetX, baseOffsetZ, baseScale, 0.0f);
+	nodeParams.m_LayerScale = CVector4(
+		layerScales[0],
+		layerScales[1],
+		layerScales[2],
+		layerScales[3]);
+	nodeParams.m_LayerOffsetX = CVector4(
+		layerOffsetX[0],
+		layerOffsetX[1],
+		layerOffsetX[2],
+		layerOffsetX[3]);
+	nodeParams.m_LayerOffsetZ = CVector4(
+		layerOffsetZ[0],
+		layerOffsetZ[1],
+		layerOffsetZ[2],
+		layerOffsetZ[3]);
+	if (m_pData->m_hTerrainNodeBuffer && m_pData->m_hTerrainNodeLayout)
+	{
+		renderer.UpdateBuffer(
+			m_pData->m_hTerrainNodeBuffer,
+			&nodeParams,
+			sizeof(CfTerrainNode_t),
+			0);
+		renderer.SetConstantBuffer(
+			m_pData->m_hTerrainNodeBuffer,
+			m_pData->m_hTerrainNodeLayout,
+			CF_BINDING_TERRAIN_NODE,
+			ShaderStageVertex);
+	}
+
+	const int32 weightsSlot = m_NodeIndex <
+		m_pData->m_NodeWeightsSlots.Count()
+		? m_pData->m_NodeWeightsSlots[m_NodeIndex]
+		: -1;
+	const bool isNear = level < m_pData->m_MaterialLevels &&
+		weightsSlot >= 0 &&
+		weightsSlot < m_pData->m_WeightsPoolTextures.Count() &&
+		m_pData->GetNearLevelMaterial(level) != CF_NULL;
+	if (isNear)
+	{
+		for (uint32 layerSlot = 0; layerSlot < 4; layerSlot++)
+		{
+			const uint8 paletteIndex = node.m_Record.m_Palette[layerSlot];
+			CTexture* pLayerTexture = CF_NULL;
+			if (paletteIndex != 0xFF &&
+				paletteIndex < m_pData->m_PaletteTextures.Count())
+			{
+				pLayerTexture = m_pData->m_PaletteTextures[
+					int32(paletteIndex)];
+			}
+
+			if (pLayerTexture && pLayerTexture->GetHandle() != 0)
+			{
+				renderer.SetTexture(
+					pLayerTexture->GetHandle(),
+					layerSlot,
+					ShaderStageFragment,
+					TextureWrapMode_t::Repeat);
+			}
+			else if (m_pData->m_hWhiteTexture)
+			{
+				renderer.SetTexture(
+					m_pData->m_hWhiteTexture,
+					layerSlot,
+					ShaderStageFragment,
+					TextureWrapMode_t::ClampToEdge);
+			}
+		}
+
+		renderer.SetTexture(
+			m_pData->m_WeightsPoolTextures[weightsSlot],
+			4,
+			ShaderStageFragment,
+			TextureWrapMode_t::ClampToEdge);
+	}
+
+	TextureHandle hBaseColor = m_pData->m_hWhiteTexture;
+	if (tileNodeIndex >= 0)
+	{
+		const int32 baseSlot = m_pData->m_NodeBaseColorSlots[tileNodeIndex];
+		if (baseSlot < m_pData->m_BaseColorPoolTextures.Count())
+		{
+			hBaseColor = m_pData->m_BaseColorPoolTextures[baseSlot];
+		}
+	}
+
+	if (hBaseColor)
+	{
+		renderer.SetTexture(
+			hBaseColor,
+			5,
+			ShaderStageFragment,
+			TextureWrapMode_t::ClampToEdge);
 	}
 
 	renderer.SetVertexBuffer(

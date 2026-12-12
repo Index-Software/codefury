@@ -166,9 +166,12 @@ CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
 	}
 
 	if (pMaterial->GetShader().IsValid() &&
+		(strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/Terrain") == 0 ||
 		strcmp(
 			pMaterial->GetShader()->GetName(),
-			"lighting/Terrain") == 0)
+			"lighting/TerrainNear") == 0))
 	{
 		if (!m_pTerrainCastMaterial.IsValid())
 		{

@@ -441,6 +441,79 @@ void CTerrainGeometry::GetMorphRange(
 	outEnd = float32(end);
 }
 
+void CTerrainGeometry::GetDetailFadeRange(
+	float64 baseRange,
+	uint32 materialLevels,
+	float32& outStart,
+	float32& outEnd)
+{
+	if (materialLevels == 0)
+	{
+		outStart = 0.0f;
+		outEnd = 0.0f;
+
+		return;
+	}
+
+	const float64 end = GetLevelRange(baseRange, materialLevels - 1);
+	outEnd = float32(end);
+	outStart = float32(end * 0.6);
+}
+
+void CTerrainGeometry::GetBaseUvTransform(
+	uint32 level,
+	uint32 ix,
+	uint32 iz,
+	uint32 tileLevel,
+	float32& outOffsetX,
+	float32& outOffsetZ,
+	float32& outScale)
+{
+	outOffsetX = 0.0f;
+	outOffsetZ = 0.0f;
+	outScale = 1.0f;
+	if (tileLevel == 0xFF || level >= tileLevel)
+	{
+		return;
+	}
+
+	const uint32 diff = tileLevel - level;
+	const uint32 mask = (uint32(1) << diff) - 1;
+	outScale = 1.0f / float32(uint32(1) << diff);
+	outOffsetX = float32(ix & mask) * outScale;
+	outOffsetZ = float32(iz & mask) * outScale;
+}
+
+void CTerrainGeometry::GetLayerUvParams(
+	float64 nodeOriginX,
+	float64 nodeOriginZ,
+	float64 extent,
+	const float32* pTilings,
+	float32* outScales,
+	float32* outOffsetX,
+	float32* outOffsetZ)
+{
+	// Tiling is repeats per metre (layer period is 1 / tiling metres)
+	for (uint32 slot = 0; slot < 4; slot++)
+	{
+		const float64 tiling = pTilings ? float64(pTilings[slot]) : 0.0;
+		if (!(tiling > 0.0))
+		{
+			outScales[slot] = 0.0f;
+			outOffsetX[slot] = 0.0f;
+			outOffsetZ[slot] = 0.0f;
+
+			continue;
+		}
+
+		const float64 scaledX = nodeOriginX * tiling;
+		const float64 scaledZ = nodeOriginZ * tiling;
+		outScales[slot] = float32(extent * tiling);
+		outOffsetX[slot] = float32(scaledX - floor(scaledX));
+		outOffsetZ[slot] = float32(scaledZ - floor(scaledZ));
+	}
+}
+
 uint16 CTerrainGeometry::DecodeHeightSample(
 	const uint8* pData,
 	uint32 offset)
