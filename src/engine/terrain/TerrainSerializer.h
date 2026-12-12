@@ -36,6 +36,10 @@ public:
 	static bool Deserialize(
 		const CUtlVector<uint8>& bytes,
 		TerrainRegionData_t& outData);
+	static bool DeserializeRegionHeader(
+		const CUtlVector<uint8>& headerBytes,
+		uint32 fileSize,
+		TerrainRegionData_t& outData);
 };
 
 #endif // TERRAIN_SERIALIZER_H

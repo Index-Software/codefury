@@ -74,10 +74,41 @@ struct TerrainSelection_t
 	}
 };
 
+typedef bool (*TerrainResidencyCallback_t)(
+	int32 nodeIndex,
+	void* pContext);
+
+struct TerrainRequest_t
+{
+	int32 m_NodeIndex;
+	uint32 m_Level;
+	float32 m_DistanceSq;
+
+	TerrainRequest_t() :
+		m_NodeIndex(-1),
+		m_Level(0),
+		m_DistanceSq(0.0f)
+	{
+	}
+
+	TerrainRequest_t(
+		int32 nodeIndex,
+		uint32 level,
+		float32 distanceSq) :
+		m_NodeIndex(nodeIndex),
+		m_Level(level),
+		m_DistanceSq(distanceSq)
+	{
+	}
+};
+
 class CTerrainGeometry
 {
 public:
 	static float64 GetNodeExtent(
+		uint32 level,
+		float64 sampleSpacing);
+	static float64 GetLevelSampleSpacing(
 		uint32 level,
 		float64 sampleSpacing);
 	static float64 GetLevelRange(
@@ -130,6 +161,27 @@ public:
 		const Plane_t* pFrustumPlanes,
 		float64 baseRange,
 		CUtlVector<TerrainSelection_t>& outSelections);
+	static void SelectNodesResident(
+		const CUtlVector<TerrainNodeInfo_t>& nodes,
+		const CUtlVector<int32>& nodeGrid,
+		const CUtlVector<uint32>& levelOffsets,
+		uint32 nodesPerSide,
+		float64 sampleSpacing,
+		const CVector3d& terrainOrigin,
+		const CVector3d& cameraPosition,
+		const Plane_t* pFrustumPlanes,
+		float64 baseRange,
+		uint32 minLevel,
+		TerrainResidencyCallback_t pIsResident,
+		void* pResidencyContext,
+		CUtlVector<TerrainSelection_t>& outSelections,
+		CUtlVector<TerrainRequest_t>& outRequests);
+	static int32 FindLruVictim(
+		const CUtlVector<int32>& slotIndices,
+		const CUtlVector<uint32>& lastUsedFrames,
+		const CUtlVector<uint8>& pinFlags,
+		uint32 currentFrame,
+		uint32 minAgeFrames);
 };
 
 #endif // TERRAIN_GEOMETRY_H

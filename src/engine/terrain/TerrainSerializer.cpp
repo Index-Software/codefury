@@ -635,7 +635,9 @@ static bool ParseWorld(
 
 static bool ParseRegion(
 	const CUtlVector<uint8>& bytes,
-	TerrainRegionData_t& outData)
+	TerrainRegionData_t& outData,
+	bool isHeaderOnly,
+	uint32 fileSize)
 {
 	if (bytes.Count() < s_RegionHeaderSize)
 	{
@@ -677,9 +679,14 @@ static bool ParseRegion(
 		}
 	}
 
-	if (!IsValidRegionData(outData, uint32(bytes.Count())))
+	if (!IsValidRegionData(outData, fileSize))
 	{
 		return false;
+	}
+
+	if (isHeaderOnly)
+	{
+		return reader.m_Offset == bytes.Count();
 	}
 
 	const uint32 payloadStart = uint32(RegionHeaderSize(nodeCount));
@@ -849,7 +856,23 @@ bool CTerrainSerializer::Deserialize(
 	TerrainRegionData_t& outData)
 {
 	outData = TerrainRegionData_t();
-	if (!ParseRegion(bytes, outData))
+	if (!ParseRegion(bytes, outData, false, uint32(bytes.Count())))
+	{
+		outData = TerrainRegionData_t();
+
+		return false;
+	}
+
+	return true;
+}
+
+bool CTerrainSerializer::DeserializeRegionHeader(
+	const CUtlVector<uint8>& headerBytes,
+	uint32 fileSize,
+	TerrainRegionData_t& outData)
+{
+	outData = TerrainRegionData_t();
+	if (!ParseRegion(headerBytes, outData, true, fileSize))
 	{
 		outData = TerrainRegionData_t();
 

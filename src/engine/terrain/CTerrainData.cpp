@@ -8,6 +8,8 @@
 
 #include "terrain/CTerrainData.h"
 #include "terrain/TerrainSerializer.h"
+#include "application/Application.h"
+#include "config/ConCommand.h"
 #include "dbg.h"
 #include "debug/Profiler.h"
 #include "config/ConfigVar.h"
@@ -19,13 +21,37 @@
 #include <stdio.h>
 #include <string.h>
 
-static CConfigVar s_rTerrainMaxNodes(
-	"r_terrainMaxNodes",
-	int32(4096),
+static CConfigVar s_rTerrainNodePool(
+	"r_terrainNodePool",
+	CApplication::GetPlatform() == Platform_t::PS3 ? 1024 : 2048,
 	ConfigVarArchive,
-	int32(1),
-	int32(1048576),
-	"Maximum terrain nodes kept resident");
+	1,
+	1048576,
+	"Terrain node pool size");
+
+static CConfigVar s_rTerrainLod(
+	"r_terrainLod",
+	0,
+	ConfigVarArchive,
+	0,
+	16,
+	"Terrain LOD: 0 full detail");
+
+static CConfigVar s_rTerrainPinnedLevels(
+	"r_terrainPinnedLevels",
+	3,
+	ConfigVarArchive,
+	0,
+	16,
+	"Pinned levels from the root for single-region terrain");
+
+static CConfigVar s_rTerrainUploadsPerFrame(
+	"r_terrainUploadsPerFrame",
+	16,
+	ConfigVarArchive,
+	1,
+	1024,
+	"Maximum terrain node uploads per frame");
 
 static CConfigVar s_rTerrainLodRange(
 	"r_terrainLodRange",
@@ -40,6 +66,8 @@ static CConfigVar s_rTerrainShowLod(
 	false,
 	ConfigVarArchive,
 	"Color terrain nodes by LOD level");
+
+static CTerrainData* s_pActiveTerrainData = CF_NULL;
 
 static CVertexLayout BuildTerrainLayout()
 {
@@ -57,6 +85,12 @@ static CVertexLayout BuildTerrainLayout()
 	layout.SetStride(uint32(sizeof(TerrainVertex_t)));
 
 	return layout;
+}
+
+static uint32 GetTerrainSlotBytes()
+{
+	return uint32(s_TerrainVertexSamples * s_TerrainVertexSamples) *
+		uint32(sizeof(TerrainVertex_t));
 }
 
 static CColor GetDebugLodColor(uint32 level)
@@ -147,22 +181,202 @@ static bool ReadWorldFile(
 	return true;
 }
 
-static bool ReadRegionFile(
+static bool ReadFileSize(
+	const char* pPath,
+	uint32& outSize)
+{
+	FILE* pFile = fopen(pPath, "rb");
+	if (!pFile)
+	{
+		return false;
+	}
+
+	bool isOk = fseek(pFile, 0, SEEK_END) == 0;
+	const long position = isOk ? ftell(pFile) : -1;
+	fclose(pFile);
+	if (position < 0 || position > 0x7fffffff)
+	{
+		return false;
+	}
+
+	outSize = uint32(position);
+
+	return true;
+}
+
+static bool ReadHeightBlock(
+	const char* pPath,
+	uint32 offset,
+	uint32 size,
+	CUtlVector<uint8>& outBytes)
+{
+	FILE* pFile = fopen(pPath, "rb");
+	if (!pFile)
+	{
+		return false;
+	}
+
+	bool isOk = fseek(pFile, long(offset), SEEK_SET) == 0;
+	outBytes.SetCount(int32(size));
+	if (isOk && size > 0)
+	{
+		isOk = fread(outBytes.Base(), 1, size_t(size), pFile) ==
+			size_t(size);
+	}
+
+	fclose(pFile);
+
+	return isOk;
+}
+
+static bool BuildVerticesFromHeightBytes(
+	const uint8* pBytes,
+	uint32 byteCount,
+	float32 minHeight,
+	float32 maxHeight,
+	float32 spacing,
+	CUtlVector<TerrainVertex_t>& outVertices)
+{
+	const uint32 sampleCount = s_TerrainNodeSamples * s_TerrainNodeSamples;
+	if (!pBytes || byteCount < sampleCount * 2)
+	{
+		return false;
+	}
+
+	CUtlVector<float32> heights35;
+	heights35.SetCount(int32(sampleCount));
+	for (uint32 sample = 0; sample < sampleCount; sample++)
+	{
+		uint32 quantized = uint32(CTerrainGeometry::DecodeHeightSample(
+			pBytes,
+			sample * 2));
+		if (quantized > 65534)
+		{
+			quantized = 65534;
+		}
+
+		heights35[int32(sample)] = float32(quantized) / 65534.0f;
+	}
+
+	outVertices.SetCount(int32(
+		s_TerrainVertexSamples * s_TerrainVertexSamples));
+	CTerrainGeometry::BuildNodeVertices(
+		heights35.Base(),
+		minHeight,
+		maxHeight,
+		spacing,
+		outVertices.Base());
+
+	return true;
+}
+
+static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
+{
+	CUtlVector<uint8> bytes;
+	pJob->m_IsLoaded = ReadHeightBlock(
+			pJob->m_Path.c_str(),
+			pJob->m_Offset,
+			pJob->m_Size,
+			bytes) &&
+		BuildVerticesFromHeightBytes(
+			bytes.Base(),
+			uint32(bytes.Count()),
+			pJob->m_MinH,
+			pJob->m_MaxH,
+			pJob->m_Spacing,
+			pJob->m_Vertices);
+}
+
+bool TerrainNodeIsResident(int32 nodeIndex, void* pContext)
+{
+	CTerrainData* pData = static_cast<CTerrainData*>(pContext);
+	if (!pData || nodeIndex < 0 ||
+		nodeIndex >= pData->m_NodeSlotIndices.Count())
+	{
+		return false;
+	}
+
+	return pData->m_NodeSlotIndices[nodeIndex] >= 0;
+}
+
+static bool ReadRegionHeader(
 	const char* pPath,
 	uint32 regionX,
 	uint32 regionZ,
 	TerrainRegionData_t& outRegion)
 {
-	const CUtlVector<uint8> bytes = CUtils::ReadBinaryFile(
-		CFixedString(pPath));
-	if (bytes.Count() == 0)
+	uint32 fileSize = 0;
+	if (!ReadFileSize(pPath, fileSize))
 	{
 		Warning("[CTerrainData] Failed to read %s\n", pPath);
 
 		return false;
 	}
 
-	if (!CTerrainSerializer::Deserialize(bytes, outRegion))
+	const uint32 fixedHeaderSize =
+		CTerrainSerializer::GetRegionPayloadOffset(0);
+	FILE* pFile = fopen(pPath, "rb");
+	if (!pFile)
+	{
+		Warning("[CTerrainData] Failed to read %s\n", pPath);
+
+		return false;
+	}
+
+	CUtlVector<uint8> fixedHeader;
+	fixedHeader.SetCount(int32(fixedHeaderSize));
+	const bool isFixedRead =
+		fixedHeaderSize == 0 ||
+		fread(
+			fixedHeader.Base(),
+			1,
+			size_t(fixedHeaderSize),
+			pFile) == size_t(fixedHeaderSize);
+	if (!isFixedRead)
+	{
+		fclose(pFile);
+		Warning("[CTerrainData] Failed to read %s\n", pPath);
+
+		return false;
+	}
+
+	const uint32 nodeCount =
+		uint32(fixedHeader[24]) |
+		(uint32(fixedHeader[25]) << 8) |
+		(uint32(fixedHeader[26]) << 16) |
+		(uint32(fixedHeader[27]) << 24);
+	const uint64 nodeRecordSize = uint64(
+		CTerrainSerializer::GetRegionPayloadOffset(1) -
+			CTerrainSerializer::GetRegionPayloadOffset(0));
+	const uint64 headerSize64 = uint64(fixedHeaderSize) +
+		uint64(nodeCount) * nodeRecordSize;
+	if (headerSize64 > uint64(fileSize))
+	{
+		fclose(pFile);
+		Warning("[CTerrainData] Invalid terrain region %s\n", pPath);
+
+		return false;
+	}
+
+	CUtlVector<uint8> headerBytes;
+	headerBytes.SetCount(int32(headerSize64));
+	memcpy(
+		headerBytes.Base(),
+		fixedHeader.Base(),
+		size_t(fixedHeaderSize));
+	const uint32 restSize = uint32(headerSize64) - fixedHeaderSize;
+	const bool isRestRead = restSize == 0 ||
+		fread(
+			headerBytes.Base() + fixedHeaderSize,
+			1,
+			size_t(restSize),
+			pFile) == size_t(restSize);
+	fclose(pFile);
+	if (!isRestRead ||
+		!CTerrainSerializer::DeserializeRegionHeader(
+			headerBytes,
+			fileSize,
+			outRegion))
 	{
 		Warning("[CTerrainData] Invalid terrain region %s\n", pPath);
 
@@ -186,16 +400,22 @@ CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_LastColor(0.5f, 0.5f, 0.5f, 1.0f),
 	m_SampleSpacing(0.0),
 	m_hIndexBuffer(0),
+	m_hPoolBuffer(0),
 	m_LevelCount(0),
 	m_NodesPerSide(0),
+	m_Generation(1),
+	m_FrameCounter(0),
+	m_LoadsCompleted(0),
+	m_Evictions(0),
+	m_PoolSize(0),
+	m_MinLevel(0),
+	m_MetadataBytes(0),
 	m_RenderableCursor(0),
 	m_HasRefreshedMaterials(false),
 	m_LastShowLod(false),
 	m_HasWarnedLodRangeClamp(false)
 {
 	m_Layout = BuildTerrainLayout();
-	m_HeightsScratch.SetCount(int32(
-		s_TerrainNodeSamples * s_TerrainNodeSamples));
 }
 
 CTerrainData::~CTerrainData()
@@ -248,6 +468,19 @@ const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
 {
 	PROFILE_SCOPE("Terrain Select");
 
+	m_FrameCounter++;
+	if (m_FrameCounter == 0xFFFFFFFF)
+	{
+		for (int32 i = 0; i < m_NodeLastUsedFrames.Count(); i++)
+		{
+			m_NodeLastUsedFrames[i] = 0;
+		}
+
+		m_FrameCounter = 1;
+	}
+
+	ProcessCompletions();
+
 	const float64 requestedRange = float64(s_rTerrainLodRange.GetFloat()) *
 		CTerrainGeometry::GetNodeExtent(0, m_SampleSpacing) *
 		float64(CModel::GetLodBias());
@@ -267,7 +500,7 @@ const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
 		baseRange,
 		s_rTerrainShowLod.GetBool(),
 		color);
-	CTerrainGeometry::SelectNodes(
+	CTerrainGeometry::SelectNodesResident(
 		m_NodeInfos,
 		m_NodeGrid,
 		m_LevelOffsets,
@@ -277,7 +510,21 @@ const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
 		cameraPosition,
 		pFrustumPlanes,
 		baseRange,
-		m_Selections);
+		m_MinLevel,
+		TerrainNodeIsResident,
+		this,
+		m_Selections,
+		m_Requests);
+	for (int32 i = 0; i < m_Selections.Count(); i++)
+	{
+		const int32 nodeIndex = m_Selections[i].m_NodeIndex;
+		if (nodeIndex >= 0 && nodeIndex < m_NodeLastUsedFrames.Count())
+		{
+			m_NodeLastUsedFrames[nodeIndex] = m_FrameCounter;
+		}
+	}
+
+	PushRequests();
 
 	return m_Selections;
 }
@@ -320,6 +567,69 @@ CTerrainNodeRenderable* CTerrainData::AcquireRenderable(
 	return pRenderable;
 }
 
+static void TerrainStatsCommand(const CCommand&)
+{
+	if (s_pActiveTerrainData)
+	{
+		s_pActiveTerrainData->PrintStats();
+	}
+	else
+	{
+		Msg("No terrain loaded\n");
+	}
+}
+
+static CConCommand s_terrainStats(
+	"terrain_stats",
+	TerrainStatsCommand,
+	"Print terrain streaming stats");
+
+void CTerrainData::PrintStats() const
+{
+	uint32 residentCount = 0;
+	uint32 pinnedCount = 0;
+	uint32 pendingCount = 0;
+	uint32 failedCount = 0;
+	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	{
+		if (i < m_NodeSlotIndices.Count() && m_NodeSlotIndices[i] >= 0)
+		{
+			residentCount++;
+		}
+
+		if (i < m_NodePinFlags.Count() && m_NodePinFlags[i] != 0)
+		{
+			pinnedCount++;
+		}
+
+		if (m_Nodes[i].m_IsPending)
+		{
+			pendingCount++;
+		}
+
+		if (m_Nodes[i].m_IsFailed)
+		{
+			failedCount++;
+		}
+	}
+
+	Msg("Terrain nodes %u\n", uint32(m_Nodes.Count()));
+	Msg(
+		"Terrain pool %u resident %u pinned %u\n",
+		m_PoolSize,
+		residentCount,
+		pinnedCount);
+	Msg(
+		"Terrain pending %u loads %u evictions %u failed %u\n",
+		pendingCount,
+		m_LoadsCompleted,
+		m_Evictions,
+		failedCount);
+	Msg(
+		"Terrain metadata %llu bytes\n",
+		static_cast<unsigned long long>(m_MetadataBytes));
+}
+
 bool CTerrainData::Load(const char* pPath)
 {
 	TerrainWorldData_t world;
@@ -331,6 +641,22 @@ bool CTerrainData::Load(const char* pPath)
 	m_SampleSpacing = float64(world.m_SampleSpacing);
 	m_NodesPerSide = world.m_NodesPerSide;
 	m_LevelCount = uint32(world.m_LevelCount);
+	const int32 poolValue = s_rTerrainNodePool.GetInt();
+	m_PoolSize = poolValue < 1 ? 1 : uint32(poolValue);
+
+	if (m_LevelCount == 0)
+	{
+		Warning("[CTerrainData] Terrain %s has no levels\n", pPath);
+
+		return false;
+	}
+
+	const uint32 requestedLod = uint32(s_rTerrainLod.GetInt() < 0
+		? 0
+		: s_rTerrainLod.GetInt());
+	m_MinLevel = requestedLod < m_LevelCount - 1
+		? requestedLod
+		: m_LevelCount - 1;
 	char stem[1024];
 	if (!GetRegionStem(pPath, stem, uint32(sizeof(stem))))
 	{
@@ -339,9 +665,16 @@ bool CTerrainData::Load(const char* pPath)
 		return false;
 	}
 
-	CUtlVector<TerrainRegionData_t> regions;
-	CUtlVector<CFixedString> regionPaths;
-	uint32 totalNodes = uint32(world.m_NodeRecords.Count());
+	m_SourcePaths.AddToTail(CUtils::GetFullPath(CFixedString(pPath)));
+	if (!AddNodeRecords(world.m_NodeRecords, 0))
+	{
+		return false;
+	}
+
+	m_MetadataBytes += uint64(CTerrainSerializer::GetWorldPayloadOffset(
+		uint32(world.m_Palette.Count()),
+		world.m_RegionsPerSide,
+		uint32(world.m_NodeRecords.Count())));
 	for (uint32 regionZ = 0; regionZ < world.m_RegionsPerSide; regionZ++)
 	{
 		for (uint32 regionX = 0; regionX < world.m_RegionsPerSide; regionX++)
@@ -368,9 +701,11 @@ bool CTerrainData::Load(const char* pPath)
 				return false;
 			}
 
+			const CFixedString fullRegionPath = CUtils::GetFullPath(
+				CFixedString(regionPath));
 			TerrainRegionData_t region;
-			if (!ReadRegionFile(
-					regionPath,
+			if (!ReadRegionHeader(
+					fullRegionPath.c_str(),
 					regionX,
 					regionZ,
 					region))
@@ -378,21 +713,101 @@ bool CTerrainData::Load(const char* pPath)
 				return false;
 			}
 
-			totalNodes += uint32(region.m_NodeRecords.Count());
-			regions.AddToTail(region);
-			regionPaths.AddToTail(CFixedString(regionPath));
+			m_MetadataBytes += uint64(
+				CTerrainSerializer::GetRegionPayloadOffset(
+					uint32(region.m_NodeRecords.Count())));
+			const int32 sourceIndex = m_SourcePaths.Count();
+			m_SourcePaths.AddToTail(fullRegionPath);
+			if (!AddNodeRecords(region.m_NodeRecords, sourceIndex))
+			{
+				return false;
+			}
 		}
 	}
 
-	const int32 maxNodes = s_rTerrainMaxNodes.GetInt();
-	if (totalNodes > uint32(maxNodes))
+	m_NodeSlotIndices.SetCount(m_Nodes.Count());
+	m_NodeLastUsedFrames.SetCount(m_Nodes.Count());
+	m_NodePinFlags.SetCount(m_Nodes.Count());
+	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	{
+		m_NodeSlotIndices[i] = -1;
+		m_NodeLastUsedFrames[i] = 0;
+		m_NodePinFlags[i] = 0;
+	}
+
+	int32 errorNodeIndex = -1;
+	if (!CTerrainGeometry::BuildNodeGrid(
+			m_NodeInfos,
+			m_NodesPerSide,
+			m_NodeGrid,
+			m_LevelOffsets,
+			errorNodeIndex))
+	{
+		if (errorNodeIndex >= 0 &&
+			errorNodeIndex < m_Nodes.Count() &&
+			m_Nodes[errorNodeIndex].m_SourceIndex >= 0 &&
+			m_Nodes[errorNodeIndex].m_SourceIndex <
+				m_SourcePaths.Count())
+		{
+			Warning(
+				"[CTerrainData] Duplicate or invalid terrain node in %s\n",
+				m_SourcePaths[m_Nodes[errorNodeIndex].m_SourceIndex].
+					c_str());
+		}
+		else
+		{
+			Warning("[CTerrainData] Terrain %s is missing nodes\n", pPath);
+		}
+
+		return false;
+	}
+
+	const uint32 rootLevel = m_LevelCount - 1;
+	const bool isSingleRegion = world.m_RegionsPerSide == 1;
+	uint32 singleRegionMinLevel = rootLevel + 1;
+	if (isSingleRegion && s_rTerrainPinnedLevels.GetInt() > 0)
+	{
+		const uint32 pinnedLevels =
+			uint32(s_rTerrainPinnedLevels.GetInt());
+		singleRegionMinLevel = pinnedLevels > rootLevel
+			? 0
+			: rootLevel + 1 - pinnedLevels;
+	}
+
+	uint32 pinnedCount = 0;
+	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	{
+		const TerrainRuntimeNode_t& node = m_Nodes[i];
+		const bool isFromWorld = node.m_SourceIndex == 0;
+		const bool isPinned = node.m_Info.m_Level >= m_MinLevel &&
+			(isFromWorld ||
+				(isSingleRegion &&
+					node.m_Info.m_Level >= singleRegionMinLevel));
+		if (isPinned)
+		{
+			m_NodePinFlags[i] = 1;
+			pinnedCount++;
+		}
+	}
+
+	if (pinnedCount > m_PoolSize)
 	{
 		Warning(
-			"[CTerrainData] Terrain %s has %u nodes, over the %d "
-			"node limit (streaming arrives in a later phase)\n",
+			"[CTerrainData] Terrain %s needs %u pinned nodes, "
+			"over the %u node pool\n",
 			pPath,
-			totalNodes,
-			maxNodes);
+			pinnedCount,
+			m_PoolSize);
+
+		return false;
+	}
+
+	if (!CreatePool(m_PoolSize))
+	{
+		Warning(
+			"[CTerrainData] Failed to create node pool for %s\n",
+			pPath);
+		ReleaseBuffers();
 
 		return false;
 	}
@@ -401,33 +816,11 @@ bool CTerrainData::Load(const char* pPath)
 		uint32(world.m_Palette.Count()),
 		world.m_RegionsPerSide,
 		uint32(world.m_NodeRecords.Count()));
-	if (!AddNodes(
-			world.m_NodeRecords,
-			world.m_Payload,
-			worldPayloadStart,
-			pPath))
+	if (!LoadPinnedNodes(world.m_Payload, worldPayloadStart))
 	{
 		ReleaseBuffers();
 
 		return false;
-	}
-
-	for (int32 i = 0; i < regions.Count(); i++)
-	{
-		const TerrainRegionData_t& region = regions[i];
-		const uint32 regionPayloadStart =
-			CTerrainSerializer::GetRegionPayloadOffset(
-				uint32(region.m_NodeRecords.Count()));
-		if (!AddNodes(
-				region.m_NodeRecords,
-				region.m_Payload,
-				regionPayloadStart,
-				regionPaths[i].c_str()))
-		{
-			ReleaseBuffers();
-
-			return false;
-		}
 	}
 
 	CUtlVector<uint16> indices;
@@ -447,31 +840,6 @@ bool CTerrainData::Load(const char* pPath)
 		return false;
 	}
 
-	int32 errorNodeIndex = -1;
-	if (!CTerrainGeometry::BuildNodeGrid(
-			m_NodeInfos,
-			m_NodesPerSide,
-			m_NodeGrid,
-			m_LevelOffsets,
-			errorNodeIndex))
-	{
-		if (errorNodeIndex >= 0 &&
-			errorNodeIndex < m_NodeSourcePaths.Count())
-		{
-			Warning(
-				"[CTerrainData] Duplicate or invalid terrain node in %s\n",
-				m_NodeSourcePaths[errorNodeIndex].c_str());
-		}
-		else
-		{
-			Warning("[CTerrainData] Terrain %s is missing nodes\n", pPath);
-		}
-
-		ReleaseBuffers();
-
-		return false;
-	}
-
 	if (!CreateLevelMaterials())
 	{
 		Warning("[CTerrainData] Failed to create materials for %s\n", pPath);
@@ -480,100 +848,307 @@ bool CTerrainData::Load(const char* pPath)
 		return false;
 	}
 
-	m_NodeSourcePaths.RemoveAll();
+	s_pActiveTerrainData = this;
 
 	return true;
 }
 
-bool CTerrainData::AddNodes(
+bool CTerrainData::AddNodeRecords(
 	const CUtlVector<TerrainNodeRecord_t>& records,
-	const CUtlVector<uint8>& payload,
-	uint32 payloadStart,
-	const char* pSourcePath)
+	int32 sourceIndex)
 {
-	if (m_HeightsScratch.Count() !=
-		int32(s_TerrainNodeSamples * s_TerrainNodeSamples))
-	{
-		m_HeightsScratch.SetCount(int32(
-			s_TerrainNodeSamples * s_TerrainNodeSamples));
-	}
-
 	for (int32 i = 0; i < records.Count(); i++)
 	{
-		const TerrainNodeRecord_t& record = records[i];
-		if (record.m_HeightsOffset < payloadStart)
-		{
-			Warning(
-				"[CTerrainData] Invalid heights block in %s\n",
-				pSourcePath);
-
-			return false;
-		}
-
-		const uint32 payloadOffset = record.m_HeightsOffset - payloadStart;
-		if (uint64(payloadOffset) + uint64(record.m_HeightsSize) >
-			uint64(payload.Count()))
-		{
-			Warning(
-				"[CTerrainData] Invalid heights block in %s\n",
-				pSourcePath);
-
-			return false;
-		}
-
-		for (uint32 sample = 0; sample < s_TerrainNodeSamples *
-				s_TerrainNodeSamples; sample++)
-		{
-			uint32 quantized = uint32(CTerrainGeometry::DecodeHeightSample(
-				payload.Base(),
-				payloadOffset + sample * 2));
-			if (quantized > 65534)
-			{
-				quantized = 65534;
-			}
-
-			m_HeightsScratch[int32(sample)] =
-				float32(quantized) / 65534.0f;
-		}
-
-		const float32 spacing = float32(CTerrainGeometry::GetNodeExtent(
-			uint32(record.m_Level),
-			m_SampleSpacing));
-		CUtlVector<TerrainVertex_t> vertices;
-		vertices.SetCount(int32(
-			s_TerrainVertexSamples * s_TerrainVertexSamples));
-		CTerrainGeometry::BuildNodeVertices(
-			m_HeightsScratch.Base(),
-			record.m_MinH,
-			record.m_MaxH,
-			spacing,
-			vertices.Base());
-		BufferHandle hVertexBuffer = m_pRenderer->CreateVertexBuffer(
-			vertices.Base(),
-			uint64(vertices.Count()) * sizeof(TerrainVertex_t),
-			BufferUsage_t::Static);
-		if (!hVertexBuffer)
-		{
-			Warning(
-				"[CTerrainData] Failed to create vertex buffer for %s\n",
-				pSourcePath);
-
-			return false;
-		}
-
 		TerrainRuntimeNode_t node;
-		node.m_Info.m_MinH = record.m_MinH;
-		node.m_Info.m_MaxH = record.m_MaxH;
-		node.m_Info.m_Level = uint32(record.m_Level);
-		node.m_Info.m_IX = record.m_IX;
-		node.m_Info.m_IZ = record.m_IZ;
-		node.m_hVertexBuffer = hVertexBuffer;
+		node.m_Record = records[i];
+		node.m_Info.m_MinH = records[i].m_MinH;
+		node.m_Info.m_MaxH = records[i].m_MaxH;
+		node.m_Info.m_Level = uint32(records[i].m_Level);
+		node.m_Info.m_IX = records[i].m_IX;
+		node.m_Info.m_IZ = records[i].m_IZ;
+		node.m_SourceIndex = sourceIndex;
 		m_Nodes.AddToTail(node);
 		m_NodeInfos.AddToTail(node.m_Info);
-		m_NodeSourcePaths.AddToTail(CFixedString(pSourcePath));
 	}
 
 	return true;
+}
+
+bool CTerrainData::CreatePool(uint32 poolSize)
+{
+	m_SlotOwners.SetCount(int32(poolSize));
+	for (uint32 i = 0; i < poolSize; i++)
+	{
+		m_SlotOwners[int32(i)] = -1;
+	}
+
+	m_hPoolBuffer = m_pRenderer->CreateVertexBuffer(
+		CF_NULL,
+		uint64(poolSize) * uint64(GetTerrainSlotBytes()),
+		BufferUsage_t::Dynamic);
+
+	return m_hPoolBuffer != 0;
+}
+
+bool CTerrainData::LoadPinnedNodes(
+	const CUtlVector<uint8>& worldPayload,
+	uint32 worldPayloadStart)
+{
+	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	{
+		if (m_NodePinFlags[i] == 0)
+		{
+			continue;
+		}
+
+		const TerrainRuntimeNode_t& node = m_Nodes[i];
+		const TerrainNodeRecord_t& record = node.m_Record;
+		const float32 spacing = float32(
+			CTerrainGeometry::GetLevelSampleSpacing(
+				uint32(record.m_Level),
+				m_SampleSpacing));
+		CUtlVector<TerrainVertex_t> vertices;
+		bool isBuilt = false;
+		if (node.m_SourceIndex == 0)
+		{
+			if (record.m_HeightsOffset >= worldPayloadStart)
+			{
+				const uint32 payloadOffset =
+					record.m_HeightsOffset - worldPayloadStart;
+				if (payloadOffset < uint32(worldPayload.Count()))
+				{
+					isBuilt = BuildVerticesFromHeightBytes(
+						worldPayload.Base() + payloadOffset,
+						uint32(worldPayload.Count()) - payloadOffset,
+						record.m_MinH,
+						record.m_MaxH,
+						spacing,
+						vertices);
+				}
+			}
+		}
+		else
+		{
+			CUtlVector<uint8> bytes;
+			isBuilt = ReadHeightBlock(
+					m_SourcePaths[node.m_SourceIndex].c_str(),
+					record.m_HeightsOffset,
+					record.m_HeightsSize,
+					bytes) &&
+				BuildVerticesFromHeightBytes(
+					bytes.Base(),
+					uint32(bytes.Count()),
+					record.m_MinH,
+					record.m_MaxH,
+					spacing,
+					vertices);
+		}
+
+		if (!isBuilt)
+		{
+			Warning(
+				"[CTerrainData] Failed to load pinned terrain node "
+				"from %s\n",
+				m_SourcePaths[node.m_SourceIndex].c_str());
+
+			return false;
+		}
+
+		if (!UploadNode(i, vertices, false))
+		{
+			Warning(
+				"[CTerrainData] Failed to upload pinned terrain node "
+				"from %s\n",
+				m_SourcePaths[node.m_SourceIndex].c_str());
+
+			return false;
+		}
+	}
+
+	return true;
+}
+
+int32 CTerrainData::FindFreeSlot() const
+{
+	for (int32 i = 0; i < m_SlotOwners.Count(); i++)
+	{
+		if (m_SlotOwners[i] < 0)
+		{
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+int32 CTerrainData::AssignSlot(int32 nodeIndex)
+{
+	int32 slot = FindFreeSlot();
+	if (slot < 0)
+	{
+		const int32 victim = CTerrainGeometry::FindLruVictim(
+			m_NodeSlotIndices,
+			m_NodeLastUsedFrames,
+			m_NodePinFlags,
+			m_FrameCounter,
+			m_pRenderer->GetMaxFrameLatency() + 1);
+		if (victim < 0)
+		{
+			return -1;
+		}
+
+		slot = m_NodeSlotIndices[victim];
+		m_NodeSlotIndices[victim] = -1;
+		m_Evictions++;
+	}
+
+	m_SlotOwners[slot] = nodeIndex;
+	m_NodeSlotIndices[nodeIndex] = slot;
+
+	return slot;
+}
+
+bool CTerrainData::UploadNode(
+	int32 nodeIndex,
+	const CUtlVector<TerrainVertex_t>& vertices,
+	bool shouldEvict)
+{
+	int32 slot = FindFreeSlot();
+	if (slot < 0 && shouldEvict)
+	{
+		slot = AssignSlot(nodeIndex);
+	}
+
+	if (slot < 0)
+	{
+		return false;
+	}
+
+	m_pRenderer->UpdateBuffer(
+		m_hPoolBuffer,
+		vertices.Base(),
+		uint64(GetTerrainSlotBytes()),
+		uint64(slot) * uint64(GetTerrainSlotBytes()));
+	m_SlotOwners[slot] = nodeIndex;
+	m_NodeSlotIndices[nodeIndex] = slot;
+	m_NodeLastUsedFrames[nodeIndex] = m_FrameCounter;
+
+	return true;
+}
+
+void CTerrainData::ProcessCompletions()
+{
+	PROFILE_SCOPE("Terrain Stream");
+
+	CUtlVector<TerrainNodeLoadJob_t*> jobs;
+	m_LoadQueue.CollectCompletions(
+		jobs,
+		s_rTerrainUploadsPerFrame.GetInt());
+	for (int32 i = 0; i < jobs.Count(); i++)
+	{
+		TerrainNodeLoadJob_t* pJob = jobs[i];
+		if (pJob->m_Generation == m_Generation &&
+			pJob->m_NodeIndex >= 0 &&
+			pJob->m_NodeIndex < m_Nodes.Count())
+		{
+			m_Nodes[pJob->m_NodeIndex].m_IsPending = false;
+			if (!pJob->m_IsLoaded)
+			{
+				m_Nodes[pJob->m_NodeIndex].m_IsFailed = true;
+				bool hasWarned = false;
+				for (int32 w = 0; w < m_WarnedFailedFiles.Count(); w++)
+				{
+					if (m_WarnedFailedFiles[w] == pJob->m_Path)
+					{
+						hasWarned = true;
+
+						break;
+					}
+				}
+
+				if (!hasWarned)
+				{
+					Warning(
+						"[CTerrainData] Failed to load terrain node "
+						"from %s\n",
+						pJob->m_Path.c_str());
+					m_WarnedFailedFiles.AddToTail(pJob->m_Path);
+				}
+			}
+			else if (m_NodeSlotIndices[pJob->m_NodeIndex] < 0 &&
+				UploadNode(pJob->m_NodeIndex, pJob->m_Vertices, true))
+			{
+				m_LoadsCompleted++;
+			}
+		}
+
+		CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(pJob);
+	}
+}
+
+void CTerrainData::PushRequests()
+{
+	PROFILE_SCOPE("Terrain Stream");
+
+	if (m_Requests.Count() == 0)
+	{
+		return;
+	}
+
+	if (!m_LoadQueue.Start(
+			"TerrainLoader",
+			ThreadPriority_t::Low,
+			128 * 1024,
+			LoadTerrainNodeJob))
+	{
+		return;
+	}
+
+	for (int32 i = 0; i < m_Requests.Count(); i++)
+	{
+		const int32 nodeIndex = m_Requests[i].m_NodeIndex;
+		if (nodeIndex < 0 || nodeIndex >= m_Nodes.Count())
+		{
+			continue;
+		}
+
+		TerrainRuntimeNode_t& node = m_Nodes[nodeIndex];
+		if (node.m_IsPending || node.m_IsFailed ||
+			m_NodeSlotIndices[nodeIndex] >= 0 ||
+			node.m_Info.m_Level < m_MinLevel)
+		{
+			continue;
+		}
+
+		TerrainNodeLoadJob_t* pJob = m_LoadQueue.CreateJob();
+		if (!pJob)
+		{
+			break;
+		}
+
+		const TerrainNodeRecord_t& record = node.m_Record;
+		pJob->m_Path =
+			m_SourcePaths[node.m_SourceIndex];
+		pJob->m_Offset = record.m_HeightsOffset;
+		pJob->m_Size = record.m_HeightsSize;
+		pJob->m_NodeIndex = nodeIndex;
+		pJob->m_Generation = m_Generation;
+		pJob->m_Level = node.m_Info.m_Level;
+		pJob->m_MinH = record.m_MinH;
+		pJob->m_MaxH = record.m_MaxH;
+		pJob->m_Spacing = float32(
+			CTerrainGeometry::GetLevelSampleSpacing(
+				node.m_Info.m_Level,
+				m_SampleSpacing));
+		if (!m_LoadQueue.Push(pJob))
+		{
+			CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(pJob);
+
+			break;
+		}
+
+		node.m_IsPending = true;
+	}
 }
 
 bool CTerrainData::CreateLevelMaterials()
@@ -671,6 +1246,12 @@ void CTerrainData::RefreshLevelMaterials(
 
 void CTerrainData::ReleaseBuffers()
 {
+	StopLoadQueue();
+	if (s_pActiveTerrainData == this)
+	{
+		s_pActiveTerrainData = CF_NULL;
+	}
+
 	if (!m_pRenderer)
 	{
 		return;
@@ -682,13 +1263,27 @@ void CTerrainData::ReleaseBuffers()
 		m_hIndexBuffer = 0;
 	}
 
-	for (int32 i = 0; i < m_Nodes.Count(); i++)
+	if (m_hPoolBuffer)
 	{
-		if (m_Nodes[i].m_hVertexBuffer)
-		{
-			m_pRenderer->DestroyBuffer(m_Nodes[i].m_hVertexBuffer);
-			m_Nodes[i].m_hVertexBuffer = 0;
-		}
+		m_pRenderer->DestroyBuffer(m_hPoolBuffer);
+		m_hPoolBuffer = 0;
+	}
+}
+
+void CTerrainData::StopLoadQueue()
+{
+	CUtlVector<TerrainNodeLoadJob_t*> completedJobs;
+	CUtlVector<TerrainNodeLoadJob_t*> queuedJobs;
+	m_LoadQueue.StopAndCollect(completedJobs, queuedJobs);
+	for (int32 i = 0; i < completedJobs.Count(); i++)
+	{
+		CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(
+			completedJobs[i]);
+	}
+
+	for (int32 i = 0; i < queuedJobs.Count(); i++)
+	{
+		CAsyncLoadQueue<TerrainNodeLoadJob_t>::DeleteJob(queuedJobs[i]);
 	}
 }
 
@@ -763,22 +1358,24 @@ bool CTerrainNodeRenderable::IsShadowCaster() const
 void CTerrainNodeRenderable::Draw(IRenderer& renderer) const
 {
 	if (!m_pData || m_NodeIndex < 0 ||
-		m_NodeIndex >= m_pData->m_Nodes.Count())
+		m_NodeIndex >= m_pData->m_Nodes.Count() ||
+		m_NodeIndex >= m_pData->m_NodeSlotIndices.Count())
 	{
 		return;
 	}
 
-	const TerrainRuntimeNode_t& node = m_pData->m_Nodes[m_NodeIndex];
-	if (!node.m_hVertexBuffer || !m_pData->m_hIndexBuffer)
+	const int32 slot = m_pData->m_NodeSlotIndices[m_NodeIndex];
+	if (slot < 0 || slot >= int32(m_pData->m_PoolSize) ||
+		!m_pData->m_hPoolBuffer || !m_pData->m_hIndexBuffer)
 	{
 		return;
 	}
 
 	renderer.SetVertexBuffer(
-		node.m_hVertexBuffer,
+		m_pData->m_hPoolBuffer,
 		0,
 		uint32(sizeof(TerrainVertex_t)),
-		0,
+		uint32(uint64(slot) * uint64(GetTerrainSlotBytes())),
 		&m_pData->m_Layout);
 	renderer.SetIndexBuffer(m_pData->m_hIndexBuffer, 0);
 	const uint32 quadrantIndexCount =

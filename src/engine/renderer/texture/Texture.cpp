@@ -38,8 +38,7 @@ static CConfigVar s_rTextureLod(
 	ConfigVarArchive,
 	0,
 	16,
-	"Texture LOD: 0 full source detail, higher values permit lower"
-	" source mip levels");
+	"Texture LOD: 0 full detail");
 
 static const size_t s_MaxImportedPathLength = 512;
 
