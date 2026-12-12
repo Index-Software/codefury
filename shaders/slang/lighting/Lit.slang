@@ -57,6 +57,9 @@ struct VertexInput_t
     [vk::location(1)] float3 normal : NORMAL;
     [vk::location(2)] float2 texCoord : TEXCOORD0;
     [vk::location(3)] float4 color : COLOR0;
+#ifdef CF_LIT_NORMAL_MAP
+    [vk::location(4)] float4 tangent : TEXCOORD1;
+#endif // CF_LIT_NORMAL_MAP
 #endif // CF_TERRAIN
 };
 
@@ -70,6 +73,9 @@ struct VertexOutput_t
 #ifdef CF_LIT_TEXTURED
     [vk::location(4)] float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+    [vk::location(5)] float4 tangent : TEXCOORD5;
+#endif // CF_LIT_NORMAL_MAP
 #ifdef CF_TERRAIN
     [vk::location(4)] float4 baseWeightsUV : TEXCOORD4;
 #endif // CF_TERRAIN
@@ -128,6 +134,11 @@ VertexOutput_t vertMain(VertexInput_t input)
 #ifdef CF_LIT_TEXTURED
     output.texCoord = input.texCoord;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+    output.tangent = float4(
+        mul(input.tangent.xyz, (float3x3)g_Model),
+        input.tangent.w);
+#endif // CF_LIT_NORMAL_MAP
     output.position = mul(float4(input.position, 1.0), g_MVP);
 #endif // CF_TERRAIN
 
@@ -142,6 +153,12 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float Metallic;
 };
+#ifdef CF_LIT_NORMAL_MAP
+[vk::binding(20, 0)] cbuffer OcclusionParams
+{
+    float Occlusion;
+};
+#endif // CF_LIT_NORMAL_MAP
 #ifdef CF_TERRAIN
 [vk::binding(16, 0)] cbuffer TerrainColorParams
 {
@@ -157,6 +174,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 #ifdef CF_LIT_TEXTURED
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+[vk::binding(1, 0)] uniform Sampler2D NormalMap;
+[vk::binding(2, 0)] uniform Sampler2D MetalRoughMap;
+#endif // CF_LIT_NORMAL_MAP
 #ifdef CF_TERRAIN
 [vk::binding(5, 0)] uniform Sampler2D TerrainBaseColorMap;
 #endif // CF_TERRAIN
@@ -185,7 +206,11 @@ float4 fragMain(
     {
         smoothness = 0.5;
     }
-
+    float3 shadingNormal = normal;
+    float3 geometricNormal = normal;
+    float shadingSmoothness = smoothness;
+    float shadingMetallic = Metallic;
+    float occlusion = 1.0;
 #ifdef CF_TERRAIN
 #ifdef CF_TERRAIN_NEAR
     float3 baseColor = TerrainBaseColorMap.Sample(
@@ -232,6 +257,32 @@ float4 fragMain(
     }
 #endif // CF_LIT_CUTOUT
     float3 albedo_srgb = input.color * albedoSample.rgb;
+#ifdef CF_LIT_NORMAL_MAP
+    float3 geoNormal = normalize(input.normal);
+    float3 tangentQ = normalize(
+        input.tangent.xyz - geoNormal * dot(geoNormal, input.tangent.xyz));
+    float3 bitangentQ = cross(geoNormal, tangentQ) * input.tangent.w;
+    if (!isFrontFace)
+    {
+        geoNormal = -geoNormal;
+        tangentQ = -tangentQ;
+        bitangentQ = -bitangentQ;
+    }
+    float4 normalSample = NormalMap.Sample(input.texCoord);
+    float2 sampledXY = normalSample.ag * 2.0 - 1.0;
+    float3 sampledNormal = float3(
+        sampledXY,
+        sqrt(saturate(1.0 - dot(sampledXY, sampledXY))));
+    shadingNormal = normalize(
+        tangentQ * sampledNormal.x +
+        bitangentQ * sampledNormal.y +
+        geoNormal * sampledNormal.z);
+    geometricNormal = geoNormal;
+    float4 metalRoughSample = MetalRoughMap.Sample(input.texCoord);
+    shadingSmoothness = 1.0 - metalRoughSample.g;
+    shadingMetallic = metalRoughSample.b;
+    occlusion = lerp(1.0, metalRoughSample.r, saturate(Occlusion));
+#endif // CF_LIT_NORMAL_MAP
 #else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED
@@ -239,11 +290,13 @@ float4 fragMain(
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         input.lightSpacePos,
-        normal,
+        shadingNormal,
+        geometricNormal,
         viewDir,
-        smoothness,
-        Metallic,
+        shadingSmoothness,
+        shadingMetallic,
         albedo_srgb,
+        occlusion,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE

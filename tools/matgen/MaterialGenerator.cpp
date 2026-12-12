@@ -464,6 +464,41 @@ static bool ParseRoot(
 		return Fail(outError, "missing shader");
 	}
 
+	if (outData.m_Shader == CFixedString("lighting/LitTexturedNormal") ||
+		outData.m_Shader == CFixedString("lighting/LitTexturedNormalAdd") ||
+		outData.m_Shader == CFixedString("lighting/LitTexturedCutoutNormal") ||
+		outData.m_Shader == CFixedString("lighting/LitTexturedCutoutNormalAdd"))
+	{
+		const uint8 requiredSlots[3] = {
+			MaterialTextureSlot_t::BaseColor,
+			MaterialTextureSlot_t::Normal,
+			MaterialTextureSlot_t::MetalRough };
+		const char* requiredNames[3] = {
+			"BaseColor",
+			"Normal",
+			"MetalRough" };
+		for (int32 i = 0; i < 3; i++)
+		{
+			bool hasTexture = false;
+			for (int32 j = 0; j < outData.m_Textures.Count(); j++)
+			{
+				hasTexture = hasTexture ||
+					outData.m_Textures[j].m_Slot == requiredSlots[i];
+			}
+			if (!hasTexture)
+			{
+				char buffer[512];
+				snprintf(
+					buffer,
+					sizeof(buffer),
+					"shader %s requires a %s texture",
+					outData.m_Shader.c_str(),
+					requiredNames[i]);
+
+				return Fail(outError, buffer);
+			}
+		}
+	}
 	return true;
 }
 

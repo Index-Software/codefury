@@ -25,6 +25,8 @@ struct TextureOptions_t
 	float32 m_AlphaCoverage;
 	bool m_IsSRGB;
 	bool m_IsMipsFull;
+	bool m_IsNormalMap;
+	bool m_IsSRGBSpecified;
 
 	TextureOptions_t() :
 		m_Format(0),
@@ -33,7 +35,9 @@ struct TextureOptions_t
 		m_EquirectFaceSize(0),
 		m_AlphaCoverage(0.0f),
 		m_IsSRGB(true),
-		m_IsMipsFull(true)
+		m_IsMipsFull(true),
+		m_IsNormalMap(false),
+		m_IsSRGBSpecified(false)
 	{
 	}
 };

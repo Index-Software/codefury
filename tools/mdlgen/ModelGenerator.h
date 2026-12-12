@@ -33,11 +33,13 @@ struct ModelGenerateOptions_t
 	int32 m_RatioCount;
 	int32 m_ScreenSizeCount;
 	ModelLodMode_t::Enum m_Mode;
+	bool m_HasTangents;
 
 	ModelGenerateOptions_t() :
 		m_RatioCount(0),
 		m_ScreenSizeCount(0),
-		m_Mode(ModelLodMode_t::Attributes)
+		m_Mode(ModelLodMode_t::Attributes),
+		m_HasTangents(false)
 	{
 		for (int32 i = 0; i < 7; i++)
 		{

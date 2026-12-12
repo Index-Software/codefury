@@ -31,14 +31,16 @@ struct GeneratedVertex_t
 	int16 m_Normal[4];
 	uint16 m_UV[2];
 	uint8 m_Color[4];
+	int16 m_Tangent[4];
 };
 
 static_assert(
-	sizeof(GeneratedVertex_t) == s_ModelStaticStride,
+	sizeof(GeneratedVertex_t) == s_ModelStaticTangentStride,
 	"Vertex stride");
 static_assert(offsetof(GeneratedVertex_t, m_Normal) == 12, "Normal offset");
 static_assert(offsetof(GeneratedVertex_t, m_UV) == 20, "UV offset");
 static_assert(offsetof(GeneratedVertex_t, m_Color) == 24, "Color offset");
+static_assert(offsetof(GeneratedVertex_t, m_Tangent) == 28, "Tangent offset");
 
 struct StoredPrimitive_t
 {
@@ -58,6 +60,13 @@ struct GenerateContext_t
 	CFixedString m_Error;
 	CUtlVector<StoredPrimitive_t> m_Primitives;
 	bool m_StorePrimitives;
+	bool m_GenerateTangents;
+
+	GenerateContext_t() :
+		m_StorePrimitives(false),
+		m_GenerateTangents(false)
+	{
+	}
 };
 
 struct Chunk_t
@@ -250,6 +259,70 @@ static int16 PackNormal(float32 value)
 	value = value < -1.0f ? -1.0f : (value > 1.0f ? 1.0f : value);
 
 	return int16(meshopt_quantizeSnorm(value, 16));
+}
+
+static float32 LengthSquared3(const float32* pValue)
+{
+	return pValue[0] * pValue[0] +
+		pValue[1] * pValue[1] +
+		pValue[2] * pValue[2];
+}
+
+static void Normalize3(float32* pValue)
+{
+	const float32 lengthSq = LengthSquared3(pValue);
+	if (lengthSq > 0.0f && IsFinite(lengthSq))
+	{
+		const float32 inverseLength = 1.0f / sqrtf(lengthSq);
+		pValue[0] *= inverseLength;
+		pValue[1] *= inverseLength;
+		pValue[2] *= inverseLength;
+	}
+}
+
+static void FallbackTangent(
+	const float32* pNormal,
+	float32* pOutTangent)
+{
+	float32 axis[3] = { 1.0f, 0.0f, 0.0f };
+	const float32 ax = fabsf(pNormal[0]);
+	const float32 ay = fabsf(pNormal[1]);
+	const float32 az = fabsf(pNormal[2]);
+	if (ay <= ax && ay <= az)
+	{
+		axis[0] = 0.0f;
+		axis[1] = 1.0f;
+	}
+	else if (az <= ax && az <= ay)
+	{
+		axis[2] = 1.0f;
+	}
+
+	pOutTangent[0] = pNormal[1] * axis[2] - pNormal[2] * axis[1];
+	pOutTangent[1] = pNormal[2] * axis[0] - pNormal[0] * axis[2];
+	pOutTangent[2] = pNormal[0] * axis[1] - pNormal[1] * axis[0];
+	Normalize3(pOutTangent);
+}
+
+static void OrthogonalizeTangent(
+	const float32* pNormal,
+	const float32* pTangent,
+	float32* pOutTangent)
+{
+	const float32 dot = pNormal[0] * pTangent[0] +
+		pNormal[1] * pTangent[1] +
+		pNormal[2] * pTangent[2];
+	pOutTangent[0] = pTangent[0] - pNormal[0] * dot;
+	pOutTangent[1] = pTangent[1] - pNormal[1] * dot;
+	pOutTangent[2] = pTangent[2] - pNormal[2] * dot;
+	if (LengthSquared3(pOutTangent) <= 1e-12f)
+	{
+		FallbackTangent(pNormal, pOutTangent);
+
+		return;
+	}
+
+	Normalize3(pOutTangent);
 }
 
 static void GetBaseColor(
@@ -492,7 +565,7 @@ static uint32 ReadUint32(const uint8* pData)
 static void AppendVertex(ModelData_t& model, const GeneratedVertex_t& vertex)
 {
 	const int32 offset = model.m_Vertices.Count();
-	model.m_Vertices.SetCount(offset + s_ModelStaticStride);
+	model.m_Vertices.SetCount(offset + model.m_VertexStride);
 	uint8* pData = model.m_Vertices.Base() + offset;
 	for (int32 i = 0; i < 3; i++)
 	{
@@ -513,6 +586,14 @@ static void AppendVertex(ModelData_t& model, const GeneratedVertex_t& vertex)
 	{
 		pData[24 + i] = vertex.m_Color[i];
 	}
+
+	if (model.m_VertexLayout == ModelVertexLayout_t::StaticTangent)
+	{
+		for (int32 i = 0; i < 4; i++)
+		{
+			WriteUint16(pData + 28 + i * 2, uint16(vertex.m_Tangent[i]));
+		}
+	}
 }
 
 static void AppendIndex(ModelData_t& model, uint16 index)
@@ -527,7 +608,7 @@ static void ReadPosition(
 	uint32 vertex,
 	float32* pOutPosition)
 {
-	const uint8* pData = model.m_Vertices.Base() + vertex * s_ModelStaticStride;
+	const uint8* pData = model.m_Vertices.Base() + vertex * model.m_VertexStride;
 	for (int32 i = 0; i < 3; i++)
 	{
 		const uint32 bits = ReadUint32(pData + i * 4);
@@ -583,7 +664,7 @@ static bool EmitChunk(
 		return Fail(context, "too many submeshes");
 	}
 	if (model.m_Vertices.Count() >
-		0x7fffffff - chunk.m_OldVertices.Count() * s_ModelStaticStride)
+		0x7fffffff - chunk.m_OldVertices.Count() * model.m_VertexStride)
 	{
 		return Fail(context, "vertex data is too large");
 	}
@@ -695,6 +776,9 @@ static bool GenerateLod(
 {
 	GenerateContext_t context;
 	context.m_StorePrimitives = false;
+	context.m_GenerateTangents = baseContext.m_GenerateTangents;
+	context.m_Model.m_VertexLayout = baseContext.m_Model.m_VertexLayout;
+	context.m_Model.m_VertexStride = baseContext.m_Model.m_VertexStride;
 	context.m_Model.m_Materials = baseContext.m_Model.m_Materials;
 	for (int32 i = 0; i < baseContext.m_Primitives.Count(); i++)
 	{
@@ -720,6 +804,224 @@ static bool GenerateLod(
 	outModel = context.m_Model;
 
 	return true;
+}
+
+static void ComputeTangents(
+	CUtlVector<GeneratedVertex_t>& vertices,
+	CUtlVector<uint32>& indices)
+{
+	const int32 vertexCount = vertices.Count();
+	const int32 triangleCount = indices.Count() / 3;
+
+	CUtlVector<float32> triangleTangents;
+	triangleTangents.SetCount(triangleCount * 3);
+	CUtlVector<float32> triangleSigns;
+	triangleSigns.SetCount(triangleCount);
+	CUtlVector<uint8> triangleValid;
+	triangleValid.SetCount(triangleCount);
+	CUtlVector<uint8> hasPositive;
+	hasPositive.SetCount(vertexCount);
+	CUtlVector<uint8> hasNegative;
+	hasNegative.SetCount(vertexCount);
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		hasPositive[i] = 0;
+		hasNegative[i] = 0;
+	}
+
+	for (int32 t = 0; t < triangleCount; t++)
+	{
+		const uint32 index0 = indices[t * 3];
+		const uint32 index1 = indices[t * 3 + 1];
+		const uint32 index2 = indices[t * 3 + 2];
+		const float32* p0 = vertices[int32(index0)].m_Position;
+		const float32* p1 = vertices[int32(index1)].m_Position;
+		const float32* p2 = vertices[int32(index2)].m_Position;
+		float32 edge1[3];
+		float32 edge2[3];
+		float32 uvDelta1[2];
+		float32 uvDelta2[2];
+		const uint16* pUV0 = vertices[int32(index0)].m_UV;
+		const uint16* pUV1 = vertices[int32(index1)].m_UV;
+		const uint16* pUV2 = vertices[int32(index2)].m_UV;
+		for (int32 i = 0; i < 3; i++)
+		{
+			edge1[i] = p1[i] - p0[i];
+			edge2[i] = p2[i] - p0[i];
+		}
+		uvDelta1[0] = meshopt_dequantizeHalf(pUV1[0]) -
+			meshopt_dequantizeHalf(pUV0[0]);
+		uvDelta1[1] = meshopt_dequantizeHalf(pUV1[1]) -
+			meshopt_dequantizeHalf(pUV0[1]);
+		uvDelta2[0] = meshopt_dequantizeHalf(pUV2[0]) -
+			meshopt_dequantizeHalf(pUV0[0]);
+		uvDelta2[1] = meshopt_dequantizeHalf(pUV2[1]) -
+			meshopt_dequantizeHalf(pUV0[1]);
+
+		const float32 determinant =
+			uvDelta1[0] * uvDelta2[1] - uvDelta2[0] * uvDelta1[1];
+		float32 tangent[3] = { 0.0f, 0.0f, 0.0f };
+		float32 bitangent[3] = { 0.0f, 0.0f, 0.0f };
+		bool isValid = fabsf(determinant) > 1e-12f;
+		if (isValid)
+		{
+			const float32 inverseDeterminant = 1.0f / determinant;
+			for (int32 i = 0; i < 3; i++)
+			{
+				tangent[i] = (edge1[i] * uvDelta2[1] -
+					edge2[i] * uvDelta1[1]) * inverseDeterminant;
+				bitangent[i] = (edge2[i] * uvDelta1[0] -
+					edge1[i] * uvDelta2[0]) * inverseDeterminant;
+			}
+			isValid = LengthSquared3(tangent) > 1e-20f &&
+				LengthSquared3(bitangent) > 1e-20f &&
+				IsFinite(tangent[0]) && IsFinite(tangent[1]) &&
+				IsFinite(tangent[2]) && IsFinite(bitangent[0]) &&
+				IsFinite(bitangent[1]) && IsFinite(bitangent[2]);
+		}
+
+		float32 sign = 0.0f;
+		if (isValid)
+		{
+			Normalize3(tangent);
+			Normalize3(bitangent);
+			float32 geometric[3];
+			geometric[0] = edge1[1] * edge2[2] - edge1[2] * edge2[1];
+			geometric[1] = edge1[2] * edge2[0] - edge1[0] * edge2[2];
+			geometric[2] = edge1[0] * edge2[1] - edge1[1] * edge2[0];
+			if (LengthSquared3(geometric) <= 1e-20f)
+			{
+				isValid = false;
+			}
+			else
+			{
+				const float32 crossX =
+					tangent[1] * bitangent[2] - tangent[2] * bitangent[1];
+				const float32 crossY =
+					tangent[2] * bitangent[0] - tangent[0] * bitangent[2];
+				const float32 crossZ =
+					tangent[0] * bitangent[1] - tangent[1] * bitangent[0];
+				const float32 handedness =
+					crossX * geometric[0] +
+					crossY * geometric[1] +
+					crossZ * geometric[2];
+				// glTF v grows down the image, normal map +Y points up it
+				sign = handedness >= 0.0f ? -1.0f : 1.0f;
+			}
+		}
+
+		triangleValid[t] = isValid ? 1 : 0;
+		triangleSigns[t] = sign;
+		for (int32 i = 0; i < 3; i++)
+		{
+			triangleTangents[t * 3 + i] = isValid ? tangent[i] : 0.0f;
+		}
+
+		const uint32 cornerIndices[3] = { index0, index1, index2 };
+		for (int32 i = 0; i < 3; i++)
+		{
+			if (isValid && sign < 0.0f)
+			{
+				hasNegative[int32(cornerIndices[i])] = 1;
+			}
+			else
+			{
+				hasPositive[int32(cornerIndices[i])] = 1;
+			}
+		}
+	}
+
+	CUtlVector<int32> positiveMap;
+	positiveMap.SetCount(vertexCount);
+	CUtlVector<int32> negativeMap;
+	negativeMap.SetCount(vertexCount);
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		positiveMap[i] = -1;
+		negativeMap[i] = -1;
+	}
+
+	CUtlVector<GeneratedVertex_t> expanded;
+	CUtlVector<uint8> expandedIsNegative;
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		if (hasPositive[i])
+		{
+			positiveMap[i] = expanded.Count();
+			expanded.AddToTail(vertices[i]);
+			expandedIsNegative.AddToTail(0);
+		}
+		if (hasNegative[i])
+		{
+			negativeMap[i] = expanded.Count();
+			expanded.AddToTail(vertices[i]);
+			expandedIsNegative.AddToTail(1);
+		}
+	}
+
+	CUtlVector<uint32> remapped;
+	remapped.SetCount(indices.Count());
+	for (int32 t = 0; t < triangleCount; t++)
+	{
+		const bool isNegative = triangleValid[t] &&
+			triangleSigns[t] < 0.0f;
+		for (int32 i = 0; i < 3; i++)
+		{
+			const uint32 original = indices[t * 3 + i];
+			const int32 mapped = isNegative
+				? negativeMap[int32(original)]
+				: positiveMap[int32(original)];
+			remapped[t * 3 + i] = uint32(mapped);
+		}
+	}
+
+	CUtlVector<float32> accumulated;
+	accumulated.SetCount(expanded.Count() * 3);
+	for (int32 i = 0; i < accumulated.Count(); i++)
+	{
+		accumulated[i] = 0.0f;
+	}
+
+	for (int32 t = 0; t < triangleCount; t++)
+	{
+		if (!triangleValid[t])
+		{
+			continue;
+		}
+
+		for (int32 i = 0; i < 3; i++)
+		{
+			const int32 expandedIndex = int32(remapped[t * 3 + i]);
+			for (int32 axis = 0; axis < 3; axis++)
+			{
+				accumulated[expandedIndex * 3 + axis] +=
+					triangleTangents[t * 3 + axis];
+			}
+		}
+	}
+
+	for (int32 i = 0; i < expanded.Count(); i++)
+	{
+		GeneratedVertex_t& vertex = expanded[i];
+		float32 normal[3];
+		normal[0] = DequantizeSnorm16(vertex.m_Normal[0]);
+		normal[1] = DequantizeSnorm16(vertex.m_Normal[1]);
+		normal[2] = DequantizeSnorm16(vertex.m_Normal[2]);
+		float32 accumulatedTangent[3];
+		accumulatedTangent[0] = accumulated[i * 3];
+		accumulatedTangent[1] = accumulated[i * 3 + 1];
+		accumulatedTangent[2] = accumulated[i * 3 + 2];
+		float32 tangent[3];
+		OrthogonalizeTangent(normal, accumulatedTangent, tangent);
+		vertex.m_Tangent[0] = PackNormal(tangent[0]);
+		vertex.m_Tangent[1] = PackNormal(tangent[1]);
+		vertex.m_Tangent[2] = PackNormal(tangent[2]);
+		vertex.m_Tangent[3] = PackNormal(
+			expandedIsNegative[i] ? -1.0f : 1.0f);
+	}
+
+	vertices = expanded;
+	indices = remapped;
 }
 
 static bool GeneratePrimitive(
@@ -802,6 +1104,22 @@ static bool GeneratePrimitive(
 		}
 	}
 
+	const cgltf_accessor* pTangents = context.m_GenerateTangents
+		? cgltf_find_accessor(
+			&primitive,
+			cgltf_attribute_type_tangent,
+			0)
+		: CF_NULL;
+	CUtlVector<float32> tangents;
+	if (pTangents &&
+		(!ReadFloats(pTangents, 4, tangents) ||
+			tangents.Count() != int32(pPositions->count) * 4))
+	{
+		return FailNode(
+			context,
+			pNode,
+			"tangents must be VEC4 and match position count");
+	}
 	float32 baseColor[4];
 	GetBaseColor(primitive.material, baseColor);
 	for (int32 i = 0; i < 4; i++)
@@ -846,7 +1164,40 @@ static bool GeneratePrimitive(
 			vertex.m_Normal[j] = PackNormal(normal[j]);
 		}
 		vertex.m_Normal[3] = 0;
+		for (int32 j = 0; j < 4; j++)
+		{
+			vertex.m_Tangent[j] = 0;
+		}
+		if (pTangents)
+		{
+			float32 sourceTangent[4];
+			for (int32 j = 0; j < 4; j++)
+			{
+				sourceTangent[j] = tangents[i * 4 + j];
+				if (!IsFinite(sourceTangent[j]))
+				{
+					return FailNode(
+						context,
+						pNode,
+						"tangent is not finite");
+				}
+			}
 
+			float32 tangent[3];
+			TransformNormal(pNormalMatrix, sourceTangent, tangent);
+			float32 orthogonalTangent[3];
+			OrthogonalizeTangent(normal, tangent, orthogonalTangent);
+			for (int32 j = 0; j < 3; j++)
+			{
+				vertex.m_Tangent[j] = PackNormal(orthogonalTangent[j]);
+			}
+			float32 sign = sourceTangent[3] < 0.0f ? -1.0f : 1.0f;
+			if (isMirrored)
+			{
+				sign = -sign;
+			}
+			vertex.m_Tangent[3] = PackNormal(sign);
+		}
 		for (int32 j = 0; j < 2; j++)
 		{
 			const float32 uv = pUVs ? uvs[i * 2 + j] : 0.0f;
@@ -943,6 +1294,11 @@ static bool GeneratePrimitive(
 	if (!GetMaterialSlot(context, primitive.material, materialSlot))
 	{
 		return false;
+	}
+
+	if (context.m_GenerateTangents && !pTangents)
+	{
+		ComputeTangents(vertices, filtered);
 	}
 
 	OptimizePrimitive(vertices, filtered);
@@ -1079,6 +1435,13 @@ bool CModelGenerator::Generate(
 {
 	GenerateContext_t context;
 	context.m_StorePrimitives = generateOptions.m_RatioCount > 0;
+	context.m_GenerateTangents = generateOptions.m_HasTangents;
+	if (generateOptions.m_HasTangents)
+	{
+		context.m_Model.m_VertexLayout =
+			ModelVertexLayout_t::StaticTangent;
+		context.m_Model.m_VertexStride = s_ModelStaticTangentStride;
+	}
 	if (!pPath || !pPath[0])
 	{
 		outError = "missing input path";
@@ -1433,7 +1796,7 @@ static void PrintUsage()
 	fprintf(
 		stderr,
 		"usage: mdlgen <input.glb|gltf> <output.mdl> [--lods=r1,r2,...] "
-		"[--lod-screen-sizes=s1,s2,...] [--lod-mode=MODE]\n"
+		"[--lod-screen-sizes=s1,s2,...] [--lod-mode=MODE] [--tangents]\n"
 		"       mdlgen --dump <file.mdl>\n"
 		"       mdlgen --version\n");
 }
@@ -1494,10 +1857,23 @@ static bool ParseLodOptions(
 	bool hasLods = false;
 	bool hasScreenSizes = false;
 	bool hasMode = false;
+	bool hasTangents = false;
 	for (int32 i = 3; i < argc; i++)
 	{
 		const char* pArgument = argv[i];
-		if (strncmp(pArgument, "--lods=", 7) == 0)
+		if (strcmp(pArgument, "--tangents") == 0)
+		{
+			if (hasTangents)
+			{
+				outError = "--tangents given more than once";
+
+				return false;
+			}
+
+			hasTangents = true;
+			outOptions.m_HasTangents = true;
+		}
+		else if (strncmp(pArgument, "--lods=", 7) == 0)
 		{
 			if (hasLods)
 			{

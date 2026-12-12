@@ -200,9 +200,12 @@ CMaterial* CShadowResources::GetCastMaterialFor(CMaterial* pMaterial) const
 	if (!m_pCutoutCastMaterial.IsValid() ||
 		pMaterial->GetRenderQueue() != RenderQueue_t::Cutoff ||
 		!pMaterial->GetShader().IsValid() ||
+		(strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/LitTexturedCutout") != 0 &&
 		strcmp(
 			pMaterial->GetShader()->GetName(),
-			"lighting/LitTexturedCutout") != 0 ||
+			"lighting/LitTexturedCutoutNormal") != 0) ||
 		!pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).IsValid())
 	{
 		return pCastMaterial;

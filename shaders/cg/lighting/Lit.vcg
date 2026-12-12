@@ -32,6 +32,9 @@ struct VertexOutput_t
 #ifdef CF_LIT_TEXTURED
     float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+    float4 tangent : TEXCOORD5;
+#endif // CF_LIT_NORMAL_MAP
 #ifdef CF_TERRAIN
     float4 baseWeightsUV : TEXCOORD4;
 #endif // CF_TERRAIN
@@ -102,8 +105,12 @@ VertexOutput_t main(
     float3 position : POSITION,
     float2 texCoord : TEXCOORD0,
     float3 normal : NORMAL,
-    float4 color : COLOR0,
-
+    float4 color : COLOR0
+#ifdef CF_LIT_NORMAL_MAP
+    ,
+    float4 tangent : TEXCOORD1
+#endif // CF_LIT_NORMAL_MAP
+    ,
     uniform float4x4 g_MVP,
     uniform float4x4 g_Model)
 {
@@ -115,6 +122,11 @@ VertexOutput_t main(
 #ifdef CF_LIT_TEXTURED
     output.texCoord = texCoord;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+    output.tangent = float4(
+        mul((float3x3)g_Model, tangent.xyz),
+        tangent.w);
+#endif // CF_LIT_NORMAL_MAP
     output.position = mul(g_MVP, float4(position, 1.0));
 #ifndef LIT_PASS_ADD
     output.shadowPos = GetDirectionalShadowPos(worldPos.xyz, output.normal);

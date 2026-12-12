@@ -35,6 +35,9 @@ struct FragmentInput_t
 #ifdef CF_LIT_TEXTURED
     float2 texCoord : TEXCOORD4;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+    float4 tangent : TEXCOORD5;
+#endif // CF_LIT_NORMAL_MAP
 #ifdef CF_TERRAIN
     float4 baseWeightsUV : TEXCOORD4;
 #endif // CF_TERRAIN
@@ -54,6 +57,10 @@ struct FragmentOutput_t
 #ifdef CF_LIT_TEXTURED
 uniform sampler2D AlbedoMap : TEXUNIT0;
 #endif // CF_LIT_TEXTURED
+#ifdef CF_LIT_NORMAL_MAP
+uniform sampler2D NormalMap : TEXUNIT1;
+uniform sampler2D MetalRoughMap : TEXUNIT2;
+#endif // CF_LIT_NORMAL_MAP
 
 #ifdef CF_TERRAIN
 uniform sampler2D TerrainBaseColorMap : TEXUNIT5;
@@ -70,6 +77,10 @@ FragmentOutput_t main(
     FragmentInput_t input,
     uniform float Smoothness,
     uniform float Metallic
+#ifdef CF_LIT_NORMAL_MAP
+    ,
+    uniform float Occlusion
+#endif // CF_LIT_NORMAL_MAP
 #ifdef CF_LIT_CUTOUT
     ,
     uniform float Cutoff
@@ -100,7 +111,11 @@ FragmentOutput_t main(
     {
         smoothness = 0.5;
     }
-
+    float3 shadingNormal = normal;
+    float3 geometricNormal = normal;
+    float shadingSmoothness = smoothness;
+    float shadingMetallic = Metallic;
+    float occlusion = 1.0;
 #ifdef CF_TERRAIN
 #ifdef CF_TERRAIN_NEAR
     float3 baseColor = tex2D(
@@ -149,6 +164,30 @@ FragmentOutput_t main(
     }
 #endif // CF_LIT_CUTOUT
     float3 albedo_srgb = input.color * albedoSample.rgb;
+#ifdef CF_LIT_NORMAL_MAP
+    float3 geoNormal = normalize(input.normal);
+    float3 tangentQ = normalize(
+        input.tangent.xyz - geoNormal * dot(geoNormal, input.tangent.xyz));
+    float3 bitangentQ = cross(geoNormal, tangentQ) * input.tangent.w;
+    float faceSign = sign(input.isFrontFace);
+    geoNormal *= faceSign;
+    tangentQ *= faceSign;
+    bitangentQ *= faceSign;
+    float4 normalSample = tex2D(NormalMap, input.texCoord);
+    float2 sampledXY = normalSample.ag * 2.0 - 1.0;
+    float3 sampledNormal = float3(
+        sampledXY,
+        sqrt(saturate(1.0 - dot(sampledXY, sampledXY))));
+    shadingNormal = normalize(
+        tangentQ * sampledNormal.x +
+        bitangentQ * sampledNormal.y +
+        geoNormal * sampledNormal.z);
+    geometricNormal = geoNormal;
+    float4 metalRoughSample = tex2D(MetalRoughMap, input.texCoord);
+    shadingSmoothness = 1.0 - metalRoughSample.g;
+    shadingMetallic = metalRoughSample.b;
+    occlusion = lerp(1.0, metalRoughSample.r, saturate(Occlusion));
+#endif // CF_LIT_NORMAL_MAP
 #else // CF_LIT_TEXTURED
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED
@@ -156,11 +195,13 @@ FragmentOutput_t main(
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         shadowPos,
-        normal,
+        shadingNormal,
+        geometricNormal,
         viewDir,
-        smoothness,
-        Metallic,
+        shadingSmoothness,
+        shadingMetallic,
         albedo_srgb,
+        occlusion,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE

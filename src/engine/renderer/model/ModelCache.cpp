@@ -57,12 +57,14 @@ static void FailJob(ModelLoadJob_t* pJob)
 static void SwapGeometryEndianness(
 	uint8* pVertices,
 	uint32 vertexCount,
+	uint32 vertexStride,
+	bool hasTangent,
 	uint8* pIndices,
 	uint32 indexCount)
 {
 	for (uint32 i = 0; i < vertexCount; i++)
 	{
-		uint8* pVertex = pVertices + i * s_ModelStaticStride;
+		uint8* pVertex = pVertices + i * vertexStride;
 		for (uint32 j = 0; j < 3; j++)
 		{
 			SwapUint32InPlace(pVertex + j * 4);
@@ -71,6 +73,14 @@ static void SwapGeometryEndianness(
 		for (uint32 j = 0; j < 6; j++)
 		{
 			SwapUint16InPlace(pVertex + 12 + j * 2);
+		}
+
+		if (hasTangent)
+		{
+			for (uint32 j = 0; j < 4; j++)
+			{
+				SwapUint16InPlace(pVertex + 28 + j * 2);
+			}
 		}
 	}
 
@@ -176,6 +186,9 @@ static bool ReadModel(
 		SwapGeometryEndianness(
 			outModel.m_Vertices.Base(),
 			outModel.GetVertexCount(),
+			outModel.m_VertexStride,
+			outModel.m_VertexLayout ==
+				ModelVertexLayout_t::StaticTangent,
 			outModel.m_Indices.Base(),
 			outModel.GetIndexCount());
 	}

@@ -65,10 +65,12 @@ float3 GetStandardLighting(
     float3 worldPos,
     float4 lightSpacePos,
     float3 normal,
+    float3 geometricNormal,
     float3 viewDir,
     float smoothness,
     float metallic,
     float3 albedo,
+    float occlusion,
     float2 screenPos)
 {
     float3 norm = normalize(normal);
@@ -78,14 +80,14 @@ float3 GetStandardLighting(
     material.baseColor = float4(albedo, 1.0);
     material.roughness = 1.0 - smoothness;
     material.metallic = saturate(metallic);
-    material.ambientOcclusion = 1.0;
+    material.ambientOcclusion = occlusion;
     material.normal = norm;
 
     ShadingParams shading;
     shading.position = worldPos;
     shading.view = normalize(viewDir);
     shading.normal = norm;
-    shading.geometricNormal = norm;
+    shading.geometricNormal = geometricNormal;
     shading.NoV = clampNoV(max(dot(norm, normalize(viewDir)), 0.0));
     shading.reflected = reflect(-normalize(viewDir), norm);
     shading.attenuation = 1.0;

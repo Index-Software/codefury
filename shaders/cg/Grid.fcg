@@ -84,10 +84,12 @@ FragmentOutput_t main(
         input.worldPos,
         shadowPos,
         normal,
+        normal,
         viewDir,
         smoothness,
         Metallic,
         albedo_srgb,
+        1.0,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE

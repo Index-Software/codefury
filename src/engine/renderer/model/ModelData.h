@@ -20,6 +20,7 @@
 
 static const uint16 s_ModelVersion = 2;
 static const uint16 s_ModelStaticStride = 28;
+static const uint16 s_ModelStaticTangentStride = 36;
 static const int32 s_MaxModelLods = 8;
 
 static inline bool IsFinite(float32 value)
@@ -31,9 +32,18 @@ struct ModelVertexLayout_t
 {
 	enum Enum
 	{
-		Static = 1
+		Static = 1,
+		StaticTangent = 2
 	};
 };
+
+static inline bool IsValidModelVertexLayout(uint16 layout, uint16 stride)
+{
+	return (layout == ModelVertexLayout_t::Static &&
+		stride == s_ModelStaticStride) ||
+		(layout == ModelVertexLayout_t::StaticTangent &&
+			stride == s_ModelStaticTangentStride);
+}
 
 struct ModelSubMeshData_t
 {

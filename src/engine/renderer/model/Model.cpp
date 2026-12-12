@@ -57,6 +57,19 @@ static CVertexLayout BuildStaticModelLayout()
 	return layout;
 }
 
+static CVertexLayout BuildStaticTangentModelLayout()
+{
+	CVertexLayout layout = BuildStaticModelLayout();
+	layout.AddAttribute(
+		"tangent",
+		uint32(VertexFormat_t::Short4_Norm),
+		28,
+		VertexSemantic_t::TexCoord1);
+	layout.SetStride(s_ModelStaticTangentStride);
+
+	return layout;
+}
+
 CModel::CModel() :
 	m_pRenderer(CF_NULL),
 	m_hVertexBuffer(0),
@@ -313,7 +326,9 @@ bool CModel::UploadModel(IRenderer& renderer, const ModelData_t& model)
 		return false;
 	}
 
-	m_Layout = BuildStaticModelLayout();
+	m_Layout = model.m_VertexLayout == ModelVertexLayout_t::StaticTangent
+		? BuildStaticTangentModelLayout()
+		: BuildStaticModelLayout();
 	if (!m_HasBoundsOverride)
 	{
 		m_AABBCenter = model.m_Center;

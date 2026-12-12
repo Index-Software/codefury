@@ -19,6 +19,7 @@
 #include "utils/FixedString.h"
 #include <ctype.h>
 #include <filesystem>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,6 +174,44 @@ static void ApplyAlphaCoverage(
 	}
 }
 
+static void ApplyNormalMap(CUtlVector<TextureLevel_t>& chain)
+{
+	for (int32 levelIndex = 0; levelIndex < chain.Count(); levelIndex++)
+	{
+		TextureLevel_t& level = chain[levelIndex];
+		const uint32 texelCount = level.m_Width * level.m_Height;
+		for (uint32 i = 0; i < texelCount; i++)
+		{
+			float32 vector[3];
+			vector[0] = level.m_Channels[int32(i * 4)] * 2.0f - 1.0f;
+			vector[1] = level.m_Channels[int32(i * 4 + 1)] * 2.0f - 1.0f;
+			vector[2] = level.m_Channels[int32(i * 4 + 2)] * 2.0f - 1.0f;
+			const float32 lengthSq =
+				vector[0] * vector[0] +
+				vector[1] * vector[1] +
+				vector[2] * vector[2];
+			if (lengthSq > 1e-12f)
+			{
+				const float32 inverseLength = 1.0f / sqrtf(lengthSq);
+				vector[0] *= inverseLength;
+				vector[1] *= inverseLength;
+				vector[2] *= inverseLength;
+			}
+			else
+			{
+				vector[0] = 0.0f;
+				vector[1] = 0.0f;
+				vector[2] = 1.0f;
+			}
+
+			level.m_Channels[int32(i * 4)] = 0.0f;
+			level.m_Channels[int32(i * 4 + 1)] = vector[1] * 0.5f + 0.5f;
+			level.m_Channels[int32(i * 4 + 2)] = 0.0f;
+			level.m_Channels[int32(i * 4 + 3)] = vector[0] * 0.5f + 0.5f;
+		}
+	}
+}
+
 static bool ResolveImageFormat(
 	const CUtlVector<uint8>& pixels,
 	uint32 width,
@@ -186,6 +225,13 @@ static bool ResolveImageFormat(
 		if (!CMaths::IsPowerOfTwo(width) || !CMaths::IsPowerOfTwo(height))
 		{
 			outFormat = TextureFileFormat_t::ARGB8;
+
+			return true;
+		}
+
+		if (options.m_IsNormalMap)
+		{
+			outFormat = TextureFileFormat_t::BC3;
 
 			return true;
 		}
@@ -256,6 +302,22 @@ static bool BuildImageTexture(
 		return false;
 	}
 
+	if (options.m_IsNormalMap)
+	{
+		if (options.m_AlphaCoverage != 0.0f)
+		{
+			return Fail(
+				context,
+				"normal maps do not support alpha coverage");
+		}
+		if (format == TextureFileFormat_t::BC1)
+		{
+			return Fail(
+				context,
+				"normal maps need bc3 or argb8, not bc1");
+		}
+	}
+
 	if (options.m_AlphaCoverage != 0.0f)
 	{
 		if (!options.m_IsMipsFull)
@@ -284,13 +346,14 @@ static bool BuildImageTexture(
 			? TextureFileWrapMode_t::Enum(options.m_WrapMode)
 			: TextureFileWrapMode_t::Repeat;
 
+	const bool isSRGB = options.m_IsSRGB && !options.m_IsNormalMap;
 	context.m_Texture = TextureData_t(
 		uint32(width),
 		uint32(height),
 		format,
 		TextureFileKind_t::Texture2D,
 		uint8(mipCount),
-		options.m_IsSRGB ? uint8(TextureFileFlags_t::SRGB) : 0,
+		isSRGB ? uint8(TextureFileFlags_t::SRGB) : 0,
 		uint8(options.m_MaxLod),
 		wrapMode);
 
@@ -302,8 +365,12 @@ static bool BuildImageTexture(
 		pixels,
 		uint32(width),
 		uint32(height),
-		options.m_IsSRGB,
+		isSRGB,
 		chain);
+	if (options.m_IsNormalMap)
+	{
+		ApplyNormalMap(chain);
+	}
 	if (options.m_AlphaCoverage != 0.0f)
 	{
 		ApplyAlphaCoverage(chain, options.m_AlphaCoverage);
@@ -313,7 +380,7 @@ static bool BuildImageTexture(
 		chain,
 		desc,
 		format,
-		options.m_IsSRGB,
+		isSRGB,
 		context.m_Texture.m_Payload);
 }
 
@@ -786,6 +853,29 @@ bool CTextureGenerator::Generate(
 		return false;
 	}
 
+	if (options.m_IsNormalMap &&
+		options.m_IsSRGBSpecified &&
+		options.m_IsSRGB)
+	{
+		context.m_Error =
+			"normal maps are linear, remove --srgb=on";
+
+		return ReturnError(context, outData, outError);
+	}
+	if (options.m_IsNormalMap && HasDdsExtension(pPath))
+	{
+		context.m_Error =
+			"normal maps are not supported for DDS input";
+
+		return ReturnError(context, outData, outError);
+	}
+	if (options.m_IsNormalMap && options.m_EquirectFaceSize != 0)
+	{
+		context.m_Error =
+			"normal maps are not supported for equirect textures";
+
+		return ReturnError(context, outData, outError);
+	}
 	if (HasDdsExtension(pPath))
 	{
 		if (options.m_EquirectFaceSize != 0)
@@ -971,6 +1061,24 @@ static bool ApplyOption(
 	CFixedString& outError)
 {
 	char buffer[128];
+	if (strcmp(pArgument, "--normal-map") == 0)
+	{
+		if (options.m_IsNormalMap)
+		{
+			snprintf(
+				buffer,
+				sizeof(buffer),
+				"normal map must be specified once");
+			outError = buffer;
+
+			return false;
+		}
+
+		options.m_IsNormalMap = true;
+
+		return true;
+	}
+
 	const char* pEquals = strchr(pArgument, '=');
 	if (!pEquals)
 	{
@@ -1026,12 +1134,14 @@ static bool ApplyOption(
 		if (strcmp(pValue, "on") == 0)
 		{
 			options.m_IsSRGB = true;
+			options.m_IsSRGBSpecified = true;
 
 			return true;
 		}
 		if (strcmp(pValue, "off") == 0)
 		{
 			options.m_IsSRGB = false;
+			options.m_IsSRGBSpecified = true;
 
 			return true;
 		}
@@ -1147,7 +1257,7 @@ static void PrintUsage()
 		"usage: texgen <input.png|jpg|jpeg|dds> <output.tex>"
 		" [--format=auto|argb8|bc1|bc3] [--srgb=on|off]"
 		" [--mips=full|1] [--max-lod=N]"
-		" [--alpha-coverage=C] [--wrap=repeat|mirror|clamp]"
+		" [--alpha-coverage=C] [--wrap=repeat|mirror|clamp] [--normal-map]"
 		" [--equirect=N]\n"
 		"       texgen --dump <file.tex>\n"
 		"       texgen --version\n");

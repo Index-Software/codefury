@@ -21,10 +21,18 @@ ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
 OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene", ".terw")
 TERRAIN_REGION_SUFFIX = ".ter"
 TERRAIN_REGION_PATTERN = re.compile(r"(.+)_[0-9]+_[0-9]+\.ter")
-ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap", "alphaCoverage")
+ASSET_OPTIONS = (
+    "format",
+    "srgb",
+    "mips",
+    "maxLod",
+    "wrap",
+    "alphaCoverage",
+    "normalMap",
+)
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
-MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode")
+MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode", "tangents")
 LOD_MODE_VALUES = ("attributes", "prune", "sloppy")
 ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
 ENVIRONMENT_FACE_SIZE = 1024
@@ -381,6 +389,24 @@ class GenerateAssets:
                 or not 0 < options["alphaCoverage"] < 1
             ):
                 raise ValueError(f"invalid alphaCoverage for {name}")
+            if "normalMap" in options and not isinstance(
+                options["normalMap"], bool
+            ):
+                raise ValueError(f"invalid normalMap for {name}")
+            if options.get("normalMap") is True:
+                if options.get("srgb") is True:
+                    raise ValueError(
+                        f"normalMap texture must not be srgb for {name}"
+                    )
+                if options.get("format") == "bc1":
+                    raise ValueError(
+                        f"normalMap texture must not use bc1 for {name}"
+                    )
+                if "alphaCoverage" in options:
+                    raise ValueError(
+                        "normalMap texture must not use "
+                        f"alphaCoverage for {name}"
+                    )
             if not (src_dir / name).is_file() or (
                 (src_dir / name).suffix.lower() not in TEXTURE_SUFFIXES
             ):
@@ -440,6 +466,10 @@ class GenerateAssets:
                 or options["lodMode"] not in LOD_MODE_VALUES
             ):
                 raise ValueError(f"invalid lodMode for {name}")
+            if "tangents" in options and not isinstance(
+                options["tangents"], bool
+            ):
+                raise ValueError(f"invalid tangents for {name}")
             if not (src_dir / name).is_file() or (
                 (src_dir / name).suffix.lower() not in MODEL_SUFFIXES
             ):
@@ -462,6 +492,8 @@ class GenerateAssets:
             arguments.append(f"--wrap={options['wrap']}")
         if "alphaCoverage" in options:
             arguments.append(f"--alpha-coverage={options['alphaCoverage']}")
+        if options.get("normalMap") is True:
+            arguments.append("--normal-map")
 
         return arguments
 
@@ -478,6 +510,8 @@ class GenerateAssets:
             arguments.append(f"--lod-screen-sizes={values}")
         if "lodMode" in options:
             arguments.append(f"--lod-mode={options['lodMode']}")
+        if options.get("tangents") is True:
+            arguments.append("--tangents")
 
         return arguments
 

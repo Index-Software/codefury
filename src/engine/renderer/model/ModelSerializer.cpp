@@ -161,13 +161,32 @@ static bool IsValidVertex(const ModelData_t& data, uint32 vertex)
 		}
 	}
 
+	if (data.m_VertexLayout == ModelVertexLayout_t::StaticTangent)
+	{
+		uint8 color[4];
+		uint16 tangent[4];
+		if (!reader.ReadBytes(color, sizeof(color)))
+		{
+			return false;
+		}
+
+		for (int32 i = 0; i < 4; i++)
+		{
+			if (!reader.ReadUint16(tangent[i]))
+			{
+				return false;
+			}
+		}
+	}
+
 	return true;
 }
 
 static bool IsValidModel(const ModelData_t& data, bool isTrimmed)
 {
-	if (data.m_VertexLayout != ModelVertexLayout_t::Static ||
-		data.m_VertexStride != s_ModelStaticStride ||
+	if (!IsValidModelVertexLayout(
+		data.m_VertexLayout,
+		data.m_VertexStride) ||
 		data.m_Flags != 0 ||
 		data.m_Vertices.Count() == 0 ||
 		data.m_Vertices.Count() % data.m_VertexStride != 0 ||
@@ -605,8 +624,9 @@ static bool ParseModelFromReader(
 	if (!ReadHeader(headerBytes, header) || header.m_Magic != s_FileMagic ||
 		header.m_Version != s_ModelVersion ||
 		header.m_FileSize != uint32(fileLength) ||
-		header.m_VertexLayout != ModelVertexLayout_t::Static ||
-		header.m_VertexStride != s_ModelStaticStride ||
+		!IsValidModelVertexLayout(
+			header.m_VertexLayout,
+			header.m_VertexStride) ||
 		header.m_VertexCount == 0 || header.m_IndexCount == 0 ||
 		header.m_SubMeshCount == 0 || header.m_MaterialCount == 0 ||
 		header.m_LodCount == 0 ||

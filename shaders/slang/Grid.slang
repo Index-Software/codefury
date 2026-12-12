@@ -86,10 +86,12 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         input.worldPos,
         input.lightSpacePos,
         normal,
+        normal,
         viewDir,
         smoothness,
         Metallic,
         albedo_srgb,
+        1.0,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
