@@ -11,6 +11,7 @@ BUILD := build/bin/ps3
 OBJDIR := build/obj/ps3
 SOURCES := src/app src/engine src/engine/config src/engine/ecs src/engine/ecs/components \
             src/engine/scene \
+            src/engine/terrain \
             src/engine/input src/engine/input/ps3 src/engine/input/controllers \
             src/engine/audio src/engine/audio/ps3 \
             src/engine/thread src/engine/thread/ps3 \

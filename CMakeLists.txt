@@ -29,6 +29,7 @@ set(ENGINE_SRCS
 	src/engine/scene/SceneSerializer.cpp
 	src/engine/scene/SceneData.cpp
 	src/engine/scene/SceneComponentRegistry.cpp
+	src/engine/terrain/TerrainSerializer.cpp
 	src/engine/renderer/RenderQueue.cpp
 	src/engine/config/ConfigVar.cpp
 	src/engine/config/ConCommand.cpp

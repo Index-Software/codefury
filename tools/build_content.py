@@ -14,6 +14,7 @@ from generate_assets import (
     MATERIAL_SOURCE_SUFFIX,
     MODEL_SUFFIXES,
     SCENE_SOURCE_SUFFIX,
+    TERRAIN_SOURCE_SUFFIX,
     TEXTURE_SUFFIXES,
     GenerateAssets,
 )
@@ -38,6 +39,7 @@ ASSET_DATABASE_VERSION = 1
 ASSET_TYPE_MODEL = 0
 ASSET_TYPE_TEXTURE = 1
 ASSET_TYPE_MATERIAL = 2
+ASSET_TYPE_TERRAIN = 3
 ASSET_TYPE_BY_SUFFIX = {
     ".glb": ASSET_TYPE_MODEL,
     ".gltf": ASSET_TYPE_MODEL,
@@ -58,6 +60,10 @@ def _make_ignore(
         ignored = set()
         for name in names:
             path = current / name
+            if path.is_dir() and name.lower().endswith(".terrain"):
+                ignored.add(name)
+
+                continue
             if not path.is_file():
                 continue
             if path.name.lower().endswith(".meta.json"):
@@ -67,6 +73,9 @@ def _make_ignore(
                 ignored.add(name)
                 continue
             if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
+                ignored.add(name)
+                continue
+            if path.name.lower().endswith(TERRAIN_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
             suffix = path.suffix.lower()
@@ -84,6 +93,10 @@ def _get_asset_type(path: Path) -> int | None:
     name = path.name.lower()
     if name.endswith(".meta.json") or name == "assets.json":
         return None
+    if any(part.lower().endswith(".terrain") for part in path.parent.parts):
+        return None
+    if name.endswith(TERRAIN_SOURCE_SUFFIX):
+        return ASSET_TYPE_TERRAIN
     if name.endswith(MATERIAL_SOURCE_SUFFIX):
         return ASSET_TYPE_MATERIAL
 
@@ -104,6 +117,13 @@ def _get_runtime_path(asset_type: int, relative_path: str) -> str:
                 "assets/"
                 + relative_path[: -len(MATERIAL_SOURCE_SUFFIX)]
                 + ".mat"
+            )
+    elif asset_type == ASSET_TYPE_TERRAIN:
+        if lower_path.endswith(TERRAIN_SOURCE_SUFFIX):
+            return (
+                "assets/"
+                + relative_path[: -len(TERRAIN_SOURCE_SUFFIX)]
+                + ".terw"
             )
 
     return "assets/" + relative_path

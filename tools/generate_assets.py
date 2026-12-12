@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -15,8 +16,11 @@ MODEL_SUFFIXES = (".glb", ".gltf")
 TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
 MATERIAL_SOURCE_SUFFIX = ".mat.json"
 SCENE_SOURCE_SUFFIX = ".scene.json"
+TERRAIN_SOURCE_SUFFIX = ".terrain.json"
 ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
-OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene")
+OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene", ".terw")
+TERRAIN_REGION_SUFFIX = ".ter"
+TERRAIN_REGION_PATTERN = re.compile(r"(.+)_[0-9]+_[0-9]+\.ter")
 ASSET_OPTIONS = ("format", "srgb", "mips", "maxLod", "wrap", "alphaCoverage")
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
@@ -48,6 +52,8 @@ class GenerateAssets:
         self._scenegen_dir: Path = project_root / "tools" / "scenegen"
         self._scene_dir: Path = self._engine_dir / "scene"
         self._texgen_dir: Path = project_root / "tools" / "texgen"
+        self._terragen_dir: Path = project_root / "tools" / "terragen"
+        self._terrain_dir: Path = self._engine_dir / "terrain"
         self._meshoptimizer_dir: Path = (
             project_root / "thirdparty" / "meshoptimizer" / "src"
         )
@@ -64,6 +70,7 @@ class GenerateAssets:
         self._matgen_path: Path = project_root / "build" / "tools" / "matgen"
         self._scenegen_path: Path = project_root / "build" / "tools" / "scenegen"
         self._texgen_path: Path = project_root / "build" / "tools" / "texgen"
+        self._terragen_path: Path = project_root / "build" / "tools" / "terragen"
         self._output_owners: dict[Path, tuple[Path, Path]] = {}
 
     def _get_support_sources(self) -> list[Path]:
@@ -134,6 +141,17 @@ class GenerateAssets:
     def _is_scene_source(path: Path) -> bool:
         return path.name.lower().endswith(SCENE_SOURCE_SUFFIX)
 
+    @staticmethod
+    def _is_terrain_source(path: Path) -> bool:
+        return path.name.lower().endswith(TERRAIN_SOURCE_SUFFIX)
+
+    @staticmethod
+    def _is_under_terrain_folder(relative: Path) -> bool:
+        return any(
+            part.lower().endswith(".terrain")
+            for part in relative.parent.parts
+        )
+
     def _get_scenegen_sources(self) -> list[Path]:
         return [
             *sorted(self._scenegen_dir.glob("*.cpp")),
@@ -194,6 +212,46 @@ class GenerateAssets:
             self._gcmgl_renderer_dir / "TextureLayout.h",
             self._rgbcx_dir / "rgbcx.h",
             self._stb_dir / "stb_image.h",
+            *self._get_support_inputs(),
+        ]
+
+    def _get_terragen_sources(self) -> list[Path]:
+        return [
+            *sorted(self._terragen_dir.glob("*.cpp")),
+            self._terrain_dir / "TerrainSerializer.cpp",
+            self._texture_dir / "TextureSerializer.cpp",
+            self._texture_dir / "ColorSpace.cpp",
+            self._common_dir / "TextureEncode.cpp",
+            self._yyjson_dir / "yyjson.c",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3d.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Maths.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Matrix4.cpp",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector4.cpp",
+            *self._get_support_sources(),
+        ]
+
+    def _get_terragen_inputs(self) -> list[Path]:
+        return [
+            *self._get_terragen_sources(),
+            *sorted(self._terragen_dir.glob("*.h")),
+            self._terrain_dir / "TerrainData.h",
+            self._terrain_dir / "TerrainSerializer.h",
+            self._texture_dir / "TextureData.h",
+            self._texture_dir / "TextureSerializer.h",
+            self._texture_dir / "ColorSpace.h",
+            self._common_dir / "TextureEncode.h",
+            self._common_dir / "JSONUtils.h",
+            self._gcmgl_renderer_dir / "TextureLayout.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector3d.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Vector4.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Matrix4.h",
+            self._project_root / "thirdparty" / "mathsfury" / "Maths.h",
+            self._engine_dir / "utils" / "AssetDatabase.h",
+            self._rgbcx_dir / "rgbcx.h",
+            self._stb_dir / "stb_image.h",
+            self._yyjson_dir / "yyjson.h",
             *self._get_support_inputs(),
         ]
 
@@ -429,6 +487,8 @@ class GenerateAssets:
             return dst_dir / relative.with_suffix("").with_suffix(".mat")
         if GenerateAssets._is_scene_source(relative):
             return dst_dir / relative.with_suffix("").with_suffix(".scene")
+        if GenerateAssets._is_terrain_source(relative):
+            return dst_dir / relative.with_suffix("").with_suffix(".terw")
         if relative.suffix.lower() in MODEL_SUFFIXES:
             return dst_dir / relative.with_suffix(".mdl")
 
@@ -446,10 +506,14 @@ class GenerateAssets:
                 source.suffix.lower() in MODEL_SUFFIXES + TEXTURE_SUFFIXES
                 or self._is_material_source(source)
                 or self._is_scene_source(source)
+                or self._is_terrain_source(source)
             ):
                 continue
 
             relative = source.relative_to(src_dir)
+            if self._is_under_terrain_folder(relative):
+                continue
+
             if skip_source is not None and skip_source(relative):
                 continue
 
@@ -506,15 +570,71 @@ class GenerateAssets:
 
         return inputs
 
+    def _get_terrain_inputs(self, source: Path) -> list[Path]:
+        inputs = [source, self._terragen_path]
+        try:
+            document = json.loads(source.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return inputs
+
+        if not isinstance(document, dict):
+            return inputs
+
+        for key in ("height", "baseColor", "materialMask"):
+            section = document.get(key)
+            if not isinstance(section, dict):
+                continue
+
+            file_value = section.get("file")
+            if isinstance(file_value, str) and file_value:
+                inputs.append(source.parent / file_value)
+
+                continue
+
+            tiles = section.get("tiles")
+            grid = section.get("grid")
+            if (
+                not isinstance(tiles, str)
+                or not tiles
+                or not isinstance(grid, list)
+                or len(grid) != 2
+                or any(
+                    not isinstance(value, int)
+                    or isinstance(value, bool)
+                    or value <= 0
+                    for value in grid
+                )
+            ):
+                continue
+
+            for tile_y in range(grid[1]):
+                for tile_x in range(grid[0]):
+                    expanded = tiles.replace("{x}", str(tile_x)).replace(
+                        "{y}",
+                        str(tile_y),
+                    )
+                    inputs.append(source.parent / expanded)
+
+        return inputs
+
     @staticmethod
     def _prune_outputs(dst_dir: Path, expected: set[Path]) -> None:
         if not dst_dir.is_dir():
             return
 
         for path in list(dst_dir.rglob("*")):
-            if (
-                path.is_file()
-                and path.suffix in OUTPUT_SUFFIXES
+            if not path.is_file():
+                continue
+
+            if path.suffix == TERRAIN_REGION_SUFFIX:
+                match = TERRAIN_REGION_PATTERN.fullmatch(path.name)
+                world = (
+                    path.with_name(match.group(1) + ".terw") if match else None
+                )
+                if world is None or Path(os.path.abspath(world)) not in expected:
+                    path.unlink()
+            elif (
+                path.suffix in OUTPUT_SUFFIXES
                 and Path(os.path.abspath(path)) not in expected
             ):
                 path.unlink()
@@ -552,7 +672,11 @@ class GenerateAssets:
             return False
 
         for source, relative, output in planned:
-            if self._is_scene_source(source):
+            if self._is_terrain_source(source):
+                tool_path = self._terragen_path
+                extra_arguments = []
+                inputs = self._get_terrain_inputs(source)
+            elif self._is_scene_source(source):
                 tool_path = self._scenegen_path
                 extra_arguments = []
                 inputs = [source, self._scenegen_path]
@@ -636,6 +760,12 @@ class GenerateAssets:
                 self._scenegen_path,
                 self._get_scenegen_sources(),
                 self._get_scenegen_inputs(),
+            ),
+            (
+                "terragen",
+                self._terragen_path,
+                self._get_terragen_sources(),
+                self._get_terragen_inputs(),
             ),
         )
         for name, tool_path, sources, inputs in tools:

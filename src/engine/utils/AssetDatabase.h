@@ -22,7 +22,8 @@ struct AssetType_t
 	{
 		Model = 0,
 		Texture = 1,
-		Material = 2
+		Material = 2,
+		Terrain = 3
 	};
 };
 
