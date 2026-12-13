@@ -23,13 +23,19 @@ static CConfigVar s_rShadowMapSize(
 	256.0f,
 	float32(s_MainShadowMapSize));
 
+#ifdef PLATFORM_PS3
+static const int32 s_MaxShadowCascadeCount = 2;
+#else // !PLATFORM_PS3
+static const int32 s_MaxShadowCascadeCount = 4;
+#endif // !PLATFORM_PS3
+
 static CConfigVar s_rShadowCascades(
 	"r_shadowcascades",
 	s_DefaultShadowCascadeCount,
 	ConfigVarArchive,
 	int32(1),
-	int32(4),
-	"Directional shadow cascades: 1-4");
+	int32(s_MaxShadowCascadeCount),
+	"Directional shadow cascades");
 
 static CConfigVar s_rShadowCascadeSplit(
 	"r_shadowcascadesplit",
@@ -274,9 +280,9 @@ int32 CShadowResources::GetCascadeCount()
 		return 1;
 	}
 
-	if (count > 4)
+	if (count > s_MaxShadowCascadeCount)
 	{
-		return 4;
+		return s_MaxShadowCascadeCount;
 	}
 
 	return count;

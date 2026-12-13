@@ -182,23 +182,6 @@ float2 GetDirectionalShadow(
         chosenValid,
         chosenEdge,
         chosenIndex);
-    CascadeStep(
-        baseCoords,
-        g_CascadeScale2,
-        g_CascadeOffset2,
-        2.0,
-        chosenValid,
-        chosenEdge,
-        chosenIndex);
-    CascadeStep(
-        baseCoords,
-        g_CascadeScale3,
-        g_CascadeOffset3,
-        3.0,
-        chosenValid,
-        chosenEdge,
-        chosenIndex);
-
     float blend = g_CascadeParams.z;
     float blendFactor = saturate((blend - chosenEdge) / max(blend, 0.001));
     float noise = interleavedGradientNoise(screenPos);
@@ -208,20 +191,15 @@ float2 GetDirectionalShadow(
 
     float sel0 = step(abs(cascadeIndex), 0.5);
     float sel1 = step(abs(cascadeIndex - 1.0), 0.5);
-    float sel2 = step(abs(cascadeIndex - 2.0), 0.5);
-    float sel3 = step(abs(cascadeIndex - 3.0), 0.5);
     float cascadeScale = sel0 * g_CascadeScale0.x +
-        sel1 * g_CascadeScale1.x + sel2 * g_CascadeScale2.x +
-        sel3 * g_CascadeScale3.x;
+        sel1 * g_CascadeScale1.x;
     float texelRatio = sel0 * g_CascadeScale0.w +
-        sel1 * g_CascadeScale1.w + sel2 * g_CascadeScale2.w +
-        sel3 * g_CascadeScale3.w;
+        sel1 * g_CascadeScale1.w;
     float2 cascadeOffset = sel0 * g_CascadeOffset0.xy +
-        sel1 * g_CascadeOffset1.xy + sel2 * g_CascadeOffset2.xy +
-        sel3 * g_CascadeOffset3.xy;
+        sel1 * g_CascadeOffset1.xy;
     float2 tileOffset = float2(
-        tileScale * (sel1 + sel3),
-        tileScale * (sel2 + sel3));
+        tileScale * sel1,
+        0.0);
     float2 localCoords = float2(
         baseCoords.x * cascadeScale + cascadeOffset.x,
         baseCoords.y * cascadeScale +
@@ -250,7 +228,7 @@ float2 GetDirectionalShadow(
         isLast,
         chosenValid);
 
-    return float2(shadow, lerp(4.0, cascadeIndex, chosenValid));
+    return float2(shadow, 4.0);
 }
 
 float GetPointShadow(
