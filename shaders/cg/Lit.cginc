@@ -134,4 +134,30 @@ float3 GetStandardLighting(
     return color;
 }
 
+float3 GetStandardLighting(
+    float3 worldPos,
+    float4 shadowPos,
+    float3 normal,
+    float3 geometricNormal,
+    float3 viewDir,
+    float smoothness,
+    float metallic,
+    float3 albedo,
+    float occlusion,
+    float2 screenPos)
+{
+    return GetStandardLighting(
+        worldPos,
+        shadowPos,
+        normal,
+        geometricNormal,
+        viewDir,
+        smoothness,
+        metallic,
+        albedo,
+        occlusion,
+        0.0,
+        screenPos);
+}
+
 #endif // LIT_CGINC
