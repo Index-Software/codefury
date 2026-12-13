@@ -162,6 +162,7 @@ float3 GetStandardLighting(
         albedo,
         occlusion,
         0.0,
+        1.0,
         screenPos);
 }
 
