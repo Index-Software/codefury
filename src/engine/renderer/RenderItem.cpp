@@ -10,6 +10,7 @@
 #include "RenderQueue.h"
 #include "renderer/ConstantBuffers.h"
 #include "ecs/components/Mesh.h"
+#include "ecs/components/Scatter.h"
 #include "ecs/components/Transform.h"
 #include "renderer/material/Material.h"
 #include "renderer/shader/Shader.h"
@@ -21,6 +22,51 @@ static CConfigVar s_rFrustumCulling(
 	"r_frustumculling",
 	true,
 	ConfigVarNone);
+
+static const CVertexLayout& GetScatterInstanceLayout()
+{
+	static CVertexLayout s_InstanceLayout;
+	static bool s_IsInstanceLayoutBuilt = false;
+	if (!s_IsInstanceLayoutBuilt)
+	{
+		s_InstanceLayout.AddAttribute(
+			"instanceRow0",
+			uint32(VertexFormat_t::Float4),
+			0,
+			VertexSemantic_t::TexCoord2);
+		s_InstanceLayout.AddAttribute(
+			"instanceRow1",
+			uint32(VertexFormat_t::Float4),
+			4 * sizeof(float32),
+			VertexSemantic_t::TexCoord3);
+		s_InstanceLayout.AddAttribute(
+			"instanceRow2",
+			uint32(VertexFormat_t::Float4),
+			8 * sizeof(float32),
+			VertexSemantic_t::TexCoord4);
+		s_InstanceLayout.SetStride(12 * sizeof(float32));
+		s_IsInstanceLayoutBuilt = true;
+	}
+
+	return s_InstanceLayout;
+}
+
+static bool HasWarnedScatterShader(const char* pShaderName)
+{
+	static CUtlVector<CFixedString> s_WarnedShaders;
+	const CFixedString shaderName(pShaderName ? pShaderName : "");
+	for (int32 i = 0; i < s_WarnedShaders.Count(); i++)
+	{
+		if (s_WarnedShaders[i] == shaderName)
+		{
+			return true;
+		}
+	}
+
+	s_WarnedShaders.AddToTail(shaderName);
+
+	return false;
+}
 
 void SetDepthStencilForQueue(
 	IRenderer& renderer,
@@ -96,11 +142,28 @@ void DrawRenderItem(
 	CMaterial* pMaterial,
 	bool isAddPass)
 {
+	const ScatterChunk_t* pChunk = CF_NULL;
+	if (renderItem.m_pScatter)
+	{
+		pChunk = renderItem.m_pScatter->GetChunk(renderItem.m_ChunkIndex);
+		if (!pChunk)
+		{
+			return;
+		}
+	}
+
 	CMatrix4 model = CMatrix4(1.0f);
 	if (renderItem.m_pRenderable)
 	{
 		model = renderItem.m_pRenderable->GetRelativeModelMatrix(
 			renderOrigin);
+	}
+	else if (pChunk)
+	{
+		const CVector3d relative = pChunk->m_Anchor - renderOrigin;
+		model.m_Data[12] = float32(relative.m_X);
+		model.m_Data[13] = float32(relative.m_Y);
+		model.m_Data[14] = float32(relative.m_Z);
 	}
 	else if (renderItem.m_pTransform)
 	{
@@ -123,6 +186,27 @@ void DrawRenderItem(
 	CShader* pShader = pShaderMaterial->GetShader();
 	const bool isSkybox = pShader &&
 		pShader->GetType() == ShaderType_t::Skybox;
+	if (renderItem.m_pScatter)
+	{
+		const ShaderProgramHandle hInstancedHandle = pShader
+			? (isAddPass
+				? pShader->GetInstancedAddPassHandle()
+				: pShader->GetInstancedHandle())
+			: 0;
+		if (!hInstancedHandle)
+		{
+			const char* pShaderName = pShader ? pShader->GetName() : "";
+			if (!HasWarnedScatterShader(pShaderName))
+			{
+				Warning(
+					"[DrawRenderItem] Shader %s has no instanced variant, "
+					"skipping scatter item\n",
+					pShaderName);
+			}
+
+			return;
+		}
+	}
 	if (!isSkybox && s_rFrustumCulling.GetBool())
 	{
 		Plane_t frustumPlanes[6];
@@ -134,6 +218,11 @@ void DrawRenderItem(
 			renderItem.m_pRenderable->GetLocalBounds(
 				boundsCenter,
 				boundsExtent);
+		}
+		else if (pChunk)
+		{
+			boundsCenter = pChunk->m_Center;
+			boundsExtent = pChunk->m_Extent;
 		}
 		else
 		{
@@ -154,9 +243,19 @@ void DrawRenderItem(
 
 	if (pShader)
 	{
-		renderer.SetShaderProgram(isAddPass
-			? pShader->GetAddPassHandle()
-			: pShader->GetHandle());
+		ShaderProgramHandle hProgram = pShader->GetHandle();
+		if (renderItem.m_pScatter)
+		{
+			hProgram = isAddPass
+				? pShader->GetInstancedAddPassHandle()
+				: pShader->GetInstancedHandle();
+		}
+		else if (isAddPass)
+		{
+			hProgram = pShader->GetAddPassHandle();
+		}
+
+		renderer.SetShaderProgram(hProgram);
 
 		constantBuffers.BindShared(renderer);
 
@@ -190,7 +289,52 @@ void DrawRenderItem(
 		constantBuffers.SetModel(renderer, mvp, model);
 	}
 
-	if (renderItem.m_pRenderable)
+	if (renderItem.m_pScatter && pChunk)
+	{
+		if (renderItem.m_pMesh &&
+			renderItem.m_SubMeshIndex >= 0 &&
+			renderItem.m_pMesh->HasSubMeshes())
+		{
+			const CUtlVector<SubMesh_t>& subMeshes =
+				renderItem.m_pMesh->GetSubMeshes();
+			if (renderItem.m_SubMeshIndex < subMeshes.Count())
+			{
+				const SubMesh_t& subMesh = subMeshes[renderItem.m_SubMeshIndex];
+				const BufferHandle hInstanceBuffer =
+					renderItem.m_pScatter->GetInstanceBuffer();
+				if (subMesh.m_IndexCount > 0 &&
+					renderItem.m_pMesh->GetIndexBuffer() &&
+					hInstanceBuffer)
+				{
+					uint32 stride = renderItem.m_pMesh->GetLayout().GetStride();
+					if (stride == 0)
+					{
+						stride = 3 * sizeof(float32);
+					}
+
+					renderer.SetVertexBuffer(
+						renderItem.m_pMesh->GetVertexBuffer(),
+						0,
+						stride,
+						0,
+						&renderItem.m_pMesh->GetLayout());
+					renderer.SetIndexBuffer(
+						renderItem.m_pMesh->GetIndexBuffer(),
+						0);
+					renderer.DrawIndexedInstanced(
+						subMesh.m_IndexCount,
+						subMesh.m_IndexOffset,
+						int32(subMesh.m_VertexOffset),
+						subMesh.m_VertexCount,
+						hInstanceBuffer,
+						pChunk->m_First,
+						pChunk->m_Count,
+						GetScatterInstanceLayout());
+				}
+			}
+		}
+	}
+	else if (renderItem.m_pRenderable)
 	{
 		renderItem.m_pRenderable->Draw(renderer);
 	}

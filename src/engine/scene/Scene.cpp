@@ -11,6 +11,7 @@
 #include "scene/SceneSerializer.h"
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Mesh.h"
+#include "ecs/components/Scatter.h"
 #include "renderer/model/ModelData.h"
 #include "ecs/components/Transform.h"
 #include "ecs/components/Camera.h"
@@ -735,6 +736,82 @@ void CScene::Update(
 		}
 	}
 
+	{
+		PROFILE_SCOPE("Scatter Items");
+		for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
+		{
+			uint32 hID = m_Entities[entityIndex];
+			CRef<CEntityComponent> scatterComponent = m_pRegistry
+				? m_pRegistry->GetComponentByType(hID, "CScatter")
+				: CRef<CEntityComponent>();
+			CScatter* pScatter = scatterComponent.IsValid()
+				? static_cast<CScatter*>(scatterComponent.Get())
+				: CF_NULL;
+			if (!pScatter)
+			{
+				continue;
+			}
+
+			CTransform* pTransform =
+				m_pRegistry->GetComponent<CTransform>(hID);
+			pScatter->EnsureBuilt(renderer, pTransform);
+			CMesh* pMesh = pScatter->GetMesh();
+			if (!pMesh || !pMesh->HasSubMeshes())
+			{
+				continue;
+			}
+
+			CModel* pModel = pMesh->GetData();
+			if (!pModel)
+			{
+				continue;
+			}
+
+			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
+			const ModelLod_t lod = pModel->GetLod(0);
+			uint32 firstSubMesh = lod.m_FirstSubMesh;
+			uint32 subMeshCount = lod.m_SubMeshCount;
+			if (firstSubMesh > uint32(subMeshes.Count()))
+			{
+				firstSubMesh = uint32(subMeshes.Count());
+			}
+			if (subMeshCount > uint32(subMeshes.Count()) - firstSubMesh)
+			{
+				subMeshCount = uint32(subMeshes.Count()) - firstSubMesh;
+			}
+
+			for (int32 chunkIndex = 0;
+				chunkIndex < pScatter->GetChunkCount();
+				chunkIndex++)
+			{
+				const ScatterChunk_t* pChunk = pScatter->GetChunk(chunkIndex);
+				if (!pChunk || pChunk->m_Count == 0)
+				{
+					continue;
+				}
+
+				const CVector3d cameraOffset = pChunk->m_Anchor - cameraPos;
+				const float32 sortKey = float32(cameraOffset.LengthSq());
+				for (uint32 i = firstSubMesh;
+					i < firstSubMesh + subMeshCount;
+					i++)
+				{
+					RenderItem_t item;
+					item.m_pMesh = pMesh;
+					item.m_pTransform = CF_NULL;
+					item.m_pScatter = pScatter;
+					item.m_SortKey = sortKey;
+					item.m_hEntity = hID;
+					item.m_SubMeshIndex = static_cast<int32>(i);
+					item.m_ChunkIndex = chunkIndex;
+					CMaterial* pMaterial =
+						GetMaterialForRenderItem(item, renderer);
+					int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
+					renderQueueManager.AddItem(queue, item);
+				}
+			}
+		}
+	}
 	bool hasTerrain = false;
 	Plane_t frustumPlanes[6];
 	bool hasFrustumPlanes = false;

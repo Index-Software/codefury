@@ -41,6 +41,8 @@ set(ENGINE_SRCS
 	src/engine/ecs/EntityRegistry.cpp
 	src/engine/ecs/Entity.cpp
 	src/engine/ecs/components/Mesh.cpp
+	src/engine/ecs/components/ModelLoad.cpp
+	src/engine/ecs/components/Scatter.cpp
 	src/engine/ecs/components/Camera.cpp
 	src/engine/ecs/components/Transform.cpp
 	src/engine/ecs/components/Light.cpp
@@ -145,6 +147,7 @@ set(WREN_BIND_INPUTS
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Transform.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Light.h
 	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Mesh.h
+	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Scatter.h
 	${CMAKE_SOURCE_DIR}/src/engine/terrain/CTerrain.h
 	${CMAKE_SOURCE_DIR}/src/engine/config/ConfigVar.h
 	${CMAKE_SOURCE_DIR}/src/engine/config/Console.h

@@ -19,6 +19,7 @@ class CMaterial;
 class CVector3d;
 struct CMatrix4;
 class CMesh;
+class CScatter;
 class CTransform;
 
 struct RenderItem_t
@@ -26,17 +27,21 @@ struct RenderItem_t
 	CMesh* m_pMesh;
 	CTransform* m_pTransform;
 	const IRenderable* m_pRenderable;
+	CScatter* m_pScatter;
 	float32 m_SortKey;
 	uint32 m_hEntity;
 	int32 m_SubMeshIndex;
+	int32 m_ChunkIndex;
 
 	RenderItem_t() :
 		m_pMesh(CF_NULL),
 		m_pTransform(CF_NULL),
 		m_pRenderable(CF_NULL),
+		m_pScatter(CF_NULL),
 		m_SortKey(0.0f),
 		m_hEntity(0),
-		m_SubMeshIndex(-1)
+		m_SubMeshIndex(-1),
+		m_ChunkIndex(-1)
 	{
 	}
 
@@ -47,9 +52,11 @@ struct RenderItem_t
 		m_pMesh(CF_NULL),
 		m_pTransform(CF_NULL),
 		m_pRenderable(pRenderable),
+		m_pScatter(CF_NULL),
 		m_SortKey(key),
 		m_hEntity(hID),
-		m_SubMeshIndex(-1)
+		m_SubMeshIndex(-1),
+		m_ChunkIndex(-1)
 	{
 	}
 
@@ -62,9 +69,11 @@ struct RenderItem_t
 		m_pMesh(pMesh),
 		m_pTransform(pTransform),
 		m_pRenderable(CF_NULL),
+		m_pScatter(CF_NULL),
 		m_SortKey(key),
 		m_hEntity(hID),
-		m_SubMeshIndex(subIdx)
+		m_SubMeshIndex(subIdx),
+		m_ChunkIndex(-1)
 	{
 	}
 };

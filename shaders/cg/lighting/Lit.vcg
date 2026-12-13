@@ -125,10 +125,14 @@ VertexOutput_t main(
     VertexOutput_t output;
 #ifdef CF_INSTANCED
     float4 localPos = float4(position, 1.0);
+    float3 modelTranslation = float3(
+        g_Model[0].w,
+        g_Model[1].w,
+        g_Model[2].w);
     float3 instanceOrigin = float3(
         instanceRow0.w,
         instanceRow1.w,
-        instanceRow2.w);
+        instanceRow2.w) + modelTranslation;
     float3 worldPosXYZ = float3(
         dot(instanceRow0, localPos),
         dot(instanceRow1, localPos),
@@ -137,15 +141,16 @@ VertexOutput_t main(
         dot(instanceRow0.xyz, normal),
         dot(instanceRow1.xyz, normal),
         dot(instanceRow2.xyz, normal)));
+    float3 windWorldPos = worldPosXYZ + modelTranslation;
     float3 windOffset = ApplyWind(
-        worldPosXYZ,
+        windWorldPos,
         output.normal,
         color.a,
         Wind,
         instanceOrigin);
     worldPosXYZ += windOffset;
     output.position = mul(g_MVP, float4(worldPosXYZ, 1.0));
-    float4 worldPos = float4(worldPosXYZ, 1.0);
+    float4 worldPos = float4(windWorldPos + windOffset, 1.0);
 #else // CF_INSTANCED
     float4 worldPos = mul(g_Model, float4(position, 1.0));
     output.normal = normalize(mul((float3x3)g_Model, normal));

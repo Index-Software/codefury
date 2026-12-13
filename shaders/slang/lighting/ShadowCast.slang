@@ -81,14 +81,15 @@ VertexOutput_t vertMain(VertexInput_t input)
 #else // CF_TERRAIN
 #ifdef CF_INSTANCED
     float4 localPos = float4(input.position, 1.0);
+    float3 modelTranslation = g_Model[3].xyz;
     float3 instanceOrigin = float3(
         input.instanceRow0.w,
         input.instanceRow1.w,
-        input.instanceRow2.w);
+        input.instanceRow2.w) + modelTranslation;
     float3 worldPos = float3(
         dot(input.instanceRow0, localPos),
         dot(input.instanceRow1, localPos),
-        dot(input.instanceRow2, localPos));
+        dot(input.instanceRow2, localPos)) + modelTranslation;
     if (Wind != 0.0)
     {
         float3 worldNormal = normalize(float3(

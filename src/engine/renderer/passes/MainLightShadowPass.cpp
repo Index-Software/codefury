@@ -9,6 +9,7 @@
 #include "MainLightShadowPass.h"
 #include "renderer/RenderQueue.h"
 #include "renderer/RenderItem.h"
+#include "ecs/components/Scatter.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
@@ -246,6 +247,12 @@ static void DrawShadowCasters(
 			const RenderItem_t& renderItem = queueEntry.m_Items[j];
 			if (renderItem.m_pRenderable &&
 				!renderItem.m_pRenderable->IsShadowCaster())
+			{
+				continue;
+			}
+
+			if (renderItem.m_pScatter &&
+				!renderItem.m_pScatter->GetCastShadows())
 			{
 				continue;
 			}

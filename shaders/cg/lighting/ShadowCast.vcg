@@ -78,14 +78,18 @@ VertexOutput_t main(
 
 #ifdef CF_INSTANCED
     float4 localPos = float4(position, 1.0);
+    float3 modelTranslation = float3(
+        g_Model[0].w,
+        g_Model[1].w,
+        g_Model[2].w);
     float3 instanceOrigin = float3(
         instanceRow0.w,
         instanceRow1.w,
-        instanceRow2.w);
+        instanceRow2.w) + modelTranslation;
     float3 worldPos = float3(
         dot(instanceRow0, localPos),
         dot(instanceRow1, localPos),
-        dot(instanceRow2, localPos));
+        dot(instanceRow2, localPos)) + modelTranslation;
     float3 worldNormal = normalize(float3(
         dot(instanceRow0.xyz, normal),
         dot(instanceRow1.xyz, normal),

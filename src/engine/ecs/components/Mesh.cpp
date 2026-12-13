@@ -7,120 +7,9 @@
 //===----------------------------------------------------------------------===//
 
 #include "Mesh.h"
+#include "ecs/components/ModelLoad.h"
 #include "scene/SceneComponentRegistry.h"
 #include "renderer/material/MaterialCache.h"
-#include "renderer/model/ModelCache.h"
-#include "utils/AssetDatabase.h"
-#include "dbg.h"
-
-static bool LoadModel(CMesh* pMesh, const AssetGUID_t& modelGUID)
-{
-	if (!modelGUID.IsValid())
-	{
-		return true;
-	}
-
-	const AssetEntry_t* entry = CAssetDatabase::FindByGUID(modelGUID);
-	if (!entry)
-	{
-		char guidBuffer[33];
-		modelGUID.WriteHex(guidBuffer);
-		Warning("[CMesh] Failed to resolve model %s\n", guidBuffer);
-
-		return false;
-	}
-
-	if (entry->m_Type != AssetType_t::Model)
-	{
-		Warning("[CMesh] Failed to resolve model %s\n", entry->m_Path.c_str());
-
-		return false;
-	}
-
-	IRenderer* pRenderer = CWrenBindSingleton<IRenderer>::s_pInstance;
-	if (!pRenderer)
-	{
-		Warning("[CMesh] Failed to load model %s\n", entry->m_Path.c_str());
-
-		return false;
-	}
-
-	CRef<CModel> model = CModelCache::LoadFromFile(
-		pRenderer,
-		entry->m_Path.c_str());
-	if (!model.IsValid() || !model->HasSubMeshes())
-	{
-		Warning("[CMesh] Failed to load model %s\n", entry->m_Path.c_str());
-
-		return false;
-	}
-
-	pMesh->SetData(model.Get());
-
-	return true;
-}
-
-static bool LoadMaterials(
-	CMesh* pMesh,
-	const CUtlVector<AssetGUID_t>& materialGUIDs)
-{
-	IRenderer* pRenderer = CWrenBindSingleton<IRenderer>::s_pInstance;
-	if (!pRenderer)
-	{
-		Warning("[CMesh] Failed to load material\n");
-
-		return false;
-	}
-
-	bool isLoaded = true;
-
-	for (int32 i = 0; i < materialGUIDs.Count(); i++)
-	{
-		const AssetGUID_t& materialGUID = materialGUIDs[i];
-		if (!materialGUID.IsValid())
-		{
-			continue;
-		}
-
-		const AssetEntry_t* entry = CAssetDatabase::FindByGUID(materialGUID);
-		if (!entry)
-		{
-			char guidBuffer[33];
-			materialGUID.WriteHex(guidBuffer);
-			Warning("[CMesh] Failed to resolve material %s\n", guidBuffer);
-			isLoaded = false;
-
-			continue;
-		}
-
-		if (entry->m_Type != AssetType_t::Material)
-		{
-			Warning(
-				"[CMesh] Failed to resolve material %s\n",
-				entry->m_Path.c_str());
-			isLoaded = false;
-
-			continue;
-		}
-
-		CRef<CMaterial> material = CMaterialCache::LoadFromFile(
-			pRenderer,
-			entry->m_Path.c_str());
-		if (!material.IsValid())
-		{
-			Warning(
-				"[CMesh] Failed to load material %s\n",
-				entry->m_Path.c_str());
-			isLoaded = false;
-
-			continue;
-		}
-
-		pMesh->SetMaterial(i, material.Get());
-	}
-
-	return isLoaded;
-}
 
 const CVertexLayout CMesh::s_EmptyLayout;
 const CUtlVector<SubMesh_t> CMesh::s_EmptySubMeshes;
@@ -161,8 +50,11 @@ void CMesh::RegisterSchema()
 
 bool CMesh::OnSceneLoaded()
 {
-	const bool isModelLoaded = LoadModel(this, m_ModelGUID);
-	const bool areMaterialsLoaded = LoadMaterials(this, m_MaterialGUIDs);
+	const bool isModelLoaded = LoadMeshModel(this, m_ModelGUID, "CMesh");
+	const bool areMaterialsLoaded = LoadMeshMaterials(
+		this,
+		m_MaterialGUIDs,
+		"CMesh");
 
 	return isModelLoaded && areMaterialsLoaded;
 }

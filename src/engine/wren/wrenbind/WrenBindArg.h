@@ -32,6 +32,7 @@ extern "C" {
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
 #include "ecs/components/Mesh.h"
+#include "ecs/components/Scatter.h"
 #include "ecs/components/Transform.h"
 #include "terrain/CTerrain.h"
 
@@ -376,6 +377,10 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 		else if (v->IsType("CMesh"))
 		{
 			Wrap<CMesh>(pVM, slot, v);
+		}
+		else if (v->IsType("CScatter"))
+		{
+			Wrap<CScatter>(pVM, slot, v);
 		}
 		else if (v->IsType("CLight"))
 		{

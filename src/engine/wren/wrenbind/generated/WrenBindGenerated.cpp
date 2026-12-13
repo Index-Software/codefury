@@ -34,6 +34,7 @@
 #include "ecs/components/Transform.h"
 #include "ecs/components/Light.h"
 #include "ecs/components/Mesh.h"
+#include "ecs/components/Scatter.h"
 #include "terrain/CTerrain.h"
 #include "config/ConfigVar.h"
 #include "config/Console.h"
@@ -1476,6 +1477,69 @@ static void WrenBindForward_CLight_getType_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetType()));
 }
 
+static void WrenBindForward_CScatter_init_new_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	void* pMem = CWrenBindAllocator<CScatter>::Alloc(sizeof(CScatter));
+	*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0)) = PtrToHandle(new(pMem) CScatter(static_cast<CModel*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
+static void WrenBindForward_CScatter_setMaterial_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+}
+
+static void WrenBindForward_CScatter_setMaterial_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<int32>(wrenGetSlotDouble(pVM, 1)), static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2)))));
+}
+
+static void WrenBindForward_CScatter_addInstance_3param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->AddInstance(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)));
+}
+
+static void WrenBindForward_CScatter_clearInstances_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->ClearInstances();
+}
+
+static void WrenBindForward_CScatter_getInstanceCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetInstanceCount()));
+}
+
+static void WrenBindForward_CScatter_getChunkCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetChunkCount()));
+}
+
+static void WrenBindForward_CScatter_setChunkSize_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetChunkSize(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getChunkSize_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetChunkSize()));
+}
+
+static void WrenBindForward_CScatter_setCastShadows_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetCastShadows(wrenGetSlotBool(pVM, 1));
+}
+
+static void WrenBindForward_CScatter_getCastShadows_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetCastShadows());
+}
+
 static void WrenBindForward_CTerrain_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2579,6 +2643,17 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CLight", "getShadowBias", WrenBindForward_CLight_getShadowBias_0param, false),
 	BIND("CLight", "setType(_)", WrenBindForward_CLight_setType_1param, false),
 	BIND("CLight", "getType", WrenBindForward_CLight_getType_0param, false),
+	BIND("CScatter", "init new(_)", WrenBindForward_CScatter_init_new_1param, false),
+	BIND("CScatter", "setMaterial(_)", WrenBindForward_CScatter_setMaterial_1param, false),
+	BIND("CScatter", "setMaterial(_,_)", WrenBindForward_CScatter_setMaterial_2param, false),
+	BIND("CScatter", "addInstance(_,_,_)", WrenBindForward_CScatter_addInstance_3param, false),
+	BIND("CScatter", "clearInstances()", WrenBindForward_CScatter_clearInstances_0param, false),
+	BIND("CScatter", "getInstanceCount", WrenBindForward_CScatter_getInstanceCount_0param, false),
+	BIND("CScatter", "getChunkCount", WrenBindForward_CScatter_getChunkCount_0param, false),
+	BIND("CScatter", "setChunkSize(_)", WrenBindForward_CScatter_setChunkSize_1param, false),
+	BIND("CScatter", "getChunkSize", WrenBindForward_CScatter_getChunkSize_0param, false),
+	BIND("CScatter", "setCastShadows(_)", WrenBindForward_CScatter_setCastShadows_1param, false),
+	BIND("CScatter", "getCastShadows", WrenBindForward_CScatter_getCastShadows_0param, false),
 	BIND("CTerrain", "init new()", WrenBindForward_CTerrain_init_new_0param, false),
 	BIND("CTerrain", "find()", WrenFwd_CTerrain_Find, true),
 	BIND("CTerrain", "getHeight(_,_)", WrenFwd_CTerrain_GetHeight, false),
@@ -3047,6 +3122,21 @@ static void s_Fini_CRenderQueueManager(void* pData)
 	(void)pHandle;
 }
 
+static void s_Alloc_CScatter(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CScatter(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	if (*pHandle)
+	{
+		CScatter* p = static_cast<CScatter*>(HandleToPtr(*pHandle));
+		CWrenBindAllocator<CScatter>::Free(p);
+	}
+}
+
 static void s_Alloc_CScene(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -3329,6 +3419,7 @@ static CWrenBindClass s_Class_CMaterial("engine/renderer/material", "CMaterial")
 static CWrenBindClass s_Class_CMatrix4("engine/maths/matrix4", "CMatrix4");
 static CWrenBindClass s_Class_CMesh("engine/ecs/components/mesh", "CMesh");
 static CWrenBindClass s_Class_CModel("engine/renderer/model/model", "CModel");
+static CWrenBindClass s_Class_CScatter("engine/ecs/components/scatter", "CScatter");
 static CWrenBindClass s_Class_CShader("engine/renderer/shader", "CShader");
 static CWrenBindClass s_Class_CSkybox("engine/renderer/skybox", "CSkybox");
 static CWrenBindClass s_Class_CTerrain("engine/terrain/terrain", "CTerrain");
@@ -3348,6 +3439,7 @@ CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
 	&s_Class_CMatrix4,
 	&s_Class_CMesh,
 	&s_Class_CModel,
+	&s_Class_CScatter,
 	&s_Class_CShader,
 	&s_Class_CSkybox,
 	&s_Class_CTerrain,
@@ -3371,6 +3463,7 @@ void CWrenBind::RegisterClasses()
 	CWrenBindClassOf<CMatrix4>::s_pClass = &s_Class_CMatrix4;
 	CWrenBindClassOf<CMesh>::s_pClass = &s_Class_CMesh;
 	CWrenBindClassOf<CModel>::s_pClass = &s_Class_CModel;
+	CWrenBindClassOf<CScatter>::s_pClass = &s_Class_CScatter;
 	CWrenBindClassOf<CShader>::s_pClass = &s_Class_CShader;
 	CWrenBindClassOf<CSkybox>::s_pClass = &s_Class_CSkybox;
 	CWrenBindClassOf<CTerrain>::s_pClass = &s_Class_CTerrain;
@@ -3551,6 +3644,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CRenderQueueManager;
 		methods.finalize = s_Fini_CRenderQueueManager;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CScatter") == 0)
+	{
+		methods.allocate = s_Alloc_CScatter;
+		methods.finalize = s_Fini_CScatter;
 
 		return methods;
 	}

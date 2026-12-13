@@ -140,10 +140,11 @@ VertexOutput_t vertMain(VertexInput_t input)
 #else // CF_TERRAIN
 #ifdef CF_INSTANCED
     float4 localPos = float4(input.position, 1.0);
+    float3 modelTranslation = g_Model[3].xyz;
     float3 instanceOrigin = float3(
         input.instanceRow0.w,
         input.instanceRow1.w,
-        input.instanceRow2.w);
+        input.instanceRow2.w) + modelTranslation;
     float3 worldPosXYZ = float3(
         dot(input.instanceRow0, localPos),
         dot(input.instanceRow1, localPos),
@@ -156,14 +157,14 @@ VertexOutput_t vertMain(VertexInput_t input)
     if (Wind != 0.0)
     {
         worldPosXYZ += ApplyWind(
-            worldPosXYZ,
+            worldPosXYZ + modelTranslation,
             worldNormal,
             input.color.a,
             Wind,
             instanceOrigin);
         clipPos = mul(float4(worldPosXYZ, 1.0), g_MVP);
     }
-    float4 worldPos = float4(worldPosXYZ, 1.0);
+    float4 worldPos = float4(worldPosXYZ + modelTranslation, 1.0);
 #else // CF_INSTANCED
     float4 worldPos = mul(float4(input.position, 1.0), g_Model);
     float3 worldNormal = normalize(mul(input.normal, (float3x3)g_Model));
