@@ -210,6 +210,7 @@ public:
 		layout.m_UniformOffsets.AddToTail(16);
 		layout.m_UniformOffsets.AddToTail(32);
 		layout.m_UniformOffsets.AddToTail(48);
+		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(68);
 		layout.m_UniformOffsets.AddToTail(72);
 		layout.m_UniformOffsets.AddToTail(80);
