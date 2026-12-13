@@ -10,6 +10,8 @@
 #include "ecs/components/ModelLoad.h"
 #include "ecs/components/Transform.h"
 #include "ecs/components/ScatterPlacement.h"
+#include "ecs/components/TerrainScatterSurface.h"
+#include "terrain/CTerrain.h"
 #include "config/ConfigVar.h"
 #include "utils/Hash.h"
 #include "scene/SceneComponentRegistry.h"
@@ -50,6 +52,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_MinScale(other.m_MinScale),
 	m_MaxScale(other.m_MaxScale),
 	m_RandomYaw(other.m_RandomYaw),
+	m_MaxSlopeDegrees(other.m_MaxSlopeDegrees),
 	m_Exclusions(other.m_Exclusions),
 	m_GeneratedCount(other.m_GeneratedCount),
 	m_InstanceCount(other.m_InstanceCount),
@@ -82,6 +85,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_MinScale = other.m_MinScale;
 		m_MaxScale = other.m_MaxScale;
 		m_RandomYaw = other.m_RandomYaw;
+		m_MaxSlopeDegrees = other.m_MaxSlopeDegrees;
 		m_Exclusions = other.m_Exclusions;
 		m_GeneratedCount = other.m_GeneratedCount;
 		m_InstanceCount = other.m_InstanceCount;
@@ -112,6 +116,7 @@ void CScatter::RegisterSchema()
 		SceneComponentProperty_t("minScale", &CScatter::m_MinScale),
 		SceneComponentProperty_t("maxScale", &CScatter::m_MaxScale),
 		SceneComponentProperty_t("randomYaw", &CScatter::m_RandomYaw),
+		SceneComponentProperty_t("maxSlopeDegrees", &CScatter::m_MaxSlopeDegrees),
 		SceneComponentProperty_t("exclusions", &CScatter::m_Exclusions),
 		SceneComponentProperty_t("castShadows", &CScatter::m_CastShadows),
 	};
@@ -235,11 +240,20 @@ void CScatter::Rebuild(
 	rules.m_MinScale = m_MinScale;
 	rules.m_MaxScale = m_MaxScale;
 	rules.m_RandomYaw = m_RandomYaw;
+	rules.m_MaxSlopeDegrees = m_MaxSlopeDegrees;
 	rules.m_Exclusions = m_Exclusions;
 
-	CFlatScatterSurface surface;
+	CTerrain* pTerrain = CTerrain::Find();
+	CTerrainScatterSurface terrainSurface(pTerrain, worldBasis, worldPosition);
+	CFlatScatterSurface flatSurface;
+	const IScatterSurface* pSurface = &flatSurface;
+	if (pTerrain != CF_NULL)
+	{
+		pSurface = &terrainSurface;
+	}
+
 	CUtlVector<ScatterInstance_t> generated;
-	ScatterPlacement::Generate(rules, surface, generated);
+	ScatterPlacement::Generate(rules, *pSurface, generated);
 
 	CUtlVector<ScatterInstance_t> placed;
 	int32 placedGenerated = 0;

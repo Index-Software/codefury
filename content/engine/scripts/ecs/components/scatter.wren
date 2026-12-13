@@ -33,6 +33,10 @@ foreign class CScatter {
 
   foreign getRandomYaw
 
+  foreign setMaxSlopeDegrees(maxSlopeDegrees)
+
+  foreign getMaxSlopeDegrees
+
   foreign addExclusion(x, z, radius)
 
   foreign clearExclusions()

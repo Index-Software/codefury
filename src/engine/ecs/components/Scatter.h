@@ -83,6 +83,7 @@ public:
 		m_MinScale(1.0f),
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
+		m_MaxSlopeDegrees(90.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_IsDirty(true),
@@ -106,6 +107,7 @@ public:
 		m_MinScale(1.0f),
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
+		m_MaxSlopeDegrees(90.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_IsDirty(true),
@@ -224,6 +226,17 @@ public:
 		return m_RandomYaw;
 	}
 
+	void SetMaxSlopeDegrees(float32 maxSlopeDegrees) WREN_BIND("setMaxSlopeDegrees(_)")
+	{
+		m_MaxSlopeDegrees = maxSlopeDegrees;
+		m_IsDirty = true;
+	}
+
+	float32 GetMaxSlopeDegrees() const WREN_BIND("getMaxSlopeDegrees")
+	{
+		return m_MaxSlopeDegrees;
+	}
+
 	void AddExclusion(float32 x, float32 z, float32 radius)
 		WREN_BIND("addExclusion(_,_,_)")
 	{
@@ -322,6 +335,7 @@ private:
 	float32 m_MinScale;
 	float32 m_MaxScale;
 	bool m_RandomYaw;
+	float32 m_MaxSlopeDegrees;
 	CUtlVector<float32> m_Exclusions;
 	int32 m_GeneratedCount;
 	int32 m_InstanceCount;

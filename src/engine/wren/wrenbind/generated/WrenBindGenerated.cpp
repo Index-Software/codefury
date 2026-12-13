@@ -1574,6 +1574,17 @@ static void WrenBindForward_CScatter_getRandomYaw_0param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetRandomYaw());
 }
 
+static void WrenBindForward_CScatter_setMaxSlopeDegrees_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaxSlopeDegrees(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getMaxSlopeDegrees_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaxSlopeDegrees()));
+}
+
 static void WrenBindForward_CScatter_addExclusion_3param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2738,6 +2749,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScatter", "getMaxScale", WrenBindForward_CScatter_getMaxScale_0param, false),
 	BIND("CScatter", "setRandomYaw(_)", WrenBindForward_CScatter_setRandomYaw_1param, false),
 	BIND("CScatter", "getRandomYaw", WrenBindForward_CScatter_getRandomYaw_0param, false),
+	BIND("CScatter", "setMaxSlopeDegrees(_)", WrenBindForward_CScatter_setMaxSlopeDegrees_1param, false),
+	BIND("CScatter", "getMaxSlopeDegrees", WrenBindForward_CScatter_getMaxSlopeDegrees_0param, false),
 	BIND("CScatter", "addExclusion(_,_,_)", WrenBindForward_CScatter_addExclusion_3param, false),
 	BIND("CScatter", "clearExclusions()", WrenBindForward_CScatter_clearExclusions_0param, false),
 	BIND("CScatter", "getInstanceCount", WrenBindForward_CScatter_getInstanceCount_0param, false),

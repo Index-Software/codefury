@@ -29,9 +29,18 @@ void ScatterPlacement::Generate(
 		return;
 	}
 
-	const float32 cappedDensity = rules.m_Density > 4.0f ? 4.0f : rules.m_Density;
-	const float32 cellSize = 1.0f / CMaths::Sqrt(cappedDensity);
-	const bool useAcceptance = rules.m_Density > 4.0f;
+	const float32 workingDensity = rules.m_Density > 25.0f ? 25.0f : rules.m_Density;
+	const float32 cellSize = 1.0f / CMaths::Sqrt(workingDensity);
+	const bool useAcceptance = rules.m_Density > workingDensity;
+	float32 acceptProbability = 1.0f;
+	if (useAcceptance)
+	{
+		acceptProbability = rules.m_Density / workingDensity;
+		if (acceptProbability > 1.0f)
+		{
+			acceptProbability = 1.0f;
+		}
+	}
 	const float32 halfX = rules.m_Size.m_X * 0.5f;
 	const float32 halfZ = rules.m_Size.m_Z * 0.5f;
 	const int32 cellCountX = int32(CMaths::Ceil(rules.m_Size.m_X / cellSize));
@@ -68,7 +77,7 @@ void ScatterPlacement::Generate(
 			{
 				const float32 accept = CHash::ToUnitFloat(
 					CHash::Mix(rules.m_Seed, cellIndex, 4u));
-				if (!(accept < rules.m_Density * 0.25f))
+				if (!(accept < acceptProbability))
 				{
 					continue;
 				}
@@ -112,6 +121,24 @@ void ScatterPlacement::Generate(
 			if (!surface.Sample(x, z, sample))
 			{
 				continue;
+			}
+
+			if (rules.m_MaxSlopeDegrees < 90.0f)
+			{
+				const float32 normalLengthSq = sample.m_Normal.LengthSq();
+				if (!(normalLengthSq > 0.0f))
+				{
+					continue;
+				}
+
+				const float32 upDot = sample.m_Normal.m_Y /
+					CMaths::Sqrt(normalLengthSq);
+				const float32 minUpDot = CMaths::Cos(
+					rules.m_MaxSlopeDegrees * CMaths::Deg2Rad);
+				if (upDot < minUpDot)
+				{
+					continue;
+				}
 			}
 
 			const float32 scale = minScale +
