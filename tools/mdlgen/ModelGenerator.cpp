@@ -22,7 +22,7 @@
 #include "meshoptimizer/src/meshoptimizer.h"
 
 static const uint32 s_InvalidVertex = 0xffffffff;
-static const uint32 s_MaxChunkVertices = 65536;
+static const uint32 s_MaxChunkVertices = 65535;
 static const float32 s_MaxHalfFloat = 65504.0f;
 
 struct GeneratedVertex_t
