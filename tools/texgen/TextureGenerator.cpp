@@ -148,17 +148,7 @@ static void ApplyAlphaCoverage(
 			level,
 			cutoff,
 			highScale);
-		float32 lowDistance = lowCoverage - referenceCoverage;
-		if (lowDistance < 0.0f)
-		{
-			lowDistance = -lowDistance;
-		}
-		float32 highDistance = highCoverage - referenceCoverage;
-		if (highDistance < 0.0f)
-		{
-			highDistance = -highDistance;
-		}
-		const float32 scale = highDistance < lowDistance
+		const float32 scale = highCoverage >= referenceCoverage
 			? highScale
 			: lowScale;
 		const uint32 texelCount = level.m_Width * level.m_Height;
