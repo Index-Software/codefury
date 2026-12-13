@@ -9,6 +9,34 @@ foreign class CScatter {
 
   foreign clearInstances()
 
+  foreign setSeed(seed)
+
+  foreign getSeed
+
+  foreign setDensity(density)
+
+  foreign getDensity
+
+  foreign setSize(size)
+
+  foreign getSize
+
+  foreign setMinScale(minScale)
+
+  foreign getMinScale
+
+  foreign setMaxScale(maxScale)
+
+  foreign getMaxScale
+
+  foreign setRandomYaw(randomYaw)
+
+  foreign getRandomYaw
+
+  foreign addExclusion(x, z, radius)
+
+  foreign clearExclusions()
+
   foreign getInstanceCount
 
   foreign getChunkCount

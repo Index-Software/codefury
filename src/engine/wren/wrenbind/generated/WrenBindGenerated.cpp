@@ -1508,6 +1508,84 @@ static void WrenBindForward_CScatter_clearInstances_0param(WrenVM* pVM)
 	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->ClearInstances();
 }
 
+static void WrenBindForward_CScatter_setSeed_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetSeed(static_cast<int32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getSeed_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetSeed()));
+}
+
+static void WrenBindForward_CScatter_setDensity_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetDensity(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getDensity_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetDensity()));
+}
+
+static void WrenBindForward_CScatter_setSize_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetSize(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+}
+
+static void WrenBindForward_CScatter_getSize_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetSize());
+}
+
+static void WrenBindForward_CScatter_setMinScale_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetMinScale(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getMinScale_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetMinScale()));
+}
+
+static void WrenBindForward_CScatter_setMaxScale_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaxScale(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getMaxScale_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaxScale()));
+}
+
+static void WrenBindForward_CScatter_setRandomYaw_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetRandomYaw(wrenGetSlotBool(pVM, 1));
+}
+
+static void WrenBindForward_CScatter_getRandomYaw_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetRandomYaw());
+}
+
+static void WrenBindForward_CScatter_addExclusion_3param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->AddExclusion(static_cast<float32>(wrenGetSlotDouble(pVM, 1)), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)));
+}
+
+static void WrenBindForward_CScatter_clearExclusions_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->ClearExclusions();
+}
+
 static void WrenBindForward_CScatter_getInstanceCount_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetInstanceCount()));
@@ -2648,6 +2726,20 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScatter", "setMaterial(_,_)", WrenBindForward_CScatter_setMaterial_2param, false),
 	BIND("CScatter", "addInstance(_,_,_)", WrenBindForward_CScatter_addInstance_3param, false),
 	BIND("CScatter", "clearInstances()", WrenBindForward_CScatter_clearInstances_0param, false),
+	BIND("CScatter", "setSeed(_)", WrenBindForward_CScatter_setSeed_1param, false),
+	BIND("CScatter", "getSeed", WrenBindForward_CScatter_getSeed_0param, false),
+	BIND("CScatter", "setDensity(_)", WrenBindForward_CScatter_setDensity_1param, false),
+	BIND("CScatter", "getDensity", WrenBindForward_CScatter_getDensity_0param, false),
+	BIND("CScatter", "setSize(_)", WrenBindForward_CScatter_setSize_1param, false),
+	BIND("CScatter", "getSize", WrenBindForward_CScatter_getSize_0param, false),
+	BIND("CScatter", "setMinScale(_)", WrenBindForward_CScatter_setMinScale_1param, false),
+	BIND("CScatter", "getMinScale", WrenBindForward_CScatter_getMinScale_0param, false),
+	BIND("CScatter", "setMaxScale(_)", WrenBindForward_CScatter_setMaxScale_1param, false),
+	BIND("CScatter", "getMaxScale", WrenBindForward_CScatter_getMaxScale_0param, false),
+	BIND("CScatter", "setRandomYaw(_)", WrenBindForward_CScatter_setRandomYaw_1param, false),
+	BIND("CScatter", "getRandomYaw", WrenBindForward_CScatter_getRandomYaw_0param, false),
+	BIND("CScatter", "addExclusion(_,_,_)", WrenBindForward_CScatter_addExclusion_3param, false),
+	BIND("CScatter", "clearExclusions()", WrenBindForward_CScatter_clearExclusions_0param, false),
 	BIND("CScatter", "getInstanceCount", WrenBindForward_CScatter_getInstanceCount_0param, false),
 	BIND("CScatter", "getChunkCount", WrenBindForward_CScatter_getChunkCount_0param, false),
 	BIND("CScatter", "setChunkSize(_)", WrenBindForward_CScatter_setChunkSize_1param, false),

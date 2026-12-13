@@ -43,6 +43,7 @@ set(ENGINE_SRCS
 	src/engine/ecs/components/Mesh.cpp
 	src/engine/ecs/components/ModelLoad.cpp
 	src/engine/ecs/components/Scatter.cpp
+	src/engine/ecs/components/ScatterPlacement.cpp
 	src/engine/ecs/components/Camera.cpp
 	src/engine/ecs/components/Transform.cpp
 	src/engine/ecs/components/Light.cpp

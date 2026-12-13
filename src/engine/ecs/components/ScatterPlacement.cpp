@@ -1,0 +1,131 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#include "ecs/components/ScatterPlacement.h"
+#include "mathsfury/Maths.h"
+#include "utils/Hash.h"
+
+static uint32 ScatterCellIndex(int32 cellX, int32 cellZ)
+{
+	return (uint32(cellX) * 73856093u) ^ (uint32(cellZ) * 19349663u);
+}
+
+void ScatterPlacement::Generate(
+	const ScatterPlacementRules_t& rules,
+	const IScatterSurface& surface,
+	CUtlVector<ScatterInstance_t>& outInstances)
+{
+	outInstances.RemoveAll();
+
+	if (!(rules.m_Density > 0.0f) ||
+		!(rules.m_Size.m_X > 0.0f) ||
+		!(rules.m_Size.m_Z > 0.0f))
+	{
+		return;
+	}
+
+	const float32 cappedDensity = rules.m_Density > 4.0f ? 4.0f : rules.m_Density;
+	const float32 cellSize = 1.0f / CMaths::Sqrt(cappedDensity);
+	const bool useAcceptance = rules.m_Density > 4.0f;
+	const float32 halfX = rules.m_Size.m_X * 0.5f;
+	const float32 halfZ = rules.m_Size.m_Z * 0.5f;
+	const int32 cellCountX = int32(CMaths::Ceil(rules.m_Size.m_X / cellSize));
+	const int32 cellCountZ = int32(CMaths::Ceil(rules.m_Size.m_Z / cellSize));
+	const int32 firstCellX = -(cellCountX / 2);
+	const int32 firstCellZ = -(cellCountZ / 2);
+
+	float32 minScale = rules.m_MinScale;
+	float32 maxScale = rules.m_MaxScale;
+	if (maxScale < minScale)
+	{
+		const float32 swapScale = minScale;
+		minScale = maxScale;
+		maxScale = swapScale;
+	}
+
+	if (minScale < 0.0f)
+	{
+		minScale = 0.0f;
+	}
+
+	if (maxScale < 0.0f)
+	{
+		maxScale = 0.0f;
+	}
+
+	for (int32 cellZ = firstCellZ; cellZ < firstCellZ + cellCountZ; cellZ++)
+	{
+		for (int32 cellX = firstCellX; cellX < firstCellX + cellCountX; cellX++)
+		{
+			const uint32 cellIndex = ScatterCellIndex(cellX, cellZ);
+
+			if (useAcceptance)
+			{
+				const float32 accept = CHash::ToUnitFloat(
+					CHash::Mix(rules.m_Seed, cellIndex, 4u));
+				if (!(accept < rules.m_Density * 0.25f))
+				{
+					continue;
+				}
+			}
+
+			const float32 centerX = (float32(cellX) + 0.5f) * cellSize;
+			const float32 centerZ = (float32(cellZ) + 0.5f) * cellSize;
+			const float32 jitterX = (CHash::ToUnitFloat(
+				CHash::Mix(rules.m_Seed, cellIndex, 0u)) - 0.5f) * cellSize;
+			const float32 jitterZ = (CHash::ToUnitFloat(
+				CHash::Mix(rules.m_Seed, cellIndex, 1u)) - 0.5f) * cellSize;
+			const float32 x = centerX + jitterX;
+			const float32 z = centerZ + jitterZ;
+
+			if (x < -halfX || x > halfX || z < -halfZ || z > halfZ)
+			{
+				continue;
+			}
+
+			bool isExcluded = false;
+			const int32 exclusionCount = rules.m_Exclusions.Count();
+			for (int32 i = 0; i + 2 < exclusionCount; i += 3)
+			{
+				const float32 dx = x - rules.m_Exclusions[i];
+				const float32 dz = z - rules.m_Exclusions[i + 1];
+				const float32 radius = rules.m_Exclusions[i + 2];
+				if (dx * dx + dz * dz < radius * radius)
+				{
+					isExcluded = true;
+
+					break;
+				}
+			}
+
+			if (isExcluded)
+			{
+				continue;
+			}
+
+			ScatterSurfaceSample_t sample;
+			if (!surface.Sample(x, z, sample))
+			{
+				continue;
+			}
+
+			const float32 scale = minScale +
+				(maxScale - minScale) * CHash::ToUnitFloat(
+					CHash::Mix(rules.m_Seed, cellIndex, 2u));
+			const float32 yaw = rules.m_RandomYaw
+				? CHash::ToUnitFloat(
+					CHash::Mix(rules.m_Seed, cellIndex, 3u)) * CMaths::TwoPI
+				: 0.0f;
+
+			outInstances.AddToTail(ScatterInstance_t(
+				CVector3(x, sample.m_Height, z),
+				yaw,
+				scale));
+		}
+	}
+}

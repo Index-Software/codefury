@@ -54,13 +54,15 @@ struct ScatterChunk_t
 	CVector3 m_Extent;
 	uint32 m_First;
 	uint32 m_Count;
+	float32 m_MaxScale;
 
 	ScatterChunk_t() :
 		m_Anchor(0.0, 0.0, 0.0),
 		m_Center(0.0f, 0.0f, 0.0f),
 		m_Extent(0.0f, 0.0f, 0.0f),
 		m_First(0),
-		m_Count(0)
+		m_Count(0),
+		m_MaxScale(1.0f)
 	{
 	}
 };
@@ -75,9 +77,18 @@ public:
 		m_ChunkSize(16.0f),
 		m_pRenderer(CF_NULL),
 		m_CastShadows(true),
+		m_Seed(0),
+		m_Size(0.0f, 0.0f, 0.0f),
+		m_Density(0.0f),
+		m_MinScale(1.0f),
+		m_MaxScale(1.0f),
+		m_RandomYaw(true),
+		m_GeneratedCount(0),
+		m_InstanceCount(0),
 		m_IsDirty(true),
 		m_HasBuilt(false),
-		m_HasWarnedInstanceCap(false)
+		m_HasWarnedInstanceCap(false),
+		m_HasWarnedExclusions(false)
 	{
 		m_pMesh = CRef<CMesh>::Create();
 	}
@@ -89,9 +100,18 @@ public:
 		m_ChunkSize(16.0f),
 		m_pRenderer(CF_NULL),
 		m_CastShadows(true),
+		m_Seed(0),
+		m_Size(0.0f, 0.0f, 0.0f),
+		m_Density(0.0f),
+		m_MinScale(1.0f),
+		m_MaxScale(1.0f),
+		m_RandomYaw(true),
+		m_GeneratedCount(0),
+		m_InstanceCount(0),
 		m_IsDirty(true),
 		m_HasBuilt(false),
-		m_HasWarnedInstanceCap(false)
+		m_HasWarnedInstanceCap(false),
+		m_HasWarnedExclusions(false)
 	{
 		m_pMesh = CRef<CMesh>::Create();
 		if (m_pMesh.IsValid() && pData)
@@ -138,9 +158,90 @@ public:
 		float32 scale) WREN_BIND("addInstance(_,_,_)");
 	void ClearInstances() WREN_BIND("clearInstances()");
 
+	void SetSeed(int32 seed) WREN_BIND("setSeed(_)")
+	{
+		m_Seed = seed;
+		m_IsDirty = true;
+	}
+
+	int32 GetSeed() const WREN_BIND("getSeed")
+	{
+		return m_Seed;
+	}
+
+	void SetDensity(float32 density) WREN_BIND("setDensity(_)")
+	{
+		m_Density = density;
+		m_IsDirty = true;
+	}
+
+	float32 GetDensity() const WREN_BIND("getDensity")
+	{
+		return m_Density;
+	}
+
+	void SetSize(const CVector3& size) WREN_BIND("setSize(_)")
+	{
+		m_Size = size;
+		m_IsDirty = true;
+	}
+
+	CVector3 GetSize() const WREN_BIND("getSize")
+	{
+		return m_Size;
+	}
+
+	void SetMinScale(float32 minScale) WREN_BIND("setMinScale(_)")
+	{
+		m_MinScale = minScale;
+		m_IsDirty = true;
+	}
+
+	float32 GetMinScale() const WREN_BIND("getMinScale")
+	{
+		return m_MinScale;
+	}
+
+	void SetMaxScale(float32 maxScale) WREN_BIND("setMaxScale(_)")
+	{
+		m_MaxScale = maxScale;
+		m_IsDirty = true;
+	}
+
+	float32 GetMaxScale() const WREN_BIND("getMaxScale")
+	{
+		return m_MaxScale;
+	}
+
+	void SetRandomYaw(bool randomYaw) WREN_BIND("setRandomYaw(_)")
+	{
+		m_RandomYaw = randomYaw;
+		m_IsDirty = true;
+	}
+
+	bool GetRandomYaw() const WREN_BIND("getRandomYaw")
+	{
+		return m_RandomYaw;
+	}
+
+	void AddExclusion(float32 x, float32 z, float32 radius)
+		WREN_BIND("addExclusion(_,_,_)")
+	{
+		m_Exclusions.AddToTail(x);
+		m_Exclusions.AddToTail(z);
+		m_Exclusions.AddToTail(radius);
+		m_IsDirty = true;
+	}
+
+	void ClearExclusions() WREN_BIND("clearExclusions()")
+	{
+		m_Exclusions.RemoveAll();
+		m_IsDirty = true;
+	}
+
 	int32 GetInstanceCount() const WREN_BIND("getInstanceCount")
 	{
-		return m_Instances.Count();
+		return m_InstanceCount;
 	}
 
 	int32 GetChunkCount() const WREN_BIND("getChunkCount")
@@ -215,9 +316,19 @@ private:
 	float32 m_ChunkSize;
 	IRenderer* m_pRenderer;
 	bool m_CastShadows;
+	int32 m_Seed;
+	CVector3 m_Size;
+	float32 m_Density;
+	float32 m_MinScale;
+	float32 m_MaxScale;
+	bool m_RandomYaw;
+	CUtlVector<float32> m_Exclusions;
+	int32 m_GeneratedCount;
+	int32 m_InstanceCount;
 	bool m_IsDirty;
 	bool m_HasBuilt;
 	bool m_HasWarnedInstanceCap;
+	bool m_HasWarnedExclusions;
 };
 
 #endif // SCATTER_H
