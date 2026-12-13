@@ -87,7 +87,7 @@ void CFreeCamera::SetPosition(const CVector3d& position)
 
 void CFreeCamera::SetRotation(const CVector3& rotation)
 {
-	m_Pitch = rotation.m_X;
+	m_Pitch = -rotation.m_X;
 	m_Yaw = rotation.m_Y;
 }
 
@@ -103,5 +103,5 @@ CVector3d CFreeCamera::GetPosition() const
 
 CVector3 CFreeCamera::GetRotation() const
 {
-	return CVector3(m_Pitch, m_Yaw, 0.0f);
+	return CVector3(-m_Pitch, m_Yaw, 0.0f);
 }

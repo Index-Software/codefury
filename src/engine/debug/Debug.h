@@ -23,11 +23,11 @@ public:
 	~CDebug();
 
 	bool Init();
-	void Update() WREN_BIND_SINGLETON("update", s_pDebug);
-	void Render() WREN_BIND_SINGLETON("render", s_pDebug);
+	void Update() WREN_BIND_SINGLETON("update()", s_pDebug);
+	void Render() WREN_BIND_SINGLETON("render()", s_pDebug);
 
 	void SetEnabled(bool enabled) WREN_BIND_SINGLETON("setEnabled(_)", s_pDebug);
-	bool IsEnabled() const WREN_BIND_SINGLETON("isEnabled", s_pDebug);
+	bool IsEnabled() const WREN_BIND_SINGLETON("isEnabled()", s_pDebug);
 private:
 	CUI* m_pGUI;
 
