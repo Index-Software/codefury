@@ -52,6 +52,7 @@ struct VertexOutput_t
     float4 position : SV_Position;
 #ifdef CF_SHADOW_CUTOUT
     [vk::location(0)] float2 texCoord : TEXCOORD0;
+    [vk::location(1)] float3 worldPos : TEXCOORD1;
 #endif // CF_SHADOW_CUTOUT
 };
 
@@ -78,6 +79,9 @@ VertexOutput_t vertMain(VertexInput_t input)
         input.position.z);
     float4 worldPos = mul(float4(localPosition, 1.0), g_Model);
     output.position = mul(worldPos, g_LightSpaceMatrix);
+#ifdef CF_SHADOW_CUTOUT
+    output.worldPos = worldPos.xyz;
+#endif // CF_SHADOW_CUTOUT
 #else // CF_TERRAIN
 #ifdef CF_INSTANCED
     float4 localPos = float4(input.position, 1.0);
@@ -119,6 +123,7 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.position = mul(float4(worldPos, 1.0), g_LightSpaceMatrix);
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = input.texCoord;
+    output.worldPos = worldPos;
 #endif // CF_SHADOW_CUTOUT
 #endif // CF_TERRAIN
 
@@ -129,6 +134,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 [vk::binding(6, 0)] cbuffer CutoffParams
 {
     float Cutoff;
+};
+[vk::binding(23, 0)] cbuffer CutoffFadeParams
+{
+    float CutoffFade;
 };
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
 #endif // CF_SHADOW_CUTOUT
@@ -141,6 +150,13 @@ float4 fragMain(VertexOutput_t input) : SV_Target
     if (cutoff == 0.0)
     {
         cutoff = 0.5;
+    }
+    if (CutoffFade != 0.0)
+    {
+        float fade = saturate(
+            (length(input.worldPos) - 25.0) / 25.0) *
+            saturate(CutoffFade);
+        cutoff *= 1.0 - fade;
     }
     if (AlbedoMap.Sample(input.texCoord).a < cutoff)
     {

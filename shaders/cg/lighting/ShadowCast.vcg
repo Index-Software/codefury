@@ -21,6 +21,7 @@ struct VertexOutput_t
     float4 position : POSITION;
 #ifdef CF_SHADOW_CUTOUT
     float2 texCoord : TEXCOORD0;
+    float3 worldPos : TEXCOORD1;
 #endif // CF_SHADOW_CUTOUT
 };
 
@@ -52,6 +53,9 @@ VertexOutput_t main(
         position.z);
     float4 worldPos = mul(g_Model, float4(localPosition, 1.0));
     output.position = mul(g_LightSpaceMatrix, worldPos);
+#ifdef CF_SHADOW_CUTOUT
+    output.worldPos = worldPos.xyz;
+#endif // CF_SHADOW_CUTOUT
 
     return output;
 }
@@ -113,6 +117,7 @@ VertexOutput_t main(
     output.position = mul(g_LightSpaceMatrix, float4(worldPos, 1.0));
 #ifdef CF_SHADOW_CUTOUT
     output.texCoord = texCoord;
+    output.worldPos = worldPos;
 #endif // CF_SHADOW_CUTOUT
 
     return output;

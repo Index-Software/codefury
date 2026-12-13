@@ -10,6 +10,7 @@
 struct FragmentInput_t
 {
     float2 texCoord : TEXCOORD0;
+    float3 worldPos : TEXCOORD1;
 };
 #endif // CF_SHADOW_CUTOUT
 
@@ -25,7 +26,8 @@ uniform sampler2D AlbedoMap : TEXUNIT0;
 FragmentOutput_t main(
 #ifdef CF_SHADOW_CUTOUT
     FragmentInput_t input,
-    uniform float Cutoff
+    uniform float Cutoff,
+    uniform float CutoffFade
 #endif // CF_SHADOW_CUTOUT
 )
 {
@@ -34,6 +36,13 @@ FragmentOutput_t main(
     if (cutoff == 0.0)
     {
         cutoff = 0.5;
+    }
+    if (CutoffFade != 0.0)
+    {
+        float fade = saturate(
+            (length(input.worldPos) - 25.0) / 25.0) *
+            saturate(CutoffFade);
+        cutoff *= 1.0 - fade;
     }
     if (tex2D(AlbedoMap, input.texCoord).a < cutoff)
     {

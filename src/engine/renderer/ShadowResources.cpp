@@ -132,6 +132,7 @@ bool CShadowResources::Init(IRenderer& renderer)
 		m_pCutoutCastMaterial = CRef<CMaterial>::Create(&renderer);
 		m_pCutoutCastMaterial->SetShader(pCutoutDepthShader.Get());
 		m_pCutoutCastMaterial->SetFloat("Cutoff", 0.5f);
+		m_pCutoutCastMaterial->SetFloat("CutoffFade", 0.0f);
 	}
 	else
 	{
@@ -259,6 +260,9 @@ CMaterial* CShadowResources::GetCastMaterialFor(
 	pCutoutCastMaterial->SetFloat(
 		"Cutoff",
 		pMaterial->GetFloat("Cutoff", 0.5f));
+	pCutoutCastMaterial->SetFloat(
+		"CutoffFade",
+		pMaterial->GetFloat("CutoffFade", 0.0f));
 	pCutoutCastMaterial->SetFloat(
 		"Wind",
 		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
