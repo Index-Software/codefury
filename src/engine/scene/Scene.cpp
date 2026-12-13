@@ -415,6 +415,26 @@ bool CScene::LoadScene(const char* pPath)
 		SetSkybox(skybox.IsValid() ? skybox.Get() : CF_NULL);
 	}
 
+	if (hasFailed)
+	{
+		if (IRenderer* pRenderer =
+			CWrenBindSingleton<IRenderer>::s_pInstance)
+		{
+			const RendererMemoryStats_t stats =
+				pRenderer->GetMemoryStats();
+			if (stats.m_HeapSizeBytes > 0)
+			{
+				Error(
+					"[CScene] Failed to load the scene: static heap "
+					"%llu/%llu bytes used, largest free %llu bytes\n",
+					static_cast<unsigned long long>(stats.m_HeapUsedBytes),
+					static_cast<unsigned long long>(stats.m_HeapSizeBytes),
+					static_cast<unsigned long long>(
+						stats.m_HeapLargestFreeBytes));
+			}
+		}
+	}
+
 	return !hasFailed;
 }
 

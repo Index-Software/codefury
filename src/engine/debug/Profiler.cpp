@@ -276,6 +276,11 @@ void CProfiler::Render(CUI& gui)
 
 void CProfiler::Dump()
 {
+	if (s_pRenderer)
+	{
+		s_MemorySnapshot = s_pRenderer->GetMemoryStats();
+	}
+
 	char buf[128];
 	for (int32 lineIndex = 0;
 		FormatLine(lineIndex, buf, uint32(sizeof(buf)));

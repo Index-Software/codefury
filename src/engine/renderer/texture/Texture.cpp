@@ -718,8 +718,14 @@ bool CTexture::CreateFromImportedTexture(
 		}
 
 		Error(
-			"[CTexture] Failed to create imported texture %s\n",
-			fullPath.c_str());
+			"[CTexture] Failed to create imported texture %s: "
+			"%ux%u, format %d, %u mips, payload %u bytes\n",
+			fullPath.c_str(),
+			desc.m_Width,
+			desc.m_Height,
+			int32(desc.m_Format),
+			desc.m_MipCount,
+			uint32(payload.Count()));
 
 		return false;
 	}
