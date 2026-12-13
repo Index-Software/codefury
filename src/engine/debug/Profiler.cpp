@@ -493,6 +493,21 @@ bool CProfiler::FormatLine(int32 lineIndex, char* pBuffer, uint32 bufferSize)
 		}
 
 		lineIndex--;
+
+		if (lineIndex == 0)
+		{
+			snprintf(
+				pBuffer,
+				bufferSize,
+				"Replicated index %.1f MB",
+				static_cast<double>(
+					s_MemorySnapshot.m_ReplicatedIndexBytes) /
+					1048576.0);
+
+			return true;
+		}
+
+		lineIndex--;
 	}
 
 	if (lineIndex == 0)
