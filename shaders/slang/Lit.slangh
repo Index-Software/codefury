@@ -73,6 +73,7 @@ float3 GetStandardLighting(
     float3 albedo,
     float occlusion,
     float translucency,
+    float specularScale,
     float2 screenPos)
 {
     float3 norm = normalize(normal);
@@ -112,7 +113,7 @@ float3 GetStandardLighting(
             g_LightShadowData[0].x,
             g_LightShadowData[0].y,
             screenPos);
-        color += surfaceShading(shading, pixel, light0, shadow, translucency);
+        color += surfaceShading(shading, pixel, light0, shadow, translucency, specularScale);
     }
 #else // LIT_PASS_ADD
     evaluateIBL(shading, material, pixel, color);
@@ -136,7 +137,8 @@ float3 GetStandardLighting(
                 pixel,
                 light0,
                 directionalShadow.x,
-                translucency);
+                translucency,
+                specularScale);
         }
     }
 

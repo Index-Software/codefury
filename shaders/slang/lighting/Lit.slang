@@ -224,6 +224,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float Translucency;
 };
+[vk::binding(24, 0)] cbuffer SpecularParams
+{
+    float Specular;
+};
 #ifdef CF_LIT_NORMAL_MAP
 [vk::binding(20, 0)] cbuffer OcclusionParams
 {
@@ -369,6 +373,7 @@ float4 fragMain(
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED
 #endif // CF_TERRAIN
+    float specularScale = (Specular == 0.0) ? 1.0 : Specular;
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         input.lightSpacePos,
@@ -380,6 +385,7 @@ float4 fragMain(
         albedo_srgb,
         occlusion,
         Translucency,
+        specularScale,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE

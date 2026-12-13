@@ -2899,6 +2899,7 @@ void CTerrainData::PushTextureRequests()
 
 bool CTerrainData::CreateLevelMaterials()
 {
+	const float32 terrainSpecular = 0.25f;
 	m_Materials.RemoveAll();
 	m_NearMaterials.RemoveAll();
 	m_MorphStarts.SetCount(int32(m_LevelCount));
@@ -2926,6 +2927,7 @@ bool CTerrainData::CreateLevelMaterials()
 		{
 			material->SetFloat("Smoothness", 0.0f);
 			material->SetFloat("Metallic", 0.0f);
+			material->SetFloat("Specular", terrainSpecular);
 			material->SetFloat("MorphStart", 0.0f);
 			material->SetFloat("MorphEnd", 0.0f);
 			material->SetVector(
@@ -2951,6 +2953,7 @@ bool CTerrainData::CreateLevelMaterials()
 			{
 				material->SetFloat("Smoothness", 0.0f);
 				material->SetFloat("Metallic", 0.0f);
+				material->SetFloat("Specular", terrainSpecular);
 				material->SetFloat("MorphStart", 0.0f);
 				material->SetFloat("MorphEnd", 0.0f);
 				material->SetFloat("DetailFadeStart", 0.0f);

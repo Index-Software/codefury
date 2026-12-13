@@ -77,7 +77,8 @@ FragmentOutput_t main(
     FragmentInput_t input,
     uniform float Smoothness,
     uniform float Metallic,
-    uniform float Translucency
+    uniform float Translucency,
+    uniform float Specular
 #ifdef CF_LIT_NORMAL_MAP
     ,
     uniform float Occlusion
@@ -201,6 +202,7 @@ FragmentOutput_t main(
     float3 albedo_srgb = input.color;
 #endif // !CF_LIT_TEXTURED
 #endif // CF_TERRAIN
+    float specularScale = (Specular == 0.0) ? 1.0 : Specular;
     float3 finalColor = GetStandardLighting(
         input.worldPos,
         shadowPos,
@@ -212,6 +214,7 @@ FragmentOutput_t main(
         albedo_srgb,
         occlusion,
         Translucency,
+        specularScale,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE

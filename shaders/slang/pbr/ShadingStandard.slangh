@@ -131,7 +131,8 @@ float3 surfaceShading(
     const PixelParams pixel,
     const Light light,
     float occlusion,
-    float translucency)
+    float translucency,
+    float specularScale)
 {
     float3 h = normalize(shading.view + light.l);
 
@@ -147,6 +148,7 @@ float3 surfaceShading(
 
     float3 Fr = specularLobe(shading, pixel, light, h, NoV, NoL, NoH, LoH, NxH);
     Fr *= PI;
+    Fr *= specularScale;
     float3 Fd = diffuseLobe(pixel, NoV, wrappedNoL, LoH);
     Fd *= PI;
 

@@ -45,6 +45,7 @@ static const uint32 s_OcclusionBinding = 20;
 static const uint32 s_WindBinding = 21;
 static const uint32 s_TranslucencyBinding = 22;
 static const uint32 s_CutoffFadeBinding = 23;
+static const uint32 s_SpecularBinding = 24;
 
 CConstantBuffers::CConstantBuffers() :
 	m_hSceneUniformLayout(0),
@@ -59,6 +60,7 @@ CConstantBuffers::CConstantBuffers() :
 	m_hWindDefaultLayout(0),
 	m_hTranslucencyDefaultLayout(0),
 	m_hCutoffFadeDefaultLayout(0),
+	m_hSpecularDefaultLayout(0),
 	m_hMaterialDefaultBuffer(0)
 {
 }
@@ -115,6 +117,13 @@ void CConstantBuffers::Init(IRenderer& renderer)
 	cutoffFadeLayout.m_Size = sizeof(float32);
 	m_hCutoffFadeDefaultLayout =
 		renderer.CreateUniformBlockLayout(cutoffFadeLayout);
+
+	UniformBlockLayout_t specularLayout;
+	specularLayout.m_UniformNames.AddToTail("Specular");
+	specularLayout.m_Binding = s_SpecularBinding;
+	specularLayout.m_Size = sizeof(float32);
+	m_hSpecularDefaultLayout =
+		renderer.CreateUniformBlockLayout(specularLayout);
 
 	const float32 zero = 0.0f;
 	m_hMaterialDefaultBuffer = renderer.CreateConstantBuffer(
@@ -482,6 +491,11 @@ void CConstantBuffers::BindMaterialDefaults(IRenderer& renderer) const
 		m_hMaterialDefaultBuffer,
 		m_hCutoffFadeDefaultLayout,
 		s_CutoffFadeBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hSpecularDefaultLayout,
+		s_SpecularBinding,
 		ShaderStageAll);
 }
 
