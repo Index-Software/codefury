@@ -295,6 +295,22 @@ void CConstantBuffers::UpdateLighting(
 				0.0f,
 				0.0f);
 		}
+		if (i < lights.m_Count)
+		{
+			lightingData.m_LightShadowData[i] = CVector4(
+				lights.m_Lights[i].m_ShadowBias,
+				lights.m_Lights[i].m_ShadowStrength,
+				0.0f,
+				0.0f);
+		}
+		else
+		{
+			lightingData.m_LightShadowData[i] = CVector4(
+				0.0f,
+				0.0f,
+				0.0f,
+				0.0f);
+		}
 	}
 	lightingData.m_NumLights = float32(lights.m_Count);
 	lightingData.m_IsAddPass = isAddPass ? 1.0f : 0.0f;

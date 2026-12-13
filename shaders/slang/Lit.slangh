@@ -25,6 +25,7 @@
     float4 g_SHBb;
     float4 g_SHC;
     float4 g_SpecularAAParams;
+    float4 g_LightShadowData[8];
 };
 
 #define GEOMETRIC_SPECULAR_AA
@@ -108,6 +109,8 @@ float3 GetStandardLighting(
             worldPos,
             norm,
             light0.worldPosition,
+            g_LightShadowData[0].x,
+            g_LightShadowData[0].y,
             screenPos);
         color += surfaceShading(shading, pixel, light0, shadow, translucency);
     }

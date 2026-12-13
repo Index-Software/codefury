@@ -264,6 +264,8 @@ float GetPointShadow(
     float3 worldPos,
     float3 norm,
     float3 lightPos,
+    float shadowBias,
+    float shadowStrength,
     float2 screenPos)
 {
     float3 dpdx = ddx(worldPos);
@@ -274,7 +276,7 @@ float GetPointShadow(
     float geoDotNL = max(dot(geoNormal, normalize(lightPos - worldPos)), 0.0);
     float slope = sqrt(1.0 - geoDotNL * geoDotNL) / max(geoDotNL, 0.001);
 
-    float baseBias = 0.005;
+    float baseBias = shadowBias;
     float bias = clamp(
         slope * baseBias * 2.0 + baseBias,
         baseBias,
@@ -283,11 +285,13 @@ float GetPointShadow(
 
     float3 offsetWorldPos = worldPos + geoNormal * normalBias;
 
-    return SamplePointShadow(
+    float shadow = SamplePointShadow(
         offsetWorldPos - lightPos,
         CF_POINT_SHADOW_FAR_PLANE,
         bias,
         screenPos);
+
+    return lerp(1.0, shadow, shadowStrength);
 }
 
 #endif // SHADOW_SLANGH

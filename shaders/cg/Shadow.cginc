@@ -236,11 +236,13 @@ float GetPointShadow(
     float3 norm,
     float3 lightPos,
     float dotNL,
+    float shadowBias,
+    float shadowStrength,
     float2 screenPos)
 {
     float slope = sqrt(1.0 - dotNL * dotNL) / max(dotNL, 0.001);
 
-    float baseBias = 0.005;
+    float baseBias = shadowBias;
     float2 biases = clamp(
         slope * float2(baseBias * 2.0, baseBias) + float2(baseBias, 0.0),
         float2(baseBias, baseBias * 0.4),
@@ -248,11 +250,13 @@ float GetPointShadow(
 
     float3 offsetWorldPos = worldPos + norm * biases.y;
 
-    return SamplePointShadow(
+    float shadow = SamplePointShadow(
         offsetWorldPos - lightPos,
         CF_POINT_SHADOW_FAR_PLANE,
         biases.x,
         screenPos);
+
+    return lerp(1.0, shadow, shadowStrength);
 }
 
 #endif // SHADOW_CGINC

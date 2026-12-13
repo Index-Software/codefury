@@ -23,6 +23,7 @@ uniform float4 g_SHBg;
 uniform float4 g_SHBb;
 uniform float4 g_SHC;
 uniform float4 g_SpecularAAParams;
+uniform float4 g_LightShadowData[8];
 
 #define GEOMETRIC_SPECULAR_AA
 #define USE_DFG_LUT
@@ -110,6 +111,8 @@ float3 GetStandardLighting(
         norm,
         light0.worldPosition,
         light0.NoL,
+        g_LightShadowData[0].x,
+        g_LightShadowData[0].y,
         screenPos);
     color += surfaceShading(shading, pixel, light0, shadow, translucency);
 #else // LIT_PASS_ADD
