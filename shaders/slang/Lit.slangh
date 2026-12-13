@@ -71,6 +71,7 @@ float3 GetStandardLighting(
     float metallic,
     float3 albedo,
     float occlusion,
+    float translucency,
     float2 screenPos)
 {
     float3 norm = normalize(normal);
@@ -108,7 +109,7 @@ float3 GetStandardLighting(
             norm,
             light0.worldPosition,
             screenPos);
-        color += surfaceShading(shading, pixel, light0, shadow);
+        color += surfaceShading(shading, pixel, light0, shadow, translucency);
     }
 #else // LIT_PASS_ADD
     evaluateIBL(shading, material, pixel, color);
@@ -131,7 +132,8 @@ float3 GetStandardLighting(
                 shading,
                 pixel,
                 light0,
-                directionalShadow.x);
+                directionalShadow.x,
+                translucency);
         }
     }
 

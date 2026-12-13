@@ -220,6 +220,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float Metallic;
 };
+[vk::binding(22, 0)] cbuffer TranslucencyParams
+{
+    float Translucency;
+};
 #ifdef CF_LIT_NORMAL_MAP
 [vk::binding(20, 0)] cbuffer OcclusionParams
 {
@@ -236,6 +240,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 [vk::binding(6, 0)] cbuffer CutoffParams
 {
     float Cutoff;
+};
+[vk::binding(23, 0)] cbuffer CutoffFadeParams
+{
+    float CutoffFade;
 };
 #endif // CF_LIT_CUTOUT
 #ifdef CF_LIT_TEXTURED
@@ -318,6 +326,13 @@ float4 fragMain(
     {
         cutoff = 0.5;
     }
+    if (CutoffFade != 0.0)
+    {
+        float fade = saturate(
+            (length(input.worldPos) - 25.0) / 25.0) *
+            saturate(CutoffFade);
+        cutoff *= 1.0 - fade;
+    }
     if (albedoSample.a < cutoff)
     {
         discard;
@@ -364,6 +379,7 @@ float4 fragMain(
         shadingMetallic,
         albedo_srgb,
         occlusion,
+        Translucency,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE

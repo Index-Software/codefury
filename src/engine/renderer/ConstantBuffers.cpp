@@ -43,6 +43,8 @@ static const float32 s_SpecularAAThreshold = 0.2f;
 static const float64 s_CameraWorldWrap = 1024.0;
 static const uint32 s_OcclusionBinding = 20;
 static const uint32 s_WindBinding = 21;
+static const uint32 s_TranslucencyBinding = 22;
+static const uint32 s_CutoffFadeBinding = 23;
 
 CConstantBuffers::CConstantBuffers() :
 	m_hSceneUniformLayout(0),
@@ -55,6 +57,8 @@ CConstantBuffers::CConstantBuffers() :
 	m_hLightConstantBuffer(0),
 	m_hOcclusionDefaultLayout(0),
 	m_hWindDefaultLayout(0),
+	m_hTranslucencyDefaultLayout(0),
+	m_hCutoffFadeDefaultLayout(0),
 	m_hMaterialDefaultBuffer(0)
 {
 }
@@ -97,6 +101,20 @@ void CConstantBuffers::Init(IRenderer& renderer)
 	windLayout.m_Binding = s_WindBinding;
 	windLayout.m_Size = sizeof(float32);
 	m_hWindDefaultLayout = renderer.CreateUniformBlockLayout(windLayout);
+
+	UniformBlockLayout_t translucencyLayout;
+	translucencyLayout.m_UniformNames.AddToTail("Translucency");
+	translucencyLayout.m_Binding = s_TranslucencyBinding;
+	translucencyLayout.m_Size = sizeof(float32);
+	m_hTranslucencyDefaultLayout =
+		renderer.CreateUniformBlockLayout(translucencyLayout);
+
+	UniformBlockLayout_t cutoffFadeLayout;
+	cutoffFadeLayout.m_UniformNames.AddToTail("CutoffFade");
+	cutoffFadeLayout.m_Binding = s_CutoffFadeBinding;
+	cutoffFadeLayout.m_Size = sizeof(float32);
+	m_hCutoffFadeDefaultLayout =
+		renderer.CreateUniformBlockLayout(cutoffFadeLayout);
 
 	const float32 zero = 0.0f;
 	m_hMaterialDefaultBuffer = renderer.CreateConstantBuffer(
@@ -438,6 +456,16 @@ void CConstantBuffers::BindMaterialDefaults(IRenderer& renderer) const
 		m_hMaterialDefaultBuffer,
 		m_hWindDefaultLayout,
 		s_WindBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hTranslucencyDefaultLayout,
+		s_TranslucencyBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hCutoffFadeDefaultLayout,
+		s_CutoffFadeBinding,
 		ShaderStageAll);
 }
 

@@ -130,19 +130,24 @@ float3 surfaceShading(
     const ShadingParams shading,
     const PixelParams pixel,
     const Light light,
-    float occlusion)
+    float occlusion,
+    float translucency)
 {
     float3 h = normalize(shading.view + light.l);
 
     float NoV = shading.NoV;
     float NoL = saturate(light.NoL);
+    // Translucency widens the diffuse terminator; specular keeps the raw NoL.
+    float wrap = saturate(translucency);
+    float wrappedNoL = saturate(
+        (dot(shading.normal, light.l) + wrap) / (1.0 + wrap));
     float NoH = saturate(dot(shading.normal, h));
     float LoH = saturate(dot(light.l, h));
     float3 NxH = cross(shading.normal, h);
 
     float3 Fr = specularLobe(shading, pixel, light, h, NoV, NoL, NoH, LoH, NxH);
     Fr *= PI;
-    float3 Fd = diffuseLobe(pixel, NoV, NoL, LoH);
+    float3 Fd = diffuseLobe(pixel, NoV, wrappedNoL, LoH);
     Fd *= PI;
 
     // The energy compensation term is used to counteract the darkening effect
@@ -163,8 +168,14 @@ float3 surfaceShading(
     color += clearCoat;
 #endif
 
+    // Light transmitted through the surface, seen looking toward the light.
+    // The final term keeps it visible where the wrapped terminator is zero.
+    float backLight = saturate(dot(shading.view, -light.l));
+    color += pixel.diffuseColor * (wrap * backLight * PI);
+    float finalNoL = max(wrappedNoL, wrap * backLight);
+
     return (color * light.colorIntensity.rgb) *
-            (light.colorIntensity.w * light.attenuation * NoL * occlusion);
+            (light.colorIntensity.w * light.attenuation * finalNoL * occlusion);
 }
 
 #endif // SHADING_STANDARD_SLANGH

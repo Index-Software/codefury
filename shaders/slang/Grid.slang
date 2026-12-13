@@ -92,6 +92,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
         Metallic,
         albedo_srgb,
         1.0,
+        0.0,
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
