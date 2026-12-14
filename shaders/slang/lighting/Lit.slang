@@ -412,6 +412,10 @@ float4 fragMain(
             (albedoSample.a - cutoff) *
                 (0.5 / max(footprint, 0.0001)) +
             0.5);
+        if (coverageAlpha == 0.0)
+        {
+            discard;
+        }
     }
     else if (albedoSample.a < cutoff)
     {
