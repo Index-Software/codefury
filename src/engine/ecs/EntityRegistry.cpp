@@ -289,10 +289,48 @@ void CEntityRegistry::SetParent(uint32 hID, uint32 hParentID)
 	}
 
 	int32 parentIndex = m_Parents.Find(hID);
-	if (parentIndex != m_Parents.InvalidIndex() &&
-		m_Parents.Element(parentIndex) != 0)
+	bool hasParentEntry = parentIndex != m_Parents.InvalidIndex();
+	uint32 hOldParentID = hasParentEntry ? m_Parents.Element(parentIndex) : 0;
+
+	if (hasParentEntry)
 	{
-		uint32 hOldParentID = m_Parents.Element(parentIndex);
+		m_Parents.Element(parentIndex) = hParentID;
+	}
+	else if (m_Parents.Insert(hID, hParentID) == m_Parents.InvalidIndex())
+	{
+		return;
+	}
+
+	int32 childrenIndex = m_Children.InvalidIndex();
+	if (hParentID != 0)
+	{
+		childrenIndex = m_Children.Find(hParentID);
+		if (childrenIndex == m_Children.InvalidIndex())
+		{
+			childrenIndex = m_Children.Insert(hParentID, CUtlVector<uint32>());
+		}
+
+		if (childrenIndex == m_Children.InvalidIndex())
+		{
+			if (hasParentEntry)
+			{
+				int32 rollbackIndex = m_Parents.Find(hID);
+				if (rollbackIndex != m_Parents.InvalidIndex())
+				{
+					m_Parents.Element(rollbackIndex) = hOldParentID;
+				}
+			}
+			else
+			{
+				m_Parents.Remove(hID);
+			}
+
+			return;
+		}
+	}
+
+	if (hasParentEntry && hOldParentID != 0)
+	{
 		int32 oldParentChildrenIndex = m_Children.Find(hOldParentID);
 		if (oldParentChildrenIndex != m_Children.InvalidIndex())
 		{
@@ -300,23 +338,8 @@ void CEntityRegistry::SetParent(uint32 hID, uint32 hParentID)
 		}
 	}
 
-	if (parentIndex != m_Parents.InvalidIndex())
-	{
-		m_Parents.Element(parentIndex) = hParentID;
-	}
-	else
-	{
-		m_Parents.Insert(hID, hParentID);
-	}
-
 	if (hParentID != 0)
 	{
-		int32 childrenIndex = m_Children.Find(hParentID);
-		if (childrenIndex == m_Children.InvalidIndex())
-		{
-			m_Children.Insert(hParentID, CUtlVector<uint32>());
-			childrenIndex = m_Children.Find(hParentID);
-		}
 		m_Children.Element(childrenIndex).AddToTail(hID);
 	}
 }

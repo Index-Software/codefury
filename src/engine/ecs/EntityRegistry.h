@@ -59,6 +59,11 @@ public:
 	template<typename T>
 	T* AddComponent(uint32 hID)
 	{
+		if (hID == 0)
+		{
+			return CF_NULL;
+		}
+
 		CRef<T> component = CRef<T>::Create();
 		if (!component.IsValid())
 		{
@@ -67,7 +72,23 @@ public:
 
 		AddComponent(hID, component.Get());
 
-		return component.Get();
+		int32 index = m_Components.Find(hID);
+		if (index == m_Components.InvalidIndex())
+		{
+			return CF_NULL;
+		}
+
+		const CUtlVector<CEntityComponent*>& components =
+			m_Components.Element(index).Items();
+		for (int32 i = 0; i < components.Count(); i++)
+		{
+			if (components[i] == static_cast<CEntityComponent*>(component.Get()))
+			{
+				return component.Get();
+			}
+		}
+
+		return CF_NULL;
 	}
 
 	void RemoveComponents(uint32 hID)
