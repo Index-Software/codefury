@@ -22,6 +22,7 @@
 #include "renderer/ibl/EnvironmentLighting.h"
 #include "renderer/ConstantBuffers.h"
 #include "renderer/ShadowResources.h"
+#include "renderer/ShadowCascade.h"
 #include "renderer/passes/FXAAPass.h"
 #include "renderer/passes/SMAAPass.h"
 
@@ -59,7 +60,7 @@ struct Light_t
 	float32 m_ShadowStrength;
 	float32 m_ShadowBias;
 	int32 m_ShadowCascadeCount;
-	CUtlVector<float32> m_ShadowCascadeSplits;
+	ShadowCascadeSplits_t m_ShadowCascadeSplits;
 	int32 m_Type;
 
 	Light_t() :

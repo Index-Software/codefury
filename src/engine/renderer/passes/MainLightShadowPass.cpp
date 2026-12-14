@@ -66,7 +66,8 @@ static CMatrix4 BuildLightSpaceMatrix(
 	}
 	else if (pCamera)
 	{
-		const float32 nearDepth = pCamera->GetNearPlane();
+		const float32 nearDepth =
+			CMaths::Max(pCamera->GetNearPlane(), s_MinShadowDepthRange);
 		const float32 farDepth = CMaths::Max(
 			CMaths::Min(pCamera->GetFarPlane(), dirLight.m_ShadowDistance),
 			nearDepth + s_MinShadowDepthRange);
@@ -118,12 +119,13 @@ static void BuildCascadeMatrices(
 	uint32 tileSize,
 	float32 splitLambda,
 	float32 blend,
-	const CUtlVector<float32>& cascadeSplits,
+	const ShadowCascadeSplits_t& cascadeSplits,
 	const CVector3d& renderOrigin,
 	CMatrix4 outMatrices[4],
 	ShadowCascade_t& outCascades)
 {
-	const float32 nearDepth = pCamera->GetNearPlane();
+	const float32 nearDepth =
+		CMaths::Max(pCamera->GetNearPlane(), s_MinShadowDepthRange);
 	const float32 totalFar = CMaths::Max(
 		CMaths::Min(pCamera->GetFarPlane(), dirLight.m_ShadowDistance),
 		nearDepth + s_MinShadowDepthRange);

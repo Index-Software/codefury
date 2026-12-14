@@ -13,9 +13,11 @@
 
 #include "ecs/EntityComponent.h"
 #include "mathsfury/Vector3.h"
+#include "renderer/ShadowCascade.h"
 #include "utils/Color.h"
 #include "utils/UtlVector.h"
 #include "WrenBind.h"
+#include "dbg.h"
 
 struct LightType_t
 {
@@ -71,7 +73,7 @@ public:
 	float32 m_ShadowStrength;
 	float32 m_ShadowBias;
 	int32 m_ShadowCascadeCount;
-	CUtlVector<float32> m_ShadowCascadeSplits;
+	ShadowCascadeSplits_t m_ShadowCascadeSplits;
 	LightType_t::Enum m_Type;
 
 	void SetColor(const CColor& v) WREN_BIND("setColor(_)")
@@ -196,7 +198,31 @@ public:
 
 	void SetShadowCascadeCount(int32 v) WREN_BIND("setShadowCascadeCount(_)")
 	{
-		m_ShadowCascadeCount = v;
+		int32 count = v;
+		if (count < 0)
+		{
+			count = 0;
+		}
+		else if (count > ShadowCascadeSplits_t::MaxCascadeCount)
+		{
+			count = ShadowCascadeSplits_t::MaxCascadeCount;
+		}
+
+		if (count != v)
+		{
+			static bool s_Warned = false;
+			if (!s_Warned)
+			{
+				s_Warned = true;
+				Warning(
+					"[CLight] shadowCascadeCount %d is out of range; "
+					"clamping to %d\n",
+					v,
+					count);
+			}
+		}
+
+		m_ShadowCascadeCount = count;
 	}
 
 	int32 GetShadowCascadeCount() const WREN_BIND("getShadowCascadeCount")
@@ -207,13 +233,30 @@ public:
 	void SetShadowCascadeSplits(CUtlVector<float32> v)
 		WREN_BIND("setShadowCascadeSplits(_)")
 	{
-		m_ShadowCascadeSplits = v;
+		if (!m_ShadowCascadeSplits.Set(v.Base(), v.Count()))
+		{
+			static bool s_Warned = false;
+			if (!s_Warned)
+			{
+				s_Warned = true;
+				Warning(
+					"[CLight] Invalid shadowCascadeSplits; expected at "
+					"most %d strictly increasing fractions in (0, 1)\n",
+					ShadowCascadeSplits_t::MaxCount);
+			}
+		}
 	}
 
-	const CUtlVector<float32>& GetShadowCascadeSplits() const
+	CUtlVector<float32> GetShadowCascadeSplits() const
 		WREN_BIND("getShadowCascadeSplits")
 	{
-		return m_ShadowCascadeSplits;
+		CUtlVector<float32> splits;
+		for (int32 i = 0; i < m_ShadowCascadeSplits.Count(); i++)
+		{
+			splits.AddToTail(m_ShadowCascadeSplits[i]);
+		}
+
+		return splits;
 	}
 
 	void SetType(LightType_t::Enum v) WREN_BIND("setType(_)")

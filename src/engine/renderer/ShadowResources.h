@@ -12,8 +12,8 @@
 #pragma once
 
 #include "renderer/Renderer.h"
+#include "renderer/ShadowCascade.h"
 #include "utils/RefCounted.h"
-#include "utils/UtlVector.h"
 
 class CMaterial;
 
@@ -37,7 +37,7 @@ public:
 		int32 maxCount);
 	static int32 GetEffectiveCascadeCount(int32 perLightCount);
 	static bool TryResolveCascadeSplits(
-		const CUtlVector<float32>& fractions,
+		const ShadowCascadeSplits_t& fractions,
 		int32 cascadeCount,
 		float32 nearDepth,
 		float32 totalFar,

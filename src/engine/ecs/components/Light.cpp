@@ -34,6 +34,40 @@ struct ScenePropertyTraits_t<LightType_t::Enum> :
 	}
 };
 
+template<>
+struct ScenePropertyTraits_t<ShadowCascadeSplits_t> :
+	ScenePropertyRange_t<>
+{
+	static bool From(
+		const SceneValue_t& value,
+		ShadowCascadeSplits_t& outValue)
+	{
+		outValue = ShadowCascadeSplits_t();
+
+		if (value.m_Type == SceneValueType_t::Null)
+		{
+			return true;
+		}
+
+		if (value.m_Type != SceneValueType_t::Array ||
+			value.m_Elements.Count() > ShadowCascadeSplits_t::MaxCount)
+		{
+			return false;
+		}
+
+		float32 splits[ShadowCascadeSplits_t::MaxCount] = { 0.0f };
+		for (int32 i = 0; i < value.m_Elements.Count(); i++)
+		{
+			if (!SceneElementToFloat(value.m_Elements[i], splits[i]))
+			{
+				return false;
+			}
+		}
+
+		return outValue.Set(splits, value.m_Elements.Count());
+	}
+};
+
 void CLight::RegisterSchema()
 {
 	const SceneComponentProperty_t properties[] =

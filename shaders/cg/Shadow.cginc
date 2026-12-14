@@ -182,8 +182,9 @@ float2 GetDirectionalShadow(
         chosenValid,
         chosenEdge,
         chosenIndex);
-    float blend = g_CascadeParams.z;
-    float blendFactor = saturate((blend - chosenEdge) / max(blend, 0.001));
+    float blend = saturate(g_CascadeParams.z);
+    float blendFactor = saturate(
+        (blend - max(chosenEdge, 0.0)) / max(blend, 0.001));
     float noise = interleavedGradientNoise(screenPos);
     float notLast = step(chosenIndex + 1.5, g_CascadeParams.x);
     float switchToNext = chosenValid * notLast * step(noise, blendFactor);

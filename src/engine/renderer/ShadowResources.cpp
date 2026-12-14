@@ -54,6 +54,40 @@ static CConfigVar s_rShadowCascadeBlend(
 	0.5f,
 	"Directional shadow cascade blend band");
 
+static void WarnCascadeConfigOnce(
+	const char* pName,
+	float32 value,
+	float32 clamped)
+{
+	static bool s_Warned = false;
+	if (s_Warned)
+	{
+		return;
+	}
+
+	s_Warned = true;
+	Warning(
+		"[CShadowResources] %s value %g is out of range; "
+		"clamping to %g\n",
+		pName,
+		value,
+		clamped);
+}
+
+static void WarnCascadeSplitsOnce(const char* pReason)
+{
+	static bool s_Warned = false;
+	if (s_Warned)
+	{
+		return;
+	}
+
+	s_Warned = true;
+	Warning(
+		"[CShadowResources] %s; using automatic cascade splits\n",
+		pReason);
+}
+
 static TextureHandle SetupCompareTexture(
 	IRenderer& renderer,
 	RenderTargetHandle hRenderTarget)
@@ -298,12 +332,36 @@ int32 CShadowResources::GetCascadeCount()
 
 float32 CShadowResources::GetCascadeSplit()
 {
-	return s_rShadowCascadeSplit.GetFloat();
+	float32 split = s_rShadowCascadeSplit.GetFloat();
+	if (!(split >= 0.0f))
+	{
+		WarnCascadeConfigOnce("r_shadowcascadesplit", split, 0.0f);
+		split = 0.0f;
+	}
+	else if (split > 1.0f)
+	{
+		WarnCascadeConfigOnce("r_shadowcascadesplit", split, 1.0f);
+		split = 1.0f;
+	}
+
+	return split;
 }
 
 float32 CShadowResources::GetCascadeBlend()
 {
-	return s_rShadowCascadeBlend.GetFloat();
+	float32 blend = s_rShadowCascadeBlend.GetFloat();
+	if (!(blend >= 0.0f))
+	{
+		WarnCascadeConfigOnce("r_shadowcascadeblend", blend, 0.0f);
+		blend = 0.0f;
+	}
+	else if (blend > 0.5f)
+	{
+		WarnCascadeConfigOnce("r_shadowcascadeblend", blend, 0.5f);
+		blend = 0.5f;
+	}
+
+	return blend;
 }
 
 int32 CShadowResources::GetMaxCascadeCount()
@@ -329,6 +387,18 @@ int32 CShadowResources::ResolveCascadeCount(
 
 	if (count > maxCount)
 	{
+		static bool s_Warned = false;
+		if (!s_Warned)
+		{
+			s_Warned = true;
+			Warning(
+				"[CShadowResources] Shadow cascade count %d exceeds "
+				"the platform maximum %d; using %d\n",
+				count,
+				maxCount,
+				maxCount);
+		}
+
 		return maxCount;
 	}
 
@@ -344,22 +414,22 @@ int32 CShadowResources::GetEffectiveCascadeCount(int32 perLightCount)
 }
 
 bool CShadowResources::TryResolveCascadeSplits(
-	const CUtlVector<float32>& fractions,
+	const ShadowCascadeSplits_t& fractions,
 	int32 cascadeCount,
 	float32 nearDepth,
 	float32 totalFar,
 	float32 splitLambda,
 	float32 outSplits[5])
 {
-	if (cascadeCount < 2 || cascadeCount > 4 ||
-		!(totalFar > nearDepth) ||
-		fractions.Count() < cascadeCount - 1)
+	if (cascadeCount < 2 ||
+		cascadeCount > ShadowCascadeSplits_t::MaxCascadeCount ||
+		!(totalFar > nearDepth))
 	{
 		return false;
 	}
 
 	float32 lambda = splitLambda;
-	if (lambda < 0.0f)
+	if (!(lambda >= 0.0f))
 	{
 		lambda = 0.0f;
 	}
@@ -369,15 +439,27 @@ bool CShadowResources::TryResolveCascadeSplits(
 	}
 
 	float32 previousFraction = 0.0f;
-	for (int32 i = 1; i < cascadeCount; i++)
+	for (int32 i = 0; i < fractions.Count(); i++)
 	{
-		const float32 fraction = fractions[i - 1];
+		const float32 fraction = fractions[i];
 		if (!(fraction > previousFraction) || !(fraction < 1.0f))
 		{
+			WarnCascadeSplitsOnce("Invalid shadow cascade splits");
 			return false;
 		}
 
 		previousFraction = fraction;
+	}
+
+	if (fractions.Count() < cascadeCount - 1)
+	{
+		if (!fractions.IsEmpty())
+		{
+			WarnCascadeSplitsOnce(
+				"Not enough shadow cascade splits for the cascade count");
+		}
+
+		return false;
 	}
 
 	outSplits[0] = nearDepth;
@@ -407,9 +489,19 @@ bool CShadowResources::TryResolveCascadeSplits(
 		outSplits[i] = split;
 		if (!(split > outSplits[i - 1]))
 		{
+			WarnCascadeSplitsOnce(
+				"Shadow cascade splits are degenerate for this camera "
+				"range");
 			return false;
 		}
 	}
 
-	return cascadeCount < 2 || outSplits[cascadeCount - 1] < totalFar;
+	if (!(outSplits[cascadeCount - 1] < totalFar))
+	{
+		WarnCascadeSplitsOnce(
+			"Shadow cascade splits are degenerate for this camera range");
+		return false;
+	}
+
+	return true;
 }
