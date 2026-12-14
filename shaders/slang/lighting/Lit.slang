@@ -322,7 +322,7 @@ float4 fragMain(
     if (DetailFadeEnd > DetailFadeStart)
     {
         detailFade = saturate(
-            (length(input.worldPos) - DetailFadeStart) /
+            (length(g_CameraPos.xyz - input.worldPos) - DetailFadeStart) /
             (DetailFadeEnd - DetailFadeStart));
     }
 
