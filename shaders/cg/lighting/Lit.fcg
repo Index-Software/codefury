@@ -71,6 +71,10 @@ uniform sampler2D TerrainLayer1 : TEXUNIT1;
 uniform sampler2D TerrainLayer2 : TEXUNIT2;
 uniform sampler2D TerrainLayer3 : TEXUNIT3;
 uniform sampler2D TerrainWeightsMap : TEXUNIT4;
+uniform sampler2D TerrainLayerNormal0 : TEXUNIT9;
+uniform sampler2D TerrainLayerNormal1 : TEXUNIT10;
+uniform sampler2D TerrainLayerNormal2 : TEXUNIT11;
+uniform sampler2D TerrainLayerNormal3 : TEXUNIT12;
 #endif // CF_TERRAIN_NEAR
 
 FragmentOutput_t main(
@@ -95,7 +99,8 @@ FragmentOutput_t main(
 #ifdef CF_TERRAIN_NEAR
     ,
     uniform float DetailFadeStart,
-    uniform float DetailFadeEnd
+    uniform float DetailFadeEnd,
+    uniform float DetailBlend
 #endif // CF_TERRAIN_NEAR
 )
 {
@@ -143,10 +148,68 @@ FragmentOutput_t main(
             (DetailFadeEnd - DetailFadeStart));
     }
 
-    float3 albedo_srgb = Color.rgb * lerp(
-        detailColor,
-        baseColor,
-        detailFade);
+    float3 nearAlbedo = lerp(detailColor, baseColor, detailFade);
+    if (DetailBlend > 0.5)
+    {
+        float3 detailMultiply = detailColor +
+            saturate(1.0 - weightsTotal) *
+            (float3(1.0, 1.0, 1.0) - baseColor);
+        nearAlbedo = lerp(
+            baseColor * detailMultiply,
+            baseColor,
+            detailFade);
+    }
+
+    float3 albedo_srgb = Color.rgb * nearAlbedo;
+    float2 layerNormal0 = tex2D(
+        TerrainLayerNormal0,
+        input.layerUV01.xy).ag * 2.0 - 1.0;
+    float2 layerNormal1 = tex2D(
+        TerrainLayerNormal1,
+        input.layerUV01.zw).ag * 2.0 - 1.0;
+    float2 layerNormal2 = tex2D(
+        TerrainLayerNormal2,
+        input.layerUV23.xy).ag * 2.0 - 1.0;
+    float2 layerNormal3 = tex2D(
+        TerrainLayerNormal3,
+        input.layerUV23.zw).ag * 2.0 - 1.0;
+    float3 detailNormal =
+        weightsSample.r * float3(
+            layerNormal0,
+            sqrt(saturate(1.0 - dot(layerNormal0, layerNormal0)))) +
+        weightsSample.g * float3(
+            layerNormal1,
+            sqrt(saturate(1.0 - dot(layerNormal1, layerNormal1)))) +
+        weightsSample.b * float3(
+            layerNormal2,
+            sqrt(saturate(1.0 - dot(layerNormal2, layerNormal2)))) +
+        weightsSample.a * float3(
+            layerNormal3,
+            sqrt(saturate(1.0 - dot(layerNormal3, layerNormal3)))) +
+        saturate(1.0 - weightsTotal) * float3(0.0, 0.0, 1.0);
+    detailNormal = normalize(lerp(
+        float3(0.0, 0.0, 1.0),
+        detailNormal,
+        1.0 - detailFade));
+    float3 sigmaX = ddx(input.worldPos);
+    float3 sigmaY = ddy(input.worldPos);
+    float2 uvDX = ddx(input.layerUV01.xy);
+    float2 uvDY = ddy(input.layerUV01.xy);
+    float uvDet = uvDX.x * uvDY.y - uvDX.y * uvDY.x;
+    if (abs(uvDet) > 0.000001)
+    {
+        float3 tangentP = (sigmaX * uvDY.y - sigmaY * uvDX.x) / uvDet;
+        float3 bitangentP = (sigmaY * uvDX.x - sigmaX * uvDY.x) / uvDet;
+        float3 tangent = normalize(
+            tangentP - normal * dot(normal, tangentP));
+        float3 bitangent = normalize(
+            bitangentP - normal * dot(normal, bitangentP) -
+            tangent * dot(tangent, bitangentP));
+        shadingNormal = normalize(
+            tangent * detailNormal.x +
+            bitangent * detailNormal.y +
+            normal * detailNormal.z);
+    }
 #else // CF_TERRAIN_NEAR
     float3 albedo_srgb = Color.rgb * tex2D(
         TerrainBaseColorMap,

@@ -17,16 +17,26 @@
 #include "utils/AssetDatabase.h"
 #include "utils/UtlVector.h"
 
-static const uint16 s_TerrainWorldVersion = 1;
+static const uint16 s_TerrainWorldVersion = 2;
 static const uint16 s_TerrainRegionVersion = 1;
 static const uint32 s_TerrainNodeQuads = 32;
 static const uint32 s_TerrainNodeSamples = 35;
 static const uint32 s_TerrainHoleHeight = 0xFFFF;
 static const uint32 s_TerrainMaxPalette = 16;
 
+struct TerrainDetailBlend_t
+{
+	enum Enum
+	{
+		Replace = 0,
+		Multiply = 1
+	};
+};
+
 struct TerrainPaletteEntry_t
 {
 	AssetGUID_t m_GUID;
+	AssetGUID_t m_DetailNormalGUID;
 	float32 m_Tiling;
 
 	TerrainPaletteEntry_t() :
@@ -91,6 +101,8 @@ struct TerrainWorldData_t
 	uint8 m_BaseColorMinLevel;
 	uint8 m_WeightsSizeLog2;
 	uint8 m_BaseColorTileSizeLog2;
+	uint8 m_DetailBlend;
+	uint16 m_Version;
 
 	TerrainWorldData_t() :
 		m_SampleSpacing(0.0f),
@@ -104,7 +116,9 @@ struct TerrainWorldData_t
 		m_MaterialLevels(0),
 		m_BaseColorMinLevel(0xFF),
 		m_WeightsSizeLog2(5),
-		m_BaseColorTileSizeLog2(8)
+		m_BaseColorTileSizeLog2(8),
+		m_DetailBlend(uint8(TerrainDetailBlend_t::Replace)),
+		m_Version(s_TerrainWorldVersion)
 	{
 	}
 };

@@ -34,8 +34,8 @@
 #include "stb/stb_image.h"
 
 static const size_t s_MaxPathLength = 2048;
-static const int32 s_WorldFixedHeaderSize = 32;
-static const int32 s_PaletteEntrySize = 20;
+static const int32 s_WorldFixedHeaderSize = 33;
+static const int32 s_PaletteEntrySize = 36;
 static const int32 s_RegionHeaderSize = 28;
 static const int32 s_NodeRecordSize = 52;
 
@@ -75,6 +75,7 @@ struct PaletteInput_t
 	uint8 m_G;
 	uint8 m_B;
 	AssetGUID_t m_GUID;
+	AssetGUID_t m_DetailNormalGUID;
 	float32 m_Tiling;
 	std::string m_ColorText;
 
@@ -113,6 +114,7 @@ struct TerrainConfig_t
 	uint32 m_RegionsPerSide;
 	uint32 m_MaterialLevelsEffective;
 	uint32 m_BaseColorMinLevel;
+	uint8_t m_DetailBlend;
 
 	TerrainConfig_t() :
 		m_SampleSpacing(0.0),
@@ -134,7 +136,8 @@ struct TerrainConfig_t
 		m_RegionLevel(0),
 		m_RegionsPerSide(1),
 		m_MaterialLevelsEffective(0),
-		m_BaseColorMinLevel(0xFF)
+		m_BaseColorMinLevel(0xFF),
+		m_DetailBlend(uint8_t(TerrainDetailBlend_t::Replace))
 	{
 	}
 };
@@ -891,6 +894,24 @@ static bool ParsePalette(
 
 				hasMaterial = true;
 			}
+			else if (key == "detailNormal")
+			{
+				std::string detailNormal;
+				if (!ConvertString(
+						pField,
+						"palette detailNormal",
+						64,
+						false,
+						detailNormal,
+						outError) ||
+					!ParseGUIDHex(detailNormal, entry.m_DetailNormalGUID))
+				{
+					return FailValue(
+						outError,
+						"invalid palette detailNormal guid",
+						detailNormal);
+				}
+			}
 			else if (key == "tiling")
 			{
 				if (!ConvertFloatValue(
@@ -1086,6 +1107,38 @@ static bool ParseRoot(
 					outError))
 			{
 				return false;
+			}
+		}
+		else if (key == "detailBlend")
+		{
+			std::string blendMode;
+			if (!ConvertString(
+					pValue,
+					"detailBlend",
+					64,
+					false,
+					blendMode,
+					outError))
+			{
+				return false;
+			}
+
+			if (blendMode == "replace")
+			{
+				outConfig.m_DetailBlend =
+					uint8_t(TerrainDetailBlend_t::Replace);
+			}
+			else if (blendMode == "multiply")
+			{
+				outConfig.m_DetailBlend =
+					uint8_t(TerrainDetailBlend_t::Multiply);
+			}
+			else
+			{
+				return FailValue(
+					outError,
+					"invalid detailBlend",
+					blendMode);
 			}
 		}
 		else if (key == "baseColorTileSize")
@@ -2545,6 +2598,7 @@ static uint64 ComputeRegionHash(
 	hash.AddByte(uint8(Log2(uint32(config.m_WeightsSize))));
 	hash.AddByte(uint8(Log2(uint32(config.m_BaseColorTileSize))));
 	hash.AddByte(uint8(config.m_Palette.size()));
+	hash.AddByte(config.m_DetailBlend);
 	hash.AddUint32(config.m_RegionsPerSide);
 	hash.AddUint32(regionX);
 	hash.AddUint32(regionZ);
@@ -2554,6 +2608,9 @@ static uint64 ComputeRegionHash(
 			config.m_Palette[i].m_GUID.m_Data,
 			sizeof(config.m_Palette[i].m_GUID.m_Data));
 		hash.AddFloat32(config.m_Palette[i].m_Tiling);
+		hash.AddBytes(
+			config.m_Palette[i].m_DetailNormalGUID.m_Data,
+			sizeof(config.m_Palette[i].m_DetailNormalGUID.m_Data));
 	}
 
 	if (config.m_HasBaseColor)
@@ -3185,11 +3242,14 @@ bool CTerrainGenerator::Generate(
 		uint8(Log2(uint32(build.m_Config.m_WeightsSize)));
 	world.m_BaseColorTileSizeLog2 =
 		uint8(Log2(uint32(build.m_Config.m_BaseColorTileSize)));
+	world.m_DetailBlend = build.m_Config.m_DetailBlend;
 	world.m_Palette.SetCount(int32(build.m_Config.m_Palette.size()));
 	for (size_t i = 0; i < build.m_Config.m_Palette.size(); i++)
 	{
 		world.m_Palette[int32(i)].m_GUID =
 			build.m_Config.m_Palette[i].m_GUID;
+		world.m_Palette[int32(i)].m_DetailNormalGUID =
+			build.m_Config.m_Palette[i].m_DetailNormalGUID;
 		world.m_Palette[int32(i)].m_Tiling =
 			build.m_Config.m_Palette[i].m_Tiling;
 	}
@@ -3307,16 +3367,25 @@ static int DumpWorld(const char* pPath, const CUtlVector<uint8>& bytes)
 	printf(
 		"base color tile size %u\n",
 		unsigned(uint32(1) << world.m_BaseColorTileSizeLog2));
+	printf(
+		"detail blend %s\n",
+		world.m_DetailBlend == uint8(TerrainDetailBlend_t::Multiply)
+			? "multiply"
+			: "replace");
 	printf("palette count %d\n", int(world.m_Palette.Count()));
 	for (int32 i = 0; i < world.m_Palette.Count(); i++)
 	{
 		char guidBuffer[33];
+		char detailNormalBuffer[33];
 		world.m_Palette[i].m_GUID.WriteHex(guidBuffer);
+		world.m_Palette[i].m_DetailNormalGUID.WriteHex(
+			detailNormalBuffer);
 		printf(
-			"palette %d %s tiling %g\n",
+			"palette %d %s tiling %g detailNormal %s\n",
 			int(i),
 			guidBuffer,
-			double(world.m_Palette[i].m_Tiling));
+			double(world.m_Palette[i].m_Tiling),
+			detailNormalBuffer);
 	}
 
 	printf("regions per side %u\n", unsigned(world.m_RegionsPerSide));

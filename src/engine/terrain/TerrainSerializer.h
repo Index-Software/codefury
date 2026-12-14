@@ -22,7 +22,8 @@ public:
 	static uint32 GetWorldPayloadOffset(
 		uint32 paletteCount,
 		uint32 regionsPerSide,
-		uint32 nodeCount);
+		uint32 nodeCount,
+		uint32 version);
 	static uint32 GetRegionPayloadOffset(uint32 nodeCount);
 	static bool Serialize(
 		const TerrainWorldData_t& data,

@@ -316,6 +316,8 @@ private:
 	CUtlVector<TerrainTextureRequest_t> m_TextureRequests;
 	CUtlVector<TerrainPaletteEntry_t> m_Palette;
 	CUtlVector<CTexture*> m_PaletteTextures;
+	CUtlVector<CTexture*> m_PaletteNormalTextures;
+	CRefList<CTexture> m_PaletteNormalRefs;
 	CUtlVector<int32> m_NodeWeightsSlots;
 	CUtlVector<int32> m_NodeBaseColorSlots;
 	CUtlVector<uint32> m_NodeWeightsLastUsed;
@@ -355,6 +357,7 @@ private:
 	bool m_LastShowLod;
 	bool m_HasWarnedLodRangeClamp;
 	TextureHandle m_hWhiteTexture;
+	TextureHandle m_hFlatNormalTexture;
 	BufferHandle m_hTerrainNodeBuffer;
 	UniformBlockLayoutHandle m_hTerrainNodeLayout;
 	uint32 m_MaterialLevels;
@@ -369,6 +372,7 @@ private:
 	uint32 m_BaseColorEvictions;
 	float32 m_DetailFadeStart;
 	float32 m_DetailFadeEnd;
+	uint8 m_DetailBlendMode;
 };
 
 class CTerrainNodeRenderable : public IRenderable

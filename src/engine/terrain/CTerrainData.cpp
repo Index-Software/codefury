@@ -17,6 +17,7 @@
 #include "renderer/material/MaterialCache.h"
 #include "renderer/model/Model.h"
 #include "renderer/shader/ShaderTypes.h"
+#include "renderer/texture/TextureCache.h"
 #include "renderer/texture/TextureData.h"
 #include "renderer/texture/TextureSerializer.h"
 #include "utils/AssetDatabase.h"
@@ -571,6 +572,7 @@ CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_LastShowLod(false),
 	m_HasWarnedLodRangeClamp(false),
 	m_hWhiteTexture(0),
+	m_hFlatNormalTexture(0),
 	m_hTerrainNodeBuffer(0),
 	m_hTerrainNodeLayout(0),
 	m_MaterialLevels(0),
@@ -584,7 +586,8 @@ CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_WeightsEvictions(0),
 	m_BaseColorEvictions(0),
 	m_DetailFadeStart(0.0f),
-	m_DetailFadeEnd(0.0f)
+	m_DetailFadeEnd(0.0f),
+	m_DetailBlendMode(uint8(TerrainDetailBlend_t::Replace))
 {
 	m_Layout = BuildTerrainLayout();
 }
@@ -1477,6 +1480,7 @@ bool CTerrainData::Load(const char* pPath)
 	m_BaseColorTextureSize =
 		uint32(1) << uint32(world.m_BaseColorTileSizeLog2);
 	m_Palette = world.m_Palette;
+	m_DetailBlendMode = world.m_DetailBlend;
 	const int32 weightsPoolValue = s_rTerrainWeightsPool.GetInt();
 	m_WeightsPoolSize = weightsPoolValue < 0
 		? 0
@@ -1502,7 +1506,8 @@ bool CTerrainData::Load(const char* pPath)
 	m_MetadataBytes += uint64(CTerrainSerializer::GetWorldPayloadOffset(
 		uint32(world.m_Palette.Count()),
 		world.m_RegionsPerSide,
-		uint32(world.m_NodeRecords.Count())));
+		uint32(world.m_NodeRecords.Count()),
+		world.m_Version));
 	for (uint32 regionZ = 0; regionZ < world.m_RegionsPerSide; regionZ++)
 	{
 		for (uint32 regionX = 0; regionX < world.m_RegionsPerSide; regionX++)
@@ -1694,7 +1699,8 @@ bool CTerrainData::Load(const char* pPath)
 	const uint32 worldPayloadStart = CTerrainSerializer::GetWorldPayloadOffset(
 		uint32(world.m_Palette.Count()),
 		world.m_RegionsPerSide,
-		uint32(world.m_NodeRecords.Count()));
+		uint32(world.m_NodeRecords.Count()),
+		world.m_Version);
 	if (!LoadPinnedNodes(world.m_Payload, worldPayloadStart))
 	{
 		ReleaseBuffers();
@@ -1841,6 +1847,20 @@ bool CTerrainData::CreateTexturePools()
 		return false;
 	}
 
+	static const uint8 flatNormalPixel[4] = { 128, 128, 255, 128 };
+	m_hFlatNormalTexture = m_pRenderer->CreateTexture2D(
+		1,
+		1,
+		TextureFormat_t::RGBA8,
+		flatNormalPixel,
+		false);
+	if (!m_hFlatNormalTexture)
+	{
+		Warning("[CTerrainData] Failed to create flat normal texture\n");
+
+		return false;
+	}
+
 	return CreateTerrainNodeBuffer();
 }
 
@@ -1927,6 +1947,8 @@ void CTerrainData::ResolvePaletteMaterials()
 {
 	m_PaletteMaterials.RemoveAll();
 	m_PaletteTextures.RemoveAll();
+	m_PaletteNormalTextures.RemoveAll();
+	m_PaletteNormalRefs.RemoveAll();
 	for (int32 i = 0; i < m_Palette.Count(); i++)
 	{
 		CTexture* pTexture = CF_NULL;
@@ -1973,6 +1995,50 @@ void CTerrainData::ResolvePaletteMaterials()
 			}
 		}
 
+		CTexture* pNormalTexture = CF_NULL;
+		if (m_Palette[i].m_DetailNormalGUID.IsValid())
+		{
+			const AssetEntry_t* pNormalEntry =
+				CAssetDatabase::FindByGUID(
+					m_Palette[i].m_DetailNormalGUID);
+			if (!pNormalEntry)
+			{
+				char guidBuffer[33];
+				m_Palette[i].m_DetailNormalGUID.WriteHex(guidBuffer);
+				Warning(
+					"[CTerrainData] Failed to resolve terrain palette "
+					"detail normal %s\n",
+					guidBuffer);
+			}
+			else if (pNormalEntry->m_Type != AssetType_t::Texture)
+			{
+				Warning(
+					"[CTerrainData] Failed to resolve terrain palette "
+					"detail normal %s\n",
+					pNormalEntry->m_Path.c_str());
+			}
+			else
+			{
+				CRef<CTexture> normalTexture =
+					CTextureCache::LoadFromFile(
+						m_pRenderer,
+						pNormalEntry->m_Path.c_str());
+				if (normalTexture.IsValid())
+				{
+					pNormalTexture = normalTexture.Get();
+					m_PaletteNormalRefs.Add(normalTexture.Get());
+				}
+				else
+				{
+					Warning(
+						"[CTerrainData] Failed to load terrain palette "
+						"detail normal %s\n",
+						pNormalEntry->m_Path.c_str());
+				}
+			}
+		}
+
+		m_PaletteNormalTextures.AddToTail(pNormalTexture);
 		m_PaletteTextures.AddToTail(pTexture);
 	}
 }
@@ -2958,6 +3024,9 @@ bool CTerrainData::CreateLevelMaterials()
 				material->SetFloat("MorphEnd", 0.0f);
 				material->SetFloat("DetailFadeStart", 0.0f);
 				material->SetFloat("DetailFadeEnd", 0.0f);
+				material->SetFloat(
+					"DetailBlend",
+					float32(m_DetailBlendMode));
 				material->SetVector(
 					"Color",
 					CVector4(0.5f, 0.5f, 0.5f, 1.0f));
@@ -3055,6 +3124,9 @@ void CTerrainData::RefreshLevelMaterials(
 			pMaterial->SetFloat("MorphEnd", morphEnd);
 			pMaterial->SetFloat("DetailFadeStart", detailFadeStart);
 			pMaterial->SetFloat("DetailFadeEnd", detailFadeEnd);
+			pMaterial->SetFloat(
+				"DetailBlend",
+				float32(m_DetailBlendMode));
 			m_NearMorphStarts[int32(level)] = morphStart;
 			m_NearMorphEnds[int32(level)] = morphEnd;
 		}
@@ -3114,6 +3186,12 @@ void CTerrainData::ReleaseBuffers()
 		m_hWhiteTexture = 0;
 	}
 
+	if (m_hFlatNormalTexture)
+	{
+		m_pRenderer->DestroyTexture(m_hFlatNormalTexture);
+		m_hFlatNormalTexture = 0;
+	}
+
 	if (m_hTerrainNodeBuffer)
 	{
 		m_pRenderer->DestroyBuffer(m_hTerrainNodeBuffer);
@@ -3128,6 +3206,8 @@ void CTerrainData::ReleaseBuffers()
 
 	m_PaletteMaterials.RemoveAll();
 	m_PaletteTextures.RemoveAll();
+	m_PaletteNormalTextures.RemoveAll();
+	m_PaletteNormalRefs.RemoveAll();
 }
 
 void CTerrainData::StopLoadQueue()
@@ -3375,6 +3455,35 @@ void CTerrainNodeRenderable::Draw(IRenderer& renderer) const
 			4,
 			ShaderStageFragment,
 			TextureWrapMode_t::ClampToEdge);
+
+		for (uint32 layerSlot = 0; layerSlot < 4; layerSlot++)
+		{
+			const uint8 paletteIndex = node.m_Record.m_Palette[layerSlot];
+			CTexture* pNormalTexture = CF_NULL;
+			if (paletteIndex != 0xFF &&
+				paletteIndex < m_pData->m_PaletteNormalTextures.Count())
+			{
+				pNormalTexture = m_pData->m_PaletteNormalTextures[
+					int32(paletteIndex)];
+			}
+
+			if (pNormalTexture && pNormalTexture->GetHandle() != 0)
+			{
+				renderer.SetTexture(
+					pNormalTexture->GetHandle(),
+					9 + layerSlot,
+					ShaderStageFragment,
+					TextureWrapMode_t::Repeat);
+			}
+			else if (m_pData->m_hFlatNormalTexture)
+			{
+				renderer.SetTexture(
+					m_pData->m_hFlatNormalTexture,
+					9 + layerSlot,
+					ShaderStageFragment,
+					TextureWrapMode_t::ClampToEdge);
+			}
+		}
 	}
 
 	TextureHandle hBaseColor = m_pData->m_hWhiteTexture;

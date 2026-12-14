@@ -25,7 +25,9 @@ static const uint32 s_RegionMagic =
 	(uint32('R') << 16) |
 	(uint32('R') << 24);
 static const int32 s_WorldFixedHeaderSize = 32;
+static const int32 s_WorldFixedHeaderSizeV2 = 33;
 static const int32 s_PaletteEntrySize = 20;
+static const int32 s_PaletteEntrySizeV2 = 36;
 static const int32 s_RegionHeaderSize = 28;
 static const int32 s_NodeRecordSize = 52;
 static const int32 s_HeightsSize =
@@ -55,10 +57,18 @@ static int32 Log2(uint32 value)
 static uint64 WorldHeaderSize(
 	uint32 paletteCount,
 	uint32 regionsPerSide,
-	uint32 nodeCount)
+	uint32 nodeCount,
+	uint32 version)
 {
-	return uint64(s_WorldFixedHeaderSize) +
-		uint64(paletteCount) * uint64(s_PaletteEntrySize) +
+	const int32 fixedSize = version >= 2
+		? s_WorldFixedHeaderSizeV2
+		: s_WorldFixedHeaderSize;
+	const int32 entrySize = version >= 2
+		? s_PaletteEntrySizeV2
+		: s_PaletteEntrySize;
+
+	return uint64(fixedSize) +
+		uint64(paletteCount) * uint64(entrySize) +
 		uint64(4) +
 		uint64(regionsPerSide) * uint64(regionsPerSide) +
 		uint64(4) +
@@ -206,7 +216,8 @@ static bool IsSortedAfter(
 
 static bool IsValidWorldData(
 	const TerrainWorldData_t& data,
-	uint32 fileSize)
+	uint32 fileSize,
+	uint32 version)
 {
 	if (!IsPowerOfTwo(data.m_NodesPerSide))
 	{
@@ -224,6 +235,7 @@ static bool IsValidWorldData(
 		(data.m_BaseColorMinLevel != 0xFF &&
 			uint32(data.m_BaseColorMinLevel) > rootLevel) ||
 		data.m_Palette.Count() > int32(s_TerrainMaxPalette) ||
+		data.m_DetailBlend > uint8(TerrainDetailBlend_t::Multiply) ||
 		!IsFinite(data.m_SampleSpacing) ||
 		!IsFinite(data.m_HeightMin) || !IsFinite(data.m_HeightMax) ||
 		data.m_SampleSpacing <= 0.0f ||
@@ -270,7 +282,8 @@ static bool IsValidWorldData(
 	const uint64 payloadStart64 = WorldHeaderSize(
 		uint32(data.m_Palette.Count()),
 		data.m_RegionsPerSide,
-		uint32(data.m_NodeRecords.Count()));
+		uint32(data.m_NodeRecords.Count()),
+		version);
 	if (payloadStart64 > uint64(fileSize))
 	{
 		return false;
@@ -532,8 +545,18 @@ static bool ParseWorld(
 	uint8 paletteCount = 0;
 	if (!reader.ReadBytes(&paletteCount, 1) ||
 		magic != s_WorldMagic ||
-		version != s_TerrainWorldVersion || flags != 0 ||
+		(version != 1 && version != s_TerrainWorldVersion) ||
+		flags != 0 ||
 		uint32(paletteCount) > s_TerrainMaxPalette)
+	{
+		return false;
+	}
+
+	outData.m_Version = version;
+	if (version >= 2 &&
+		(!reader.ReadBytes(&outData.m_DetailBlend, 1) ||
+			outData.m_DetailBlend >
+				uint8(TerrainDetailBlend_t::Multiply)))
 	{
 		return false;
 	}
@@ -543,7 +566,11 @@ static bool ParseWorld(
 	{
 		TerrainPaletteEntry_t& entry = outData.m_Palette[i];
 		if (!reader.ReadBytes(entry.m_GUID.m_Data, 16) ||
-			!reader.ReadFloat32(entry.m_Tiling))
+			!reader.ReadFloat32(entry.m_Tiling) ||
+			(version >= 2 &&
+				!reader.ReadBytes(
+					entry.m_DetailNormalGUID.m_Data,
+					16)))
 		{
 			return false;
 		}
@@ -612,7 +639,7 @@ static bool ParseWorld(
 		}
 	}
 
-	if (!IsValidWorldData(outData, uint32(bytes.Count())))
+	if (!IsValidWorldData(outData, uint32(bytes.Count()), version))
 	{
 		return false;
 	}
@@ -620,7 +647,8 @@ static bool ParseWorld(
 	const uint32 payloadStart = uint32(WorldHeaderSize(
 		paletteCount,
 		outData.m_RegionsPerSide,
-		nodeCount));
+		nodeCount,
+		version));
 	const int32 payloadSize = bytes.Count() - int32(payloadStart);
 	outData.m_Payload.SetCount(payloadSize);
 	if (payloadSize > 0 &&
@@ -705,12 +733,14 @@ static bool ParseRegion(
 uint32 CTerrainSerializer::GetWorldPayloadOffset(
 	uint32 paletteCount,
 	uint32 regionsPerSide,
-	uint32 nodeCount)
+	uint32 nodeCount,
+	uint32 version)
 {
 	return uint32(WorldHeaderSize(
 		paletteCount,
 		regionsPerSide,
-		nodeCount));
+		nodeCount,
+		version));
 }
 
 uint32 CTerrainSerializer::GetRegionPayloadOffset(uint32 nodeCount)
@@ -725,7 +755,8 @@ bool CTerrainSerializer::Serialize(
 	const uint64 fileSize64 = WorldHeaderSize(
 		uint32(data.m_Palette.Count()),
 		data.m_RegionsPerSide,
-		uint32(data.m_NodeRecords.Count())) +
+		uint32(data.m_NodeRecords.Count()),
+		uint32(s_TerrainWorldVersion)) +
 		uint64(data.m_Payload.Count());
 	if (fileSize64 > 0x7fffffff)
 	{
@@ -733,7 +764,7 @@ bool CTerrainSerializer::Serialize(
 	}
 
 	const uint32 fileSize = uint32(fileSize64);
-	if (!IsValidWorldData(data, fileSize))
+	if (!IsValidWorldData(data, fileSize, uint32(s_TerrainWorldVersion)))
 	{
 		return false;
 	}
@@ -759,11 +790,13 @@ bool CTerrainSerializer::Serialize(
 	writer.WriteBytes(&data.m_BaseColorTileSizeLog2, 1);
 	const uint8 paletteCount = uint8(data.m_Palette.Count());
 	writer.WriteBytes(&paletteCount, 1);
+	writer.WriteBytes(&data.m_DetailBlend, 1);
 	for (int32 i = 0; i < data.m_Palette.Count(); i++)
 	{
 		const TerrainPaletteEntry_t& entry = data.m_Palette[i];
 		writer.WriteBytes(entry.m_GUID.m_Data, 16);
 		writer.WriteFloat32(entry.m_Tiling);
+		writer.WriteBytes(entry.m_DetailNormalGUID.m_Data, 16);
 	}
 
 	writer.WriteUint32(data.m_RegionsPerSide);
