@@ -267,6 +267,9 @@ float32 CMaterial::GetFloat(const char* pName, float32 defaultValue) const
 
 void CMaterial::FlushProperties() const
 {
+	const bool hasMSAA = m_pRenderer &&
+		m_pRenderer->GetMSAASampleCount() > 1;
+
 	for (int32 i = m_Properties.FirstInorder();
 		m_Properties.IsValidIndex(i);
 		i = m_Properties.NextInorder(i))
@@ -277,11 +280,19 @@ void CMaterial::FlushProperties() const
 			continue;
 		}
 
+		CVector4 value = prop.m_Value;
+		if (!hasMSAA &&
+			m_Properties.Key(i) == CFixedString("AlphaCoverage") &&
+			value.m_X > 0.0f)
+		{
+			value.m_X = 0.0f;
+		}
+
 		if (prop.m_Type == MaterialProperty_t::Float)
 		{
 			m_pRenderer->UpdateBuffer(
 				prop.m_hBuffer,
-				&prop.m_Value.m_X,
+				&value.m_X,
 				sizeof(float32),
 				0);
 		}
@@ -289,7 +300,7 @@ void CMaterial::FlushProperties() const
 		{
 			m_pRenderer->UpdateBuffer(
 				prop.m_hBuffer,
-				&prop.m_Value,
+				&value,
 				sizeof(CVector4),
 				0);
 		}
