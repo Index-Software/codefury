@@ -90,7 +90,8 @@ FragmentOutput_t main(
 #ifdef CF_LIT_CUTOUT
     ,
     uniform float Cutoff,
-    uniform float CutoffFade
+    uniform float CutoffFade,
+    uniform float AlphaCoverage
 #endif // CF_LIT_CUTOUT
 #ifdef CF_TERRAIN
     ,
@@ -124,6 +125,7 @@ FragmentOutput_t main(
     float shadingSmoothness = smoothness;
     float shadingMetallic = Metallic;
     float occlusion = 1.0;
+    float coverageAlpha = 1.0;
 #ifdef CF_TERRAIN
 #ifdef CF_TERRAIN_NEAR
     float3 baseColor = tex2D(
@@ -231,7 +233,16 @@ FragmentOutput_t main(
             saturate(CutoffFade);
         cutoff *= 1.0 - fade;
     }
-    if (albedoSample.a < cutoff)
+    if (AlphaCoverage > 0.0)
+    {
+        float footprint = abs(ddx(albedoSample.a)) +
+            abs(ddy(albedoSample.a));
+        coverageAlpha = saturate(
+            (albedoSample.a - cutoff) *
+                (0.5 / max(footprint, 0.0001)) +
+            0.5);
+    }
+    else if (albedoSample.a < cutoff)
     {
         discard;
     }
@@ -289,7 +300,7 @@ FragmentOutput_t main(
 #endif // !LIT_PASS_BASE
     finalColor = Dither(finalColor, input.position.xy);
 
-    output.color = float4(finalColor, 1.0);
+    output.color = float4(finalColor, coverageAlpha);
 
     return output;
 }

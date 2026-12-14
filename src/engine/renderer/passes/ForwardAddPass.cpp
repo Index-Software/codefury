@@ -261,6 +261,9 @@ void CForwardAddPass::Render(
 			*context.m_pRenderer,
 			queueEntry.m_QueueID,
 			true);
+		context.m_pRenderer->SetAlphaToCoverageEnabled(
+			queueEntry.m_QueueID == RenderQueue_t::Cutoff &&
+			context.m_pRenderer->GetMSAASampleCount() > 1);
 
 		for (int32 j = 0; j < items.Count(); j++)
 		{
@@ -293,6 +296,7 @@ void CForwardAddPass::Render(
 	context.m_pRenderer->SetViewport(originalViewport);
 	context.m_pRenderer->SetDepthBounds(false);
 	context.m_pRenderer->SetSRGBWrite(false);
+	context.m_pRenderer->SetAlphaToCoverageEnabled(false);
 
 	BlendState_t restoreBlendState = BlendState_t();
 	restoreBlendState.m_IsEnabled = false;

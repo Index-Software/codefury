@@ -66,6 +66,7 @@ private:
 	UniformBlockLayoutHandle m_hTranslucencyDefaultLayout;
 	UniformBlockLayoutHandle m_hCutoffFadeDefaultLayout;
 	UniformBlockLayoutHandle m_hSpecularDefaultLayout;
+	UniformBlockLayoutHandle m_hAlphaCoverageDefaultLayout;
 	BufferHandle m_hMaterialDefaultBuffer;
 };
 

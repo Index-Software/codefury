@@ -109,6 +109,9 @@ void CForwardBasePass::Render(
 		CUtlVector<const RenderItem_t*> transparentItems;
 		int32 queueID = queueEntry.m_QueueID;
 		::SetDepthStencilForQueue(*context.m_pRenderer, queueID);
+		context.m_pRenderer->SetAlphaToCoverageEnabled(
+			queueID == RenderQueue_t::Cutoff &&
+			context.m_pRenderer->GetMSAASampleCount() > 1);
 
 		for (int32 j = 0; j < items.Count(); j++)
 		{
@@ -129,4 +132,6 @@ void CForwardBasePass::Render(
 		RenderItems(opaqueItems, context, pManager, false, hShadowMapTexture);
 		RenderItems(transparentItems, context, pManager, true, hShadowMapTexture);
 	}
+
+	context.m_pRenderer->SetAlphaToCoverageEnabled(false);
 }

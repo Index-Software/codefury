@@ -245,6 +245,7 @@ void CRenderQueueManager::Render(
 
 	renderer.SetMSAASampleCount(
 		msaaSampleCount > 0 ? uint32(msaaSampleCount) : 0);
+	renderer.SetAlphaToCoverageEnabled(false);
 
 	const int32 lightCount = m_LightContext.m_Count;
 	int32 pointLightCount = 0;

@@ -253,6 +253,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float CutoffFade;
 };
+[vk::binding(25, 0)] cbuffer AlphaCoverageParams
+{
+    float AlphaCoverage;
+};
 #endif // CF_LIT_CUTOUT
 #ifdef CF_LIT_TEXTURED
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
@@ -298,6 +302,7 @@ float4 fragMain(
     float shadingSmoothness = smoothness;
     float shadingMetallic = Metallic;
     float occlusion = 1.0;
+    float coverageAlpha = 1.0;
 #ifdef CF_TERRAIN
 #ifdef CF_TERRAIN_NEAR
     float3 baseColor = TerrainBaseColorMap.Sample(
@@ -399,7 +404,16 @@ float4 fragMain(
             saturate(CutoffFade);
         cutoff *= 1.0 - fade;
     }
-    if (albedoSample.a < cutoff)
+    if (AlphaCoverage > 0.0)
+    {
+        float footprint = abs(ddx(albedoSample.a)) +
+            abs(ddy(albedoSample.a));
+        coverageAlpha = saturate(
+            (albedoSample.a - cutoff) *
+                (0.5 / max(footprint, 0.0001)) +
+            0.5);
+    }
+    else if (albedoSample.a < cutoff)
     {
         discard;
     }
@@ -457,5 +471,5 @@ float4 fragMain(
     finalColor *= 1.0 - ComputeFogFactor(input.worldPos);
 #endif // LIT_PASS_BASE
 
-    return float4(finalColor, 1.0);
+    return float4(finalColor, coverageAlpha);
 }
