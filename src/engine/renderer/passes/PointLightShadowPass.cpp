@@ -38,6 +38,8 @@ static bool IsShadowCasterQueue(int32 queueID)
 
 CPointLightShadowPass::CPointLightShadowPass() :
 	m_LightPos(0.0, 0.0, 0.0),
+	m_CutoffFadeOffset(0.0, 0.0, 0.0),
+	m_HasCutoffFadeCasters(false),
 	m_hRenderTarget(0),
 	m_RedrawFrames(0),
 	m_IsCached(false)
@@ -70,7 +72,10 @@ void CPointLightShadowPass::Render(
 		m_IsCached = false;
 	}
 
-	if (!isEnabled || UpdateCache(context, lightPos))
+	const CVector3d cameraPos = pManager->GetRenderOrigin();
+	const CVector3d fadeOffsetPos = lightPos - cameraPos;
+
+	if (!isEnabled || UpdateCache(context, lightPos, fadeOffsetPos))
 	{
 		m_RedrawFrames = s_ShadowCacheRedrawFrames;
 	}
@@ -96,8 +101,6 @@ void CPointLightShadowPass::Render(
 		0);
 #endif // CF_POINT_SHADOW_ATLAS
 
-	const CVector3d cameraPos = pManager->GetRenderOrigin();
-	const CVector3d fadeOffsetPos = lightPos - cameraPos;
 	const CVector4 castFadeOffset(
 		float32(fadeOffsetPos.m_X),
 		float32(fadeOffsetPos.m_Y),
@@ -244,7 +247,8 @@ void CPointLightShadowPass::Render(
 
 bool CPointLightShadowPass::UpdateCache(
 	const RenderPassContext_t& context,
-	const CVector3d& lightPos)
+	const CVector3d& lightPos,
+	const CVector3d& fadeOffset)
 {
 	bool hasChanged = !m_IsCached ||
 		m_hRenderTarget != context.m_pShadowResources->GetPointRenderTarget() ||
@@ -254,6 +258,7 @@ bool CPointLightShadowPass::UpdateCache(
 	m_hRenderTarget = context.m_pShadowResources->GetPointRenderTarget();
 	m_LightPos = lightPos;
 
+	bool hasCutoffFadeCasters = false;
 	int32 casterCount = 0;
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
@@ -313,6 +318,10 @@ bool CPointLightShadowPass::UpdateCache(
 			const float32 cutoffFade = pMaterial
 				? pMaterial->GetFloat("CutoffFade", 0.0f)
 				: 0.0f;
+			if (cutoffFade != 0.0f)
+			{
+				hasCutoffFadeCasters = true;
+			}
 			const CullMode_t::Enum cullMode = pMaterial
 				? pMaterial->GetCullMode()
 				: CullMode_t::Back;
@@ -349,6 +358,15 @@ bool CPointLightShadowPass::UpdateCache(
 		m_Casters.SetCount(casterCount);
 		hasChanged = true;
 	}
+
+	if ((m_HasCutoffFadeCasters || hasCutoffFadeCasters) &&
+		m_CutoffFadeOffset != fadeOffset)
+	{
+		hasChanged = true;
+	}
+
+	m_HasCutoffFadeCasters = hasCutoffFadeCasters;
+	m_CutoffFadeOffset = fadeOffset;
 
 	return hasChanged;
 }

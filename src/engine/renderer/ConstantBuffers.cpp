@@ -193,7 +193,7 @@ void CConstantBuffers::UpdateScene(
 	sceneData.m_ShadowBiasParams = CVector4(
 		baseBias,
 		shadowBias,
-		shadowStrength,
+		CMaths::Clamp(shadowStrength, 0.0f, 1.0f),
 		s_rShadowCascadeDebug.GetBool() ? 1.0f : 0.0f);
 
 	float32 time = float32(CTime::GetTime());
@@ -317,7 +317,8 @@ void CConstantBuffers::UpdateLighting(
 		{
 			lightingData.m_LightShadowData[i] = CVector4(
 				lights.m_Lights[i].m_ShadowBias,
-				lights.m_Lights[i].m_ShadowStrength,
+				CMaths::Clamp(
+					lights.m_Lights[i].m_ShadowStrength, 0.0f, 1.0f),
 				0.0f,
 				0.0f);
 		}

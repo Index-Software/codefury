@@ -53,10 +53,13 @@ private:
 
 	bool UpdateCache(
 		const RenderPassContext_t& context,
-		const CVector3d& lightPos);
+		const CVector3d& lightPos,
+		const CVector3d& fadeOffset);
 
 	CUtlVector<ShadowCaster_t> m_Casters;
 	CVector3d m_LightPos;
+	CVector3d m_CutoffFadeOffset;
+	bool m_HasCutoffFadeCasters;
 	RenderTargetHandle m_hRenderTarget;
 	int32 m_RedrawFrames;
 	bool m_IsCached;
