@@ -593,7 +593,7 @@ static void WrenBindForward_CModel_getLoadState_0param(WrenVM* pVM)
 static void WrenBindForward_CModel_setBounds_2param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->SetBounds(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
+	static_cast<CModel*>(HandleToPtr(GetForeign(pVM, 0)))->SetBounds(CWrenBindArg<CVector3>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
 }
 
 static void WrenBindForward_CMesh_init_new_1param(WrenVM* pVM)
@@ -647,6 +647,11 @@ static void WrenBindForward_CTransform_getWorldMatrix_0param(WrenVM* pVM)
 	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldMatrix());
 }
 
+static void WrenBindForward_CTransform_getRelativeWorldMatrix_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetRelativeWorldMatrix(CWrenBindArg<CVector3d>::Get(pVM, 1)));
+}
+
 static void WrenBindForward_CTransform_getWorldPosition_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldPosition());
@@ -675,7 +680,7 @@ static void WrenBindForward_CTransform_getPosition_0param(WrenVM* pVM)
 static void WrenBindForward_CTransform_setPosition_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(CWrenBindArg<CVector3d>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CTransform_getRotation_0param(WrenVM* pVM)
@@ -686,7 +691,7 @@ static void WrenBindForward_CTransform_getRotation_0param(WrenVM* pVM)
 static void WrenBindForward_CTransform_setRotation_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetRotation(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetRotation(CWrenBindArg<CVector3>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CTransform_getScale_0param(WrenVM* pVM)
@@ -697,13 +702,13 @@ static void WrenBindForward_CTransform_getScale_0param(WrenVM* pVM)
 static void WrenBindForward_CTransform_setScale_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetScale(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->SetScale(CWrenBindArg<CVector3>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CTransform_lookAt_2param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->LookAt(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
+	static_cast<CTransform*>(HandleToPtr(GetForeign(pVM, 0)))->LookAt(CWrenBindArg<CVector3d>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
 }
 
 static void WrenBindForward_CSkybox_init_new_0param(WrenVM* pVM)
@@ -726,7 +731,7 @@ static void WrenBindForward_CSkybox_setMaterial_1param(WrenVM* pVM)
 static void WrenBindForward_CSkybox_setPosition_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(CWrenBindArg<CVector3d>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CSkybox_getMesh_0param(WrenVM* pVM)
@@ -1123,13 +1128,13 @@ static void WrenBindForward_CFreeCamera_setFromTransform_1param(WrenVM* pVM)
 static void WrenBindForward_CFreeCamera_setPosition_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetPosition(CWrenBindArg<CVector3d>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CFreeCamera_setRotation_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetRotation(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CFreeCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetRotation(CWrenBindArg<CVector3>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CFreeCamera_setSpeed_1param(WrenVM* pVM)
@@ -1260,7 +1265,7 @@ static void WrenBindForward_CEntityRegistry_createEntity_1param(WrenVM* pVM)
 
 static void WrenBindForward_CEntityRegistry_createEntity_4param(WrenVM* pVM)
 {
-	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1), ( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 4)))))));
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1), CWrenBindArg<CVector3d>::Get(pVM, 2), CWrenBindArg<CVector3>::Get(pVM, 3), CWrenBindArg<CVector3>::Get(pVM, 4)));
 }
 
 static void WrenBindForward_CEntityRegistry_findEntities_1param(WrenVM* pVM)
@@ -1348,7 +1353,7 @@ static void WrenBindForward_CLight_getColor_0param(WrenVM* pVM)
 static void WrenBindForward_CLight_setDirection_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->SetDirection(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->SetDirection(CWrenBindArg<CVector3>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CLight_getDirection_0param(WrenVM* pVM)
@@ -1521,7 +1526,7 @@ static void WrenBindForward_CScatter_setMaterial_2param(WrenVM* pVM)
 static void WrenBindForward_CScatter_addInstance_3param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->AddInstance(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)));
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->AddInstance(CWrenBindArg<CVector3>::Get(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)));
 }
 
 static void WrenBindForward_CScatter_clearInstances_0param(WrenVM* pVM)
@@ -1555,7 +1560,7 @@ static void WrenBindForward_CScatter_getDensity_0param(WrenVM* pVM)
 static void WrenBindForward_CScatter_setSize_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetSize(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetSize(CWrenBindArg<CVector3>::Get(pVM, 1));
 }
 
 static void WrenBindForward_CScatter_getSize_0param(WrenVM* pVM)
@@ -1919,42 +1924,42 @@ static void WrenBindForward_CVector3_lengthXY_0param(WrenVM* pVM)
 
 static void WrenBindForward_CVector3_distance_1param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->Distance(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->Distance(CWrenBindArg<CVector3>::Get(pVM, 1))));
 }
 
 static void WrenBindForward_CVector3_distanceSq_1param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->DistanceSq(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->DistanceSq(CWrenBindArg<CVector3>::Get(pVM, 1))));
 }
 
 static void WrenBindForward_CVector3_dot_1param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->Dot(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->Dot(CWrenBindArg<CVector3>::Get(pVM, 1))));
 }
 
 static void WrenBindForward_CVector3_cross_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->Cross(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->Cross(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3_add_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator+(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator+(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3_subtract_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator-(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator-(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3_multiply_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator*(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator*(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3_divide_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator/(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator/(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3_multiplyScalar_1param(WrenVM* pVM)
@@ -1969,12 +1974,12 @@ static void WrenBindForward_CVector3_divideScalar_1param(WrenVM* pVM)
 
 static void WrenBindForward_CVector3_equals_1param(WrenVM* pVM)
 {
-	wrenSetSlotBool(pVM, 0, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator==(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotBool(pVM, 0, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator==(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3_notEquals_1param(WrenVM* pVM)
 {
-	wrenSetSlotBool(pVM, 0, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator!=(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotBool(pVM, 0, static_cast<CVector3*>(HandleToPtr(GetForeign(pVM, 0)))->operator!=(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_init_new_3param(WrenVM* pVM)
@@ -2011,27 +2016,27 @@ static void WrenBindForward_CVector3d_lengthSq_0param(WrenVM* pVM)
 
 static void WrenBindForward_CVector3d_distance_1param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Distance(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Distance(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_distanceSq_1param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->DistanceSq(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->DistanceSq(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_dot_1param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Dot(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->Dot(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_add_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator+(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator+(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_subtract_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator-(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3d>::Set(pVM, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator-(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_multiplyScalar_1param(WrenVM* pVM)
@@ -2046,12 +2051,12 @@ static void WrenBindForward_CVector3d_divideScalar_1param(WrenVM* pVM)
 
 static void WrenBindForward_CVector3d_equals_1param(WrenVM* pVM)
 {
-	wrenSetSlotBool(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator==(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotBool(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator==(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_notEquals_1param(WrenVM* pVM)
 {
-	wrenSetSlotBool(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator!=(( *static_cast<CVector3d*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	wrenSetSlotBool(pVM, 0, static_cast<CVector3d*>(HandleToPtr(GetForeign(pVM, 0)))->operator!=(CWrenBindArg<CVector3d>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CVector3d_toVector3_0param(WrenVM* pVM)
@@ -2093,7 +2098,7 @@ static void WrenBindForward_CMatrix4_notEquals_1param(WrenVM* pVM)
 
 static void WrenBindForward_CMatrix4_toTransformMatrix_2param(WrenVM* pVM)
 {
-	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CMatrix4*>(HandleToPtr(GetForeign(pVM, 0)))->ToTransformMatrix(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2)))))));
+	CWrenBindArg<CMatrix4>::Set(pVM, static_cast<CMatrix4*>(HandleToPtr(GetForeign(pVM, 0)))->ToTransformMatrix(CWrenBindArg<CVector3>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2)));
 }
 
 static void WrenBindForward_CMaths_Pi_0param(WrenVM* pVM)
@@ -2168,17 +2173,17 @@ static void WrenBindForward_CMaths_clamp_3param(WrenVM* pVM)
 
 static void WrenBindForward_CMaths_normalise_1param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, CMaths::Normalise(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))))));
+	CWrenBindArg<CVector3>::Set(pVM, CMaths::Normalise(CWrenBindArg<CVector3>::Get(pVM, 1)));
 }
 
 static void WrenBindForward_CMaths_cross_2param(WrenVM* pVM)
 {
-	CWrenBindArg<CVector3>::Set(pVM, CMaths::Cross(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2)))))));
+	CWrenBindArg<CVector3>::Set(pVM, CMaths::Cross(CWrenBindArg<CVector3>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2)));
 }
 
 static void WrenBindForward_CMaths_dot_2param(WrenVM* pVM)
 {
-	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CMaths::Dot(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CMaths::Dot(CWrenBindArg<CVector3>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2))));
 }
 
 static void WrenBindForward_CMaths_perspective_4param(WrenVM* pVM)
@@ -2193,22 +2198,22 @@ static void WrenBindForward_CMaths_orthographic_6param(WrenVM* pVM)
 
 static void WrenBindForward_CMaths_lookAt_3param(WrenVM* pVM)
 {
-	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::LookAt(( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3)))))));
+	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::LookAt(CWrenBindArg<CVector3>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2), CWrenBindArg<CVector3>::Get(pVM, 3)));
 }
 
 static void WrenBindForward_CMaths_translate_2param(WrenVM* pVM)
 {
-	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Translate(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2)))))));
+	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Translate(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), CWrenBindArg<CVector3>::Get(pVM, 2)));
 }
 
 static void WrenBindForward_CMaths_rotate_3param(WrenVM* pVM)
 {
-	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Rotate(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 3)))))));
+	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Rotate(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), CWrenBindArg<CVector3>::Get(pVM, 3)));
 }
 
 static void WrenBindForward_CMaths_scale_2param(WrenVM* pVM)
 {
-	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Scale(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), ( *static_cast<CVector3*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2)))))));
+	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Scale(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), CWrenBindArg<CVector3>::Get(pVM, 2)));
 }
 
 static void WrenBindForward_IRenderer_beginFrame_0param(WrenVM* pVM)
@@ -2597,6 +2602,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTransform", "init new()", WrenBindForward_CTransform_init_new_0param, false),
 	BIND("CTransform", "getMatrix", WrenBindForward_CTransform_getMatrix_0param, false),
 	BIND("CTransform", "getWorldMatrix", WrenBindForward_CTransform_getWorldMatrix_0param, false),
+	BIND("CTransform", "getRelativeWorldMatrix(_)", WrenBindForward_CTransform_getRelativeWorldMatrix_1param, false),
 	BIND("CTransform", "getWorldPosition", WrenBindForward_CTransform_getWorldPosition_0param, false),
 	BIND("CTransform", "getForward", WrenBindForward_CTransform_getForward_0param, false),
 	BIND("CTransform", "getUp", WrenBindForward_CTransform_getUp_0param, false),

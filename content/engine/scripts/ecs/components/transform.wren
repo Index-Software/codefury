@@ -5,6 +5,8 @@ foreign class CTransform {
 
   foreign getWorldMatrix
 
+  foreign getRelativeWorldMatrix(origin)
+
   foreign getWorldPosition
 
   foreign getForward

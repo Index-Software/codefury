@@ -19,6 +19,7 @@ extern "C" {
 }
 #endif // __cplusplus
 #include "platform.h"
+#include "dbg.h"
 #include "wrenbind/include/Runtime.h"
 #include "wrenbind/include/Arg.h"
 #include "wrenbind/include/Alloc.h"
@@ -113,11 +114,32 @@ struct CWrenBindArg<CVector3>
 {
 	static CVector3 Get(WrenVM* pVM, int32 slot)
 	{
-		void* pData = wrenGetSlotForeign(pVM, slot);
-		if (pData)
+		if (wrenGetSlotType(pVM, slot) == WREN_TYPE_FOREIGN)
 		{
-			Handle_t h = *static_cast<Handle_t*>(pData);
-			if (h) return *static_cast<CVector3*>(HandleToPtr(h));
+			void* pData = wrenGetSlotForeign(pVM, slot);
+			if (pData)
+			{
+				Handle_t h = *static_cast<Handle_t*>(pData);
+				if (h)
+				{
+					void* pObject = HandleToPtr(h);
+					if (WrenBindIsVector3Foreign(pObject))
+					{
+						return *static_cast<CVector3*>(pObject);
+					}
+
+					if (WrenBindIsVector3dForeign(pObject))
+					{
+						return static_cast<CVector3d*>(pObject)->ToVector3();
+					}
+
+					Error("[WrenBind] CVector3 argument is not a CVector3 or CVector3d foreign\n");
+
+					return CVector3();
+				}
+			}
+
+			return CVector3();
 		}
 
 		return CVector3(
@@ -159,11 +181,32 @@ struct CWrenBindArg<CVector3d>
 {
 	static CVector3d Get(WrenVM* pVM, int32 slot)
 	{
-		void* pData = wrenGetSlotForeign(pVM, slot);
-		if (pData)
+		if (wrenGetSlotType(pVM, slot) == WREN_TYPE_FOREIGN)
 		{
-			Handle_t h = *static_cast<Handle_t*>(pData);
-			if (h) return *static_cast<CVector3d*>(HandleToPtr(h));
+			void* pData = wrenGetSlotForeign(pVM, slot);
+			if (pData)
+			{
+				Handle_t h = *static_cast<Handle_t*>(pData);
+				if (h)
+				{
+					void* pObject = HandleToPtr(h);
+					if (WrenBindIsVector3dForeign(pObject))
+					{
+						return *static_cast<CVector3d*>(pObject);
+					}
+
+					if (WrenBindIsVector3Foreign(pObject))
+					{
+						return CVector3d(*static_cast<CVector3*>(pObject));
+					}
+
+					Error("[WrenBind] CVector3d argument is not a CVector3 or CVector3d foreign\n");
+
+					return CVector3d();
+				}
+			}
+
+			return CVector3d();
 		}
 
 		return CVector3d(

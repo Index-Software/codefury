@@ -94,6 +94,7 @@ public:
 	}
 
 	CMatrix4 GetRelativeWorldMatrix(const CVector3d& origin) const
+		WREN_BIND("getRelativeWorldMatrix(_)")
 	{
 		CMatrix4 matrix = GetWorldMatrix();
 		const CVector3d relative = GetWorldPosition() - origin;
