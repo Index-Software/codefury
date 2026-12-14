@@ -139,7 +139,7 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float CutoffFade;
 };
-[vk::binding(25, 0)] cbuffer CutoffFadeOffsetParams
+[vk::binding(27, 0)] cbuffer CutoffFadeOffsetParams
 {
     float4 CutoffFadeOffset;
 };

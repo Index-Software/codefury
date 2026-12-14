@@ -46,7 +46,7 @@
 {
     float DetailFadeEnd;
 };
-[vk::binding(25, 0)] cbuffer DetailBlendParams
+[vk::binding(26, 0)] cbuffer DetailBlendParams
 {
     float DetailBlend;
 };
