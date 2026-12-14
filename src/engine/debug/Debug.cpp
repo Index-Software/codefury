@@ -102,14 +102,19 @@ void CDebug::Render()
 
 	m_pGUI->BeginDraw();
 
+	const float32 scale = m_pGUI->GetScale();
+	const float32 invScale = scale > 0.0f ? 1.0f / scale : 1.0f;
+	const float32 fontSize = m_pGUI->GetFontSize();
+	m_pGUI->SetFontSize(m_pGUI->GetBaseFontSize() * invScale);
 	m_pGUI->SetDrawColor(CColor::White);
 	m_pGUI->DrawTextAnchoredOutline(
 		buf,
 		Anchor_t::TopLeft,
-		12.0f,
-		12.0f,
+		12.0f * invScale,
+		12.0f * invScale,
 		CColor::Black,
-		0.03f);
+		0.03f * invScale);
+	m_pGUI->SetFontSize(fontSize);
 
 	m_pGUI->EndDraw();
 }

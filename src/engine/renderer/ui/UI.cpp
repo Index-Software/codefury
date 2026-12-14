@@ -246,6 +246,11 @@ float32 CUI::GetFontSize() const
 	return m_pTextRenderer ? m_pTextRenderer->GetFontSize() : 0.0f;
 }
 
+float32 CUI::GetBaseFontSize() const
+{
+	return s_rFontSize.GetFloat();
+}
+
 void CUI::SetTextSoftness(float32 softness)
 {
 	if (m_pTextRenderer)

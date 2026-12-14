@@ -110,6 +110,11 @@ public:
 	void SetFontSize(
 		float32 size) WREN_BIND_SINGLETON("setFontSize(_)", s_pGUI);
 	float32 GetFontSize() const WREN_BIND_SINGLETON("getFontSize()", s_pGUI);
+	float32 GetBaseFontSize() const;
+	float32 GetScale() const
+	{
+		return m_Scale;
+	}
 
 	void SetTextSoftness(
 		float32 softness) WREN_BIND_SINGLETON("setSoftness(_)", s_pGUI);
