@@ -54,6 +54,14 @@ foreign class CLight {
 
   foreign getShadowBias
 
+  foreign setShadowCascadeCount(count)
+
+  foreign getShadowCascadeCount
+
+  foreign setShadowCascadeSplits(splits)
+
+  foreign getShadowCascadeSplits
+
   foreign setType(type)
 
   foreign getType

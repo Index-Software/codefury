@@ -664,6 +664,8 @@ void CScene::Update(
 		light.m_ShadowResolution = pLight->m_ShadowResolution;
 		light.m_ShadowStrength = pLight->m_ShadowStrength;
 		light.m_ShadowBias = pLight->m_ShadowBias;
+		light.m_ShadowCascadeCount = pLight->m_ShadowCascadeCount;
+		light.m_ShadowCascadeSplits = pLight->m_ShadowCascadeSplits;
 		light.m_Type = pLight->m_Type;
 	}
 

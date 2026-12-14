@@ -13,6 +13,7 @@
 
 #include "renderer/Renderer.h"
 #include "utils/RefCounted.h"
+#include "utils/UtlVector.h"
 
 class CMaterial;
 
@@ -29,6 +30,19 @@ public:
 	static int32 GetCascadeCount();
 	static float32 GetCascadeSplit();
 	static float32 GetCascadeBlend();
+	static int32 GetMaxCascadeCount();
+	static int32 ResolveCascadeCount(
+		int32 perLightCount,
+		int32 globalCount,
+		int32 maxCount);
+	static int32 GetEffectiveCascadeCount(int32 perLightCount);
+	static bool TryResolveCascadeSplits(
+		const CUtlVector<float32>& fractions,
+		int32 cascadeCount,
+		float32 nearDepth,
+		float32 totalFar,
+		float32 splitLambda,
+		float32 outSplits[5]);
 
 	bool HasMainShadow() const
 	{

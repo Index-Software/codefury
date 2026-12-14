@@ -54,6 +54,12 @@ void CLight::RegisterSchema()
 			&CLight::m_ShadowResolution),
 		SceneComponentProperty_t("shadowStrength", &CLight::m_ShadowStrength),
 		SceneComponentProperty_t("shadowBias", &CLight::m_ShadowBias),
+		SceneComponentProperty_t(
+			"shadowCascadeCount",
+			&CLight::m_ShadowCascadeCount),
+		SceneComponentProperty_t(
+			"shadowCascadeSplits",
+			&CLight::m_ShadowCascadeSplits),
 		SceneComponentProperty_t("type", &CLight::m_Type),
 	};
 	CSceneComponentRegistry::Register<CLight>("Light", properties);

@@ -58,6 +58,8 @@ struct Light_t
 	float32 m_ShadowResolution;
 	float32 m_ShadowStrength;
 	float32 m_ShadowBias;
+	int32 m_ShadowCascadeCount;
+	CUtlVector<float32> m_ShadowCascadeSplits;
 	int32 m_Type;
 
 	Light_t() :
@@ -75,6 +77,7 @@ struct Light_t
 		m_ShadowResolution(4096.0f),
 		m_ShadowStrength(1.0f),
 		m_ShadowBias(0.001f),
+		m_ShadowCascadeCount(0),
 		m_Type(0)
 	{
 	}

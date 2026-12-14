@@ -14,6 +14,7 @@
 #include "ecs/EntityComponent.h"
 #include "mathsfury/Vector3.h"
 #include "utils/Color.h"
+#include "utils/UtlVector.h"
 #include "WrenBind.h"
 
 struct LightType_t
@@ -41,6 +42,7 @@ public:
 		m_ShadowResolution(4096.0f),
 		m_ShadowStrength(1.0f),
 		m_ShadowBias(0.001f),
+		m_ShadowCascadeCount(0),
 		m_Type(LightType_t::Point)
 	{
 	}
@@ -68,6 +70,8 @@ public:
 	float32 m_ShadowResolution;
 	float32 m_ShadowStrength;
 	float32 m_ShadowBias;
+	int32 m_ShadowCascadeCount;
+	CUtlVector<float32> m_ShadowCascadeSplits;
 	LightType_t::Enum m_Type;
 
 	void SetColor(const CColor& v) WREN_BIND("setColor(_)")
@@ -188,6 +192,28 @@ public:
 	float32 GetShadowBias() const WREN_BIND("getShadowBias")
 	{
 		return m_ShadowBias;
+	}
+
+	void SetShadowCascadeCount(int32 v) WREN_BIND("setShadowCascadeCount(_)")
+	{
+		m_ShadowCascadeCount = v;
+	}
+
+	int32 GetShadowCascadeCount() const WREN_BIND("getShadowCascadeCount")
+	{
+		return m_ShadowCascadeCount;
+	}
+
+	void SetShadowCascadeSplits(CUtlVector<float32> v)
+		WREN_BIND("setShadowCascadeSplits(_)")
+	{
+		m_ShadowCascadeSplits = v;
+	}
+
+	const CUtlVector<float32>& GetShadowCascadeSplits() const
+		WREN_BIND("getShadowCascadeSplits")
+	{
+		return m_ShadowCascadeSplits;
 	}
 
 	void SetType(LightType_t::Enum v) WREN_BIND("setType(_)")

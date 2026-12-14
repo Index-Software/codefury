@@ -117,6 +117,7 @@ static void BuildCascadeMatrices(
 	uint32 tileSize,
 	float32 splitLambda,
 	float32 blend,
+	const CUtlVector<float32>& cascadeSplits,
 	const CVector3d& renderOrigin,
 	CMatrix4 outMatrices[4],
 	ShadowCascade_t& outCascades)
@@ -127,24 +128,33 @@ static void BuildCascadeMatrices(
 		nearDepth + s_MinShadowDepthRange);
 
 	float32 splits[5];
-	splits[0] = nearDepth;
-	splits[cascadeCount] = totalFar;
-	for (int32 i = 1; i < cascadeCount; i++)
+	if (!CShadowResources::TryResolveCascadeSplits(
+		cascadeSplits,
+		cascadeCount,
+		nearDepth,
+		totalFar,
+		splitLambda,
+		splits))
 	{
-		const float32 fraction = float32(i) / float32(cascadeCount);
-		const float32 uniformSplit =
-			nearDepth + (totalFar - nearDepth) * fraction;
-		float32 logSplit = uniformSplit;
-		if (nearDepth > 0.0f && totalFar > 0.0f)
+		splits[0] = nearDepth;
+		splits[cascadeCount] = totalFar;
+		for (int32 i = 1; i < cascadeCount; i++)
 		{
-			logSplit = nearDepth * powf(totalFar / nearDepth, fraction);
-		}
+			const float32 fraction = float32(i) / float32(cascadeCount);
+			const float32 uniformSplit =
+				nearDepth + (totalFar - nearDepth) * fraction;
+			float32 logSplit = uniformSplit;
+			if (nearDepth > 0.0f && totalFar > 0.0f)
+			{
+				logSplit = nearDepth * powf(totalFar / nearDepth, fraction);
+			}
 
-		float32 split = splitLambda * logSplit +
-			(1.0f - splitLambda) * uniformSplit;
-		split = CMaths::Max(split, splits[i - 1] + s_MinShadowDepthRange);
-		split = CMaths::Min(split, totalFar);
-		splits[i] = split;
+			float32 split = splitLambda * logSplit +
+				(1.0f - splitLambda) * uniformSplit;
+			split = CMaths::Max(split, splits[i - 1] + s_MinShadowDepthRange);
+			split = CMaths::Min(split, totalFar);
+			splits[i] = split;
+		}
 	}
 
 	const CVector3 direction = CMaths::Normalise(dirLight.m_Direction);
@@ -306,7 +316,8 @@ void CMainLightShadowPass::Render(
 			context.m_pRenderer->GetViewport();
 		const uint32 atlasSize =
 			context.m_pShadowResources->GetMainSize();
-		int32 cascadeCount = CShadowResources::GetCascadeCount();
+		int32 cascadeCount = CShadowResources::GetEffectiveCascadeCount(
+			dirLight.m_ShadowCascadeCount);
 		if (dirLight.m_ShadowOrthoSize > 0.0f || !context.m_pCamera)
 		{
 			cascadeCount = 1;
@@ -326,6 +337,7 @@ void CMainLightShadowPass::Render(
 				tileSize,
 				CShadowResources::GetCascadeSplit(),
 				CShadowResources::GetCascadeBlend(),
+				dirLight.m_ShadowCascadeSplits,
 				pManager->GetRenderOrigin(),
 				cascadeMatrices,
 				context.m_Cascades);

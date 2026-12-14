@@ -1466,6 +1466,28 @@ static void WrenBindForward_CLight_getShadowBias_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetShadowBias()));
 }
 
+static void WrenBindForward_CLight_setShadowCascadeCount_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->SetShadowCascadeCount(static_cast<int32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CLight_getShadowCascadeCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetShadowCascadeCount()));
+}
+
+static void WrenBindForward_CLight_setShadowCascadeSplits_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->SetShadowCascadeSplits(CWrenBindArg<CUtlVector<float32> >::Get(pVM, 1));
+}
+
+static void WrenBindForward_CLight_getShadowCascadeSplits_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CUtlVector<float32> >::Set(pVM, static_cast<CLight*>(HandleToPtr(GetForeign(pVM, 0)))->GetShadowCascadeSplits());
+}
+
 static void WrenBindForward_CLight_setType_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2730,6 +2752,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CLight", "getShadowStrength", WrenBindForward_CLight_getShadowStrength_0param, false),
 	BIND("CLight", "setShadowBias(_)", WrenBindForward_CLight_setShadowBias_1param, false),
 	BIND("CLight", "getShadowBias", WrenBindForward_CLight_getShadowBias_0param, false),
+	BIND("CLight", "setShadowCascadeCount(_)", WrenBindForward_CLight_setShadowCascadeCount_1param, false),
+	BIND("CLight", "getShadowCascadeCount", WrenBindForward_CLight_getShadowCascadeCount_0param, false),
+	BIND("CLight", "setShadowCascadeSplits(_)", WrenBindForward_CLight_setShadowCascadeSplits_1param, false),
+	BIND("CLight", "getShadowCascadeSplits", WrenBindForward_CLight_getShadowCascadeSplits_0param, false),
 	BIND("CLight", "setType(_)", WrenBindForward_CLight_setType_1param, false),
 	BIND("CLight", "getType", WrenBindForward_CLight_getType_0param, false),
 	BIND("CScatter", "init new(_)", WrenBindForward_CScatter_init_new_1param, false),

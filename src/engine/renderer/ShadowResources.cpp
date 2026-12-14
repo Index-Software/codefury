@@ -12,6 +12,7 @@
 #include "renderer/material/Material.h"
 #include "config/ConfigVar.h"
 #include "dbg.h"
+#include <math.h>
 #include <string.h>
 
 static CConfigVar s_rShadows("r_shadows", true, ConfigVarArchive);
@@ -300,4 +301,112 @@ float32 CShadowResources::GetCascadeSplit()
 float32 CShadowResources::GetCascadeBlend()
 {
 	return s_rShadowCascadeBlend.GetFloat();
+}
+
+int32 CShadowResources::GetMaxCascadeCount()
+{
+	return s_MaxShadowCascadeCount;
+}
+
+int32 CShadowResources::ResolveCascadeCount(
+	int32 perLightCount,
+	int32 globalCount,
+	int32 maxCount)
+{
+	if (maxCount < 1)
+	{
+		return 1;
+	}
+
+	const int32 count = perLightCount > 0 ? perLightCount : globalCount;
+	if (count < 1)
+	{
+		return 1;
+	}
+
+	if (count > maxCount)
+	{
+		return maxCount;
+	}
+
+	return count;
+}
+
+int32 CShadowResources::GetEffectiveCascadeCount(int32 perLightCount)
+{
+	return ResolveCascadeCount(
+		perLightCount,
+		GetCascadeCount(),
+		GetMaxCascadeCount());
+}
+
+bool CShadowResources::TryResolveCascadeSplits(
+	const CUtlVector<float32>& fractions,
+	int32 cascadeCount,
+	float32 nearDepth,
+	float32 totalFar,
+	float32 splitLambda,
+	float32 outSplits[5])
+{
+	if (cascadeCount < 2 || cascadeCount > 4 ||
+		!(totalFar > nearDepth) ||
+		fractions.Count() < cascadeCount - 1)
+	{
+		return false;
+	}
+
+	float32 lambda = splitLambda;
+	if (lambda < 0.0f)
+	{
+		lambda = 0.0f;
+	}
+	else if (lambda > 1.0f)
+	{
+		lambda = 1.0f;
+	}
+
+	float32 previousFraction = 0.0f;
+	for (int32 i = 1; i < cascadeCount; i++)
+	{
+		const float32 fraction = fractions[i - 1];
+		if (!(fraction > previousFraction) || !(fraction < 1.0f))
+		{
+			return false;
+		}
+
+		previousFraction = fraction;
+	}
+
+	outSplits[0] = nearDepth;
+	outSplits[cascadeCount] = totalFar;
+	for (int32 i = 1; i < cascadeCount; i++)
+	{
+		const float32 fraction = fractions[i - 1];
+		const float32 uniformSplit =
+			nearDepth + (totalFar - nearDepth) * fraction;
+		float32 logSplit = uniformSplit;
+		if (nearDepth > 0.0f && totalFar > 0.0f)
+		{
+			logSplit = nearDepth * powf(totalFar / nearDepth, fraction);
+		}
+
+		float32 split = lambda * logSplit + (1.0f - lambda) * uniformSplit;
+		if (split < outSplits[i - 1] + 0.01f)
+		{
+			split = outSplits[i - 1] + 0.01f;
+		}
+
+		if (split > totalFar)
+		{
+			split = totalFar;
+		}
+
+		outSplits[i] = split;
+		if (!(split > outSplits[i - 1]))
+		{
+			return false;
+		}
+	}
+
+	return cascadeCount < 2 || outSplits[cascadeCount - 1] < totalFar;
 }
