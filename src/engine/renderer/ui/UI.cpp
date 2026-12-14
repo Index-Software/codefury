@@ -30,6 +30,7 @@ CUI::CUI() :
 	m_pTextRenderer(CF_NULL),
 	m_ReferenceWidth(0.0f),
 	m_ReferenceHeight(0.0f),
+	m_ReferenceMode(ReferenceMode_t::Auto),
 	m_Width(0.0f),
 	m_Height(0.0f),
 	m_Scale(1.0f),
@@ -158,12 +159,14 @@ void CUI::SetReferenceResolution(float32 width, float32 height)
 
 	m_ReferenceWidth = width;
 	m_ReferenceHeight = height;
+	m_ReferenceMode = ReferenceMode_t::Explicit;
 }
 
 void CUI::ClearReferenceResolution()
 {
 	m_ReferenceWidth = 0.0f;
 	m_ReferenceHeight = 0.0f;
+	m_ReferenceMode = ReferenceMode_t::Exact;
 }
 
 void CUI::SetDrawColor(const CColor& color)
@@ -463,6 +466,16 @@ void CUI::BeginDraw()
 	Viewport_t viewport = m_pRenderer->GetViewport();
 	float32 viewportWidth = float32(viewport.m_Width);
 	float32 viewportHeight = float32(viewport.m_Height);
+
+	if (m_ReferenceMode == ReferenceMode_t::Auto &&
+		!(m_ReferenceWidth > 0.0f && m_ReferenceHeight > 0.0f) &&
+		viewportWidth > 0.0f &&
+		viewportHeight > 0.0f)
+	{
+		m_ReferenceWidth = viewportWidth;
+		m_ReferenceHeight = viewportHeight;
+		m_ReferenceMode = ReferenceMode_t::Explicit;
+	}
 
 	if (m_ReferenceWidth > 0.0f && m_ReferenceHeight > 0.0f)
 	{

@@ -44,6 +44,16 @@ struct AnchoredPosition_t
 	float32 m_Y;
 };
 
+struct ReferenceMode_t
+{
+	enum Enum
+	{
+		Auto,
+		Explicit,
+		Exact
+	};
+};
+
 class CUI : public CWrenBindSingleton<CUI>
 {
 	WREN_SINGLETON_DECL()
@@ -168,6 +178,7 @@ private:
 	CRef<CShader> m_pUnlitShader;
 	float32 m_ReferenceWidth;
 	float32 m_ReferenceHeight;
+	ReferenceMode_t::Enum m_ReferenceMode;
 	float32 m_Width;
 	float32 m_Height;
 	float32 m_Scale;
