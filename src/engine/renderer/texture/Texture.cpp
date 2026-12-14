@@ -301,14 +301,24 @@ bool CTexture::ReadTexture(
 			return true;
 		}
 
+		const uint8 kind = outData.m_Kind;
+		outData = TextureData_t();
+		outData.m_Kind = kind;
+		outDesc = TextureDesc_t();
+		outPayload.RemoveAll();
+		if (kind == TextureFileKind_t::Cube)
+		{
+			Warning(
+				"[CTexture] Corrupt or unreadable cube texture %s\n",
+				fullPath.c_str());
+
+			return false;
+		}
+
 		Warning(
 			"[CTexture] Failed to load imported texture %s, "
 			"falling back to source image\n",
 			fullPath.c_str());
-
-		outData = TextureData_t();
-		outDesc = TextureDesc_t();
-		outPayload.RemoveAll();
 	}
 
 	const CFixedString fullPath = CUtils::GetFullPath(pPath);
@@ -644,6 +654,20 @@ bool CTexture::LoadImported(const char* pFilename, const char* pImportedPath)
 			desc,
 			payload))
 	{
+		if (data.m_Kind == TextureFileKind_t::Cube)
+		{
+			if (m_hTexture == 0)
+			{
+				m_Kind = TextureKind_t::Cube;
+			}
+
+			Warning(
+				"[CTexture] Corrupt or unreadable cube texture %s\n",
+				fullPath.c_str());
+
+			return false;
+		}
+
 		Warning(
 			"[CTexture] Failed to load imported texture %s, "
 			"falling back to source image\n",

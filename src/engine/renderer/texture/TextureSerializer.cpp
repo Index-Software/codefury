@@ -175,6 +175,11 @@ static bool ReadHeaderFields(
 		return false;
 	}
 
+	if (magic != s_FileMagic || version != s_TextureVersion)
+	{
+		return false;
+	}
+
 	outData.m_Format = format;
 	outData.m_Kind = kind;
 	outData.m_MipCount = mipCount;
@@ -184,8 +189,7 @@ static bool ReadHeaderFields(
 	outData.m_MaxLod = maxLod;
 	outData.m_WrapMode = wrapMode;
 
-	return magic == s_FileMagic && version == s_TextureVersion &&
-		reserved0 == 0 && reserved1 == 0 &&
+	return reserved0 == 0 && reserved1 == 0 &&
 		dataOffset == uint32(s_PayloadOffset) &&
 		headerFileSize == uint32(s_PayloadOffset) + dataSize &&
 		headerFileSize == fileSize &&
@@ -278,10 +282,19 @@ bool CTextureSerializer::DeserializeHeader(
 {
 	outData = TextureData_t();
 
-	if (bytes.Count() != s_PayloadOffset ||
-		!ReadHeaderFields(bytes, fileSize, outData))
+	if (bytes.Count() != s_PayloadOffset)
 	{
+		return false;
+	}
+
+	if (!ReadHeaderFields(bytes, fileSize, outData))
+	{
+		const uint8 kind = outData.m_Kind;
 		outData = TextureData_t();
+		if (IsValidFileKind(kind))
+		{
+			outData.m_Kind = kind;
+		}
 
 		return false;
 	}

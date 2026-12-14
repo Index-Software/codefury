@@ -115,20 +115,22 @@ static void ApplyCompletions(bool isUnlimited)
 		{
 			bool isLoaded = false;
 			bool isCacheable = false;
-			if (pJob->m_IsLoaded)
+			if (pJob->m_IsImported && pJob->m_IsLoaded)
 			{
-				isLoaded = pJob->m_IsImported
-					? pTexture->CreateFromImportedTexture(
-						pJob->m_Data,
-						pJob->m_Desc,
-						pJob->m_Payload,
-						pJob->m_Path.c_str(),
-						true)
-					: pTexture->CreateFromSourceImage(
-						pJob->m_Pixels,
-						pJob->m_Width,
-						pJob->m_Height,
-						pJob->m_Path.c_str());
+				isLoaded = pTexture->CreateFromImportedTexture(
+					pJob->m_Data,
+					pJob->m_Desc,
+					pJob->m_Payload,
+					pJob->m_Path.c_str(),
+					true);
+			}
+			else if (pJob->m_IsLoaded)
+			{
+				isLoaded = pTexture->CreateFromSourceImage(
+					pJob->m_Pixels,
+					pJob->m_Width,
+					pJob->m_Height,
+					pJob->m_Path.c_str());
 			}
 
 			if (isLoaded)
@@ -143,8 +145,11 @@ static void ApplyCompletions(bool isUnlimited)
 
 			if (pJob->m_IsCacheLoad)
 			{
-				if (!isLoaded &&
-					CreateDefaultTexture(*pTexture, pTexture->GetKind()))
+				const TextureKind_t::Enum kind =
+					pJob->m_Data.m_Kind == TextureFileKind_t::Cube
+						? TextureKind_t::Cube
+						: pTexture->GetKind();
+				if (!isLoaded && CreateDefaultTexture(*pTexture, kind))
 				{
 					pTexture->SetLoadState(AssetLoadState_t::Failed);
 					isCacheable = true;
