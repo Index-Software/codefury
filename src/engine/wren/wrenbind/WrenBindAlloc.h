@@ -19,60 +19,16 @@
 #include "utils/UtlMemory.h"
 #include "utils/UtlVector.h"
 
-static inline CUtlVector<void*>& WrenBindVector3Foreigns()
-{
-	static CUtlVector<void*> s_Foreigns;
+CUtlVector<void*>& WrenBindVector3Foreigns();
+CUtlVector<void*>& WrenBindVector3dForeigns();
 
-	return s_Foreigns;
-}
+void WrenBindTrackForeign(void* pObject, const CVector3* pType);
+void WrenBindTrackForeign(void* pObject, const CVector3d* pType);
+void WrenBindTrackForeign(void* pObject, const void* pType);
+void WrenBindUntrackForeign(void* pObject);
 
-static inline CUtlVector<void*>& WrenBindVector3dForeigns()
-{
-	static CUtlVector<void*> s_Foreigns;
-
-	return s_Foreigns;
-}
-
-static inline void WrenBindTrackForeign(void* pObject, const CVector3*)
-{
-	if (pObject)
-	{
-		WrenBindVector3Foreigns().AddToTail(pObject);
-	}
-}
-
-static inline void WrenBindTrackForeign(void* pObject, const CVector3d*)
-{
-	if (pObject)
-	{
-		WrenBindVector3dForeigns().AddToTail(pObject);
-	}
-}
-
-static inline void WrenBindTrackForeign(void* pObject, const void*)
-{
-	(void)pObject;
-}
-
-static inline void WrenBindUntrackForeign(void* pObject)
-{
-	WrenBindVector3Foreigns().FindAndRemove(pObject);
-	WrenBindVector3dForeigns().FindAndRemove(pObject);
-}
-
-static inline bool WrenBindIsVector3Foreign(const void* pObject)
-{
-	void* pValue = const_cast<void*>(pObject);
-
-	return WrenBindVector3Foreigns().HasElement(pValue);
-}
-
-static inline bool WrenBindIsVector3dForeign(const void* pObject)
-{
-	void* pValue = const_cast<void*>(pObject);
-
-	return WrenBindVector3dForeigns().HasElement(pValue);
-}
+bool WrenBindIsVector3Foreign(const void* pObject);
+bool WrenBindIsVector3dForeign(const void* pObject);
 
 template<typename T>
 void* CWrenBindAllocator<T>::Alloc(size_t size)
