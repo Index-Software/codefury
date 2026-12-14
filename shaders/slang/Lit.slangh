@@ -104,7 +104,16 @@ float3 GetStandardLighting(
 #ifdef LIT_PASS_ADD
     Light light0;
     GetLight(light0, g_LightData, 0, worldPos, norm);
-    if (light0.NoL > 0.0)
+    bool lit = light0.NoL > 0.0;
+    if (!lit && translucency > 0.0)
+    {
+        float wrap = saturate(translucency);
+        float wrappedNoL = saturate(
+            (dot(norm, light0.l) + wrap) / (1.0 + wrap));
+        float backLight = saturate(dot(shading.view, -light0.l));
+        lit = wrappedNoL > 0.0 || backLight > 0.0;
+    }
+    if (lit)
     {
         float shadow = GetPointShadow(
             worldPos,
@@ -123,7 +132,16 @@ float3 GetStandardLighting(
     {
         Light light0;
         GetLight(light0, g_LightData, 0, worldPos, norm);
-        if (light0.NoL > 0.0)
+        bool lit = light0.NoL > 0.0;
+        if (!lit && translucency > 0.0)
+        {
+            float wrap = saturate(translucency);
+            float wrappedNoL = saturate(
+                (dot(norm, light0.l) + wrap) / (1.0 + wrap));
+            float backLight = saturate(dot(shading.view, -light0.l));
+            lit = wrappedNoL > 0.0 || backLight > 0.0;
+        }
+        if (lit)
         {
             float2 directionalShadow = GetDirectionalShadow(
                 worldPos,

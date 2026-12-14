@@ -138,7 +138,7 @@ float3 surfaceShading(
 
     float NoV = shading.NoV;
     float NoL = saturate(light.NoL);
-    // Translucency widens the diffuse terminator; specular keeps the raw NoL.
+    // Translucency widens the diffuse terminator; specular keeps the raw NoL at output.
     float wrap = saturate(translucency);
     float wrappedNoL = saturate(
         (dot(shading.normal, light.l) + wrap) / (1.0 + wrap));
@@ -153,12 +153,14 @@ float3 surfaceShading(
     Fd *= PI;
 
     // The energy compensation term is used to counteract the darkening effect
-    // at high roughness
-    float3 color = Fd + Fr * pixel.energyCompensation;
+    // at high roughness. Each lobe gets its own terminator: wrappedNoL for
+    // diffuse, raw NoL for specular, sheen, and clear coat.
+    float3 color = Fd * wrappedNoL +
+        Fr * pixel.energyCompensation * NoL;
 
 #if defined(MATERIAL_HAS_SHEEN_COLOR)
     color *= pixel.sheenScaling;
-    color += sheenLobe(pixel, NoV, NoL, NoH);
+    color += sheenLobe(pixel, NoV, NoL, NoH) * NoL;
 #endif
 
 #if defined(MATERIAL_HAS_CLEAR_COAT)
@@ -167,17 +169,21 @@ float3 surfaceShading(
     float attenuation = 1.0 - Fcc;
 
     color *= attenuation;
-    color += clearCoat;
+    color += clearCoat * NoL;
 #endif
 
-    // Light transmitted through the surface, seen looking toward the light.
-    // The final term keeps it visible where the wrapped terminator is zero.
-    float backLight = saturate(dot(shading.view, -light.l));
-    color += pixel.diffuseColor * (wrap * backLight * PI);
-    float finalNoL = max(wrappedNoL, wrap * backLight);
+    float3 litColor = (color * light.colorIntensity.rgb) *
+        (light.colorIntensity.w * light.attenuation * occlusion);
 
-    return (color * light.colorIntensity.rgb) *
-            (light.colorIntensity.w * light.attenuation * finalNoL * occlusion);
+    // Light transmitted through the surface, seen looking toward the light.
+    // Added once, after the terminator multiply, scaled by the caller's
+    // shadow factor in occlusion.
+    float backLight = saturate(dot(shading.view, -light.l));
+    litColor += pixel.diffuseColor * (wrap * backLight * PI) *
+        light.colorIntensity.rgb *
+        (light.colorIntensity.w * light.attenuation * occlusion);
+
+    return litColor;
 }
 
 #endif // SHADING_STANDARD_CGINC
