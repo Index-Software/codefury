@@ -53,6 +53,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_MaxScale(other.m_MaxScale),
 	m_RandomYaw(other.m_RandomYaw),
 	m_MaxSlopeDegrees(other.m_MaxSlopeDegrees),
+	m_HeightOffset(other.m_HeightOffset),
 	m_Exclusions(other.m_Exclusions),
 	m_GeneratedCount(other.m_GeneratedCount),
 	m_InstanceCount(other.m_InstanceCount),
@@ -86,6 +87,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_MaxScale = other.m_MaxScale;
 		m_RandomYaw = other.m_RandomYaw;
 		m_MaxSlopeDegrees = other.m_MaxSlopeDegrees;
+		m_HeightOffset = other.m_HeightOffset;
 		m_Exclusions = other.m_Exclusions;
 		m_GeneratedCount = other.m_GeneratedCount;
 		m_InstanceCount = other.m_InstanceCount;
@@ -117,6 +119,7 @@ void CScatter::RegisterSchema()
 		SceneComponentProperty_t("maxScale", &CScatter::m_MaxScale),
 		SceneComponentProperty_t("randomYaw", &CScatter::m_RandomYaw),
 		SceneComponentProperty_t("maxSlopeDegrees", &CScatter::m_MaxSlopeDegrees),
+		SceneComponentProperty_t("heightOffset", &CScatter::m_HeightOffset),
 		SceneComponentProperty_t("exclusions", &CScatter::m_Exclusions),
 		SceneComponentProperty_t("castShadows", &CScatter::m_CastShadows),
 	};
@@ -272,6 +275,7 @@ void CScatter::Rebuild(
 	rules.m_MaxScale = m_MaxScale;
 	rules.m_RandomYaw = m_RandomYaw;
 	rules.m_MaxSlopeDegrees = m_MaxSlopeDegrees;
+	rules.m_HeightOffset = m_HeightOffset;
 	rules.m_Exclusions = m_Exclusions;
 
 	CTerrain* pTerrain = CTerrain::Find();

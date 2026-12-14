@@ -150,7 +150,7 @@ void ScatterPlacement::Generate(
 				: 0.0f;
 
 			outInstances.AddToTail(ScatterInstance_t(
-				CVector3(x, sample.m_Height, z),
+				CVector3(x, sample.m_Height + rules.m_HeightOffset, z),
 				yaw,
 				scale));
 		}

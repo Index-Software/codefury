@@ -127,6 +127,7 @@ public:
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
 		m_MaxSlopeDegrees(90.0f),
+		m_HeightOffset(0.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_IsDirty(true),
@@ -151,6 +152,7 @@ public:
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
 		m_MaxSlopeDegrees(90.0f),
+		m_HeightOffset(0.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_IsDirty(true),
@@ -280,6 +282,17 @@ public:
 		return m_MaxSlopeDegrees;
 	}
 
+	void SetHeightOffset(float32 heightOffset) WREN_BIND("setHeightOffset(_)")
+	{
+		m_HeightOffset = heightOffset;
+		m_IsDirty = true;
+	}
+
+	float32 GetHeightOffset() const WREN_BIND("getHeightOffset")
+	{
+		return m_HeightOffset;
+	}
+
 	void AddExclusion(float32 x, float32 z, float32 radius)
 		WREN_BIND("addExclusion(_,_,_)")
 	{
@@ -382,6 +395,7 @@ private:
 	float32 m_MaxScale;
 	bool m_RandomYaw;
 	float32 m_MaxSlopeDegrees;
+	float32 m_HeightOffset;
 	CUtlVector<float32> m_Exclusions;
 	int32 m_GeneratedCount;
 	int32 m_InstanceCount;

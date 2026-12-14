@@ -62,6 +62,7 @@ struct ScatterPlacementRules_t
 	float32 m_MaxScale;
 	bool m_RandomYaw;
 	float32 m_MaxSlopeDegrees;
+	float32 m_HeightOffset;
 	CUtlVector<float32> m_Exclusions;
 
 	ScatterPlacementRules_t() :
@@ -71,7 +72,8 @@ struct ScatterPlacementRules_t
 		m_MinScale(1.0f),
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
-		m_MaxSlopeDegrees(90.0f)
+		m_MaxSlopeDegrees(90.0f),
+		m_HeightOffset(0.0f)
 	{
 	}
 };
