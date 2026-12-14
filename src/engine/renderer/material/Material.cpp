@@ -115,6 +115,18 @@ void CMaterial::SetTexture(uint32 slot, CTexture* pTexture)
 		return;
 	}
 
+	if (pTexture &&
+		(slot == MaterialTextureSlot_t::Normal ||
+			slot == MaterialTextureSlot_t::MetalRough) &&
+		pTexture->IsSRGB())
+	{
+		Error(
+			"[CMaterial] Texture %s in slot %u is sRGB; "
+			"normal and metal/rough data must be linear\n",
+			pTexture->GetSourcePath().c_str(),
+			slot);
+	}
+
 	m_pTextures[slot].Reset(pTexture);
 }
 

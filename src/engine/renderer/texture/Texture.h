@@ -136,6 +136,11 @@ public:
 		return m_Kind;
 	}
 
+	bool IsSRGB() const
+	{
+		return m_IsSRGB;
+	}
+
 	IRenderer* GetRenderer() const
 	{
 		return m_pRenderer;
@@ -168,6 +173,7 @@ private:
 	TextureKind_t::Enum m_Kind;
 	AssetLoadState_t::Enum m_LoadState;
 	bool m_IsMipmapEnabled;
+	bool m_IsSRGB;
 };
 
 #endif // TEXTURE_H

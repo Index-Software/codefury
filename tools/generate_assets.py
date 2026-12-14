@@ -24,6 +24,7 @@ TERRAIN_REGION_PATTERN = re.compile(r"(.+)_[0-9]+_[0-9]+\.ter")
 ASSET_OPTIONS = (
     "format",
     "srgb",
+    "linear",
     "mips",
     "maxLod",
     "wrap",
@@ -376,6 +377,14 @@ class GenerateAssets:
                 raise ValueError(f"invalid format for {name}")
             if "srgb" in options and not isinstance(options["srgb"], bool):
                 raise ValueError(f"invalid srgb for {name}")
+            if "linear" in options and not isinstance(
+                options["linear"], bool
+            ):
+                raise ValueError(f"invalid linear for {name}")
+            if options.get("linear") is True and options.get("srgb") is True:
+                raise ValueError(
+                    f"linear texture must not be srgb for {name}"
+                )
             if "mips" in options and (
                 isinstance(options["mips"], bool)
                 or options["mips"] not in ("full", 1)
@@ -511,6 +520,8 @@ class GenerateAssets:
             arguments.append(f"--format={options['format']}")
         if "srgb" in options:
             arguments.append(f"--srgb={'on' if options['srgb'] else 'off'}")
+        if options.get("linear") is True:
+            arguments.append("--linear")
         if "mips" in options:
             arguments.append(f"--mips={options['mips']}")
         if "maxLod" in options:

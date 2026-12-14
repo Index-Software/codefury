@@ -254,9 +254,21 @@ FragmentOutput_t main(
     float3 albedo_srgb = input.color * albedoSample.rgb;
 #ifdef CF_LIT_NORMAL_MAP
     float3 geoNormal = normalize(input.normal);
-    float3 tangentQ = normalize(
-        input.tangent.xyz - geoNormal * dot(geoNormal, input.tangent.xyz));
-    float3 bitangentQ = cross(geoNormal, tangentQ) * input.tangent.w;
+    float3 tangentQ =
+        input.tangent.xyz - geoNormal * dot(geoNormal, input.tangent.xyz);
+    if (dot(tangentQ, tangentQ) < 1e-8)
+    {
+        float3 axis = abs(geoNormal.y) < 0.999
+            ? float3(0.0, 1.0, 0.0)
+            : float3(1.0, 0.0, 0.0);
+        tangentQ = normalize(cross(axis, geoNormal));
+    }
+    else
+    {
+        tangentQ = normalize(tangentQ);
+    }
+    float handedness = input.tangent.w < 0.0 ? -1.0 : 1.0;
+    float3 bitangentQ = cross(geoNormal, tangentQ) * handedness;
     float faceSign = sign(input.isFrontFace);
     geoNormal *= faceSign;
     tangentQ *= faceSign;

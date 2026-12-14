@@ -11,6 +11,7 @@
 #include "renderer/material/MaterialData.h"
 #include "renderer/material/MaterialSerializer.h"
 #include "renderer/texture/TextureCache.h"
+#include "renderer/texture/Texture.h"
 #include "utils/AssetCache.h"
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
@@ -139,6 +140,19 @@ static CRef<CMaterial> CreateMaterial(
 		if (!texture.IsValid())
 		{
 			Error("[CMaterialCache] Failed to create textures for %s\n", pPath);
+
+			return CRef<CMaterial>();
+		}
+
+		if ((textureData.m_Slot == MaterialTextureSlot_t::Normal ||
+				textureData.m_Slot == MaterialTextureSlot_t::MetalRough) &&
+			texture->IsSRGB())
+		{
+			Error(
+				"[CMaterialCache] %s: texture %s must be linear, "
+				"import it with srgb off\n",
+				pPath,
+				textureData.m_Path.c_str());
 
 			return CRef<CMaterial>();
 		}

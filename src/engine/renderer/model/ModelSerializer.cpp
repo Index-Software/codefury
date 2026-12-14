@@ -177,6 +177,15 @@ static bool IsValidVertex(const ModelData_t& data, uint32 vertex)
 				return false;
 			}
 		}
+
+		const int32 w = tangent[3] < 0x8000
+			? int32(tangent[3])
+			: int32(tangent[3]) - 0x10000;
+		if ((tangent[0] == 0 && tangent[1] == 0 && tangent[2] == 0) ||
+			(w != 32767 && w != -32767 && w != -32768))
+		{
+			return false;
+		}
 	}
 
 	return true;

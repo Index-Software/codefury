@@ -17,6 +17,7 @@
 #include "renderer/texture/Texture.h"
 #include "mathsfury/Maths.h"
 #include "config/ConfigVar.h"
+#include <string.h>
 
 static CConfigVar s_rFrustumCulling(
 	"r_frustumculling",
@@ -51,7 +52,21 @@ static const CVertexLayout& GetScatterInstanceLayout()
 	return s_InstanceLayout;
 }
 
-static bool HasWarnedScatterShader(const char* pShaderName)
+static bool HasTangentAttribute(const CVertexLayout& layout)
+{
+	const CUtlVector<VertexAttribute_t>& attributes = layout.GetAttributes();
+	for (int32 i = 0; i < attributes.Count(); i++)
+	{
+		if (attributes[i].m_VertexSemantic == VertexSemantic_t::TexCoord1)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static bool HasWarnedShader(const char* pShaderName)
 {
 	static CUtlVector<CFixedString> s_WarnedShaders;
 	const CFixedString shaderName(pShaderName ? pShaderName : "");
@@ -186,6 +201,18 @@ void DrawRenderItem(
 	CShader* pShader = pShaderMaterial->GetShader();
 	const bool isSkybox = pShader &&
 		pShader->GetType() == ShaderType_t::Skybox;
+	if (pShader && renderItem.m_pMesh &&
+		strstr(pShader->GetName(), "Normal") &&
+		pShaderMaterial->GetTexture(
+			MaterialTextureSlot_t::Normal).IsValid() &&
+		!HasTangentAttribute(renderItem.m_pMesh->GetLayout()) &&
+		!HasWarnedShader(pShader->GetName()))
+	{
+		Warning(
+			"[DrawRenderItem] Shader %s needs tangents but the model has "
+			"none, rebuild it with --tangents\n",
+			pShader->GetName());
+	}
 	if (renderItem.m_pScatter)
 	{
 		const ShaderProgramHandle hInstancedHandle = pShader
@@ -196,7 +223,7 @@ void DrawRenderItem(
 		if (!hInstancedHandle)
 		{
 			const char* pShaderName = pShader ? pShader->GetName() : "";
-			if (!HasWarnedScatterShader(pShaderName))
+			if (!HasWarnedShader(pShaderName))
 			{
 				Warning(
 					"[DrawRenderItem] Shader %s has no instanced variant, "

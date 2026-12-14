@@ -55,6 +55,7 @@ CTexture::CTexture(IRenderer* pRenderer)
 	, m_Kind(TextureKind_t::Texture2D)
 	, m_LoadState(AssetLoadState_t::Unloaded)
 	, m_IsMipmapEnabled(false)
+	, m_IsSRGB(false)
 {
 	s_Textures.AddToTail(this);
 }
@@ -443,6 +444,7 @@ bool CTexture::CreateFromMemory(
 	m_Width = width;
 	m_Height = height;
 	m_Kind = TextureKind_t::Texture2D;
+	m_IsSRGB = false;
 	m_Data = pixelData;
 
 	ApplyAnisoLevel();
@@ -488,6 +490,7 @@ bool CTexture::CreateFromCubeMemory(
 	m_Height = size;
 	m_WrapMode = TextureWrapMode_t::ClampToEdge;
 	m_Kind = TextureKind_t::Cube;
+	m_IsSRGB = false;
 
 	ApplyAnisoLevel();
 
@@ -538,6 +541,7 @@ bool CTexture::CreateFromCubeMipMemory(
 	m_Height = size;
 	m_WrapMode = TextureWrapMode_t::ClampToEdge;
 	m_Kind = TextureKind_t::Cube;
+	m_IsSRGB = false;
 
 	ApplyAnisoLevel();
 
@@ -760,6 +764,7 @@ bool CTexture::CreateFromImportedTexture(
 	m_Height = desc.m_Height;
 	m_IsMipmapEnabled = desc.m_MipCount > 1;
 	m_WrapMode = MapImportedWrapMode(data.m_WrapMode);
+	m_IsSRGB = (data.m_Flags & TextureFileFlags_t::SRGB) != 0;
 	m_SourcePath = pSourcePath;
 	m_Data.RemoveAll();
 	m_CubeFaces.RemoveAll();
@@ -797,6 +802,7 @@ bool CTexture::CreateFromSourceImage(
 	m_Width = uint32(width);
 	m_Height = uint32(height);
 	m_Kind = TextureKind_t::Texture2D;
+	m_IsSRGB = false;
 	m_SourcePath = pSourcePath;
 
 	ApplyAnisoLevel();

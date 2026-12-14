@@ -852,6 +852,17 @@ bool CTextureGenerator::Generate(
 
 		return ReturnError(context, outData, outError);
 	}
+	if (options.m_IsLinear &&
+		options.m_IsSRGBSpecified &&
+		options.m_IsSRGB)
+	{
+		context.m_Error =
+			"linear textures are not srgb, remove --srgb=on";
+
+		return ReturnError(context, outData, outError);
+	}
+	TextureOptions_t effectiveOptions = options;
+	effectiveOptions.m_IsSRGB = options.m_IsSRGB && !options.m_IsLinear;
 	if (options.m_IsNormalMap && HasDdsExtension(pPath))
 	{
 		context.m_Error =
@@ -882,7 +893,7 @@ bool CTextureGenerator::Generate(
 
 			return ReturnError(context, outData, outError);
 		}
-		if (!BuildDdsTexture(pPath, options, context))
+		if (!BuildDdsTexture(pPath, effectiveOptions, context))
 		{
 			return ReturnError(context, outData, outError);
 		}
@@ -890,8 +901,8 @@ bool CTextureGenerator::Generate(
 	else if (HasImageExtension(pPath))
 	{
 		const bool built = options.m_EquirectFaceSize != 0
-			? BuildEquirectTexture(pPath, options, context)
-			: BuildImageTexture(pPath, options, context);
+			? BuildEquirectTexture(pPath, effectiveOptions, context)
+			: BuildImageTexture(pPath, effectiveOptions, context);
 		if (!built)
 		{
 			return ReturnError(context, outData, outError);
@@ -1065,6 +1076,23 @@ static bool ApplyOption(
 		}
 
 		options.m_IsNormalMap = true;
+
+		return true;
+	}
+	if (strcmp(pArgument, "--linear") == 0)
+	{
+		if (options.m_IsLinear)
+		{
+			snprintf(
+				buffer,
+				sizeof(buffer),
+				"linear must be specified once");
+			outError = buffer;
+
+			return false;
+		}
+
+		options.m_IsLinear = true;
 
 		return true;
 	}
@@ -1248,7 +1276,7 @@ static void PrintUsage()
 		" [--format=auto|argb8|bc1|bc3] [--srgb=on|off]"
 		" [--mips=full|1] [--max-lod=N]"
 		" [--alpha-coverage=C] [--wrap=repeat|mirror|clamp] [--normal-map]"
-		" [--equirect=N]\n"
+		" [--linear] [--equirect=N]\n"
 		"       texgen --dump <file.tex>\n"
 		"       texgen --version\n");
 }
