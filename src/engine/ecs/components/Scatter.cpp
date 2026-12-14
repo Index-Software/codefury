@@ -21,7 +21,17 @@
 #include <math.h>
 #include <map>
 
-static const int32 s_MaxInstancesPerScatter = 65536;
+static CConfigVar s_rScatterMaxInstances(
+	"r_scatterMaxInstances",
+	65536,
+	ConfigVarNone);
+
+static int32 GetMaxInstancesPerScatter()
+{
+	const int32 value = s_rScatterMaxInstances.GetInt();
+
+	return value < 1 ? 1 : value;
+}
 
 static CConfigVar g_ScatterDensity(
 	"r_scatterDensity",
@@ -155,7 +165,7 @@ void CScatter::AddInstance(
 	float32 yaw,
 	float32 scale)
 {
-	if (m_Instances.Count() >= s_MaxInstancesPerScatter)
+	if (m_Instances.Count() >= GetMaxInstancesPerScatter())
 	{
 		if (!m_HasWarnedInstanceCap)
 		{
@@ -295,7 +305,7 @@ void CScatter::Rebuild(
 	bool isTruncated = false;
 	for (int32 i = 0; i < generated.Count(); i++)
 	{
-		if (placed.Count() >= s_MaxInstancesPerScatter)
+		if (placed.Count() >= GetMaxInstancesPerScatter())
 		{
 			isTruncated = true;
 
@@ -308,7 +318,7 @@ void CScatter::Rebuild(
 
 	for (int32 i = 0; i < m_Instances.Count(); i++)
 	{
-		if (placed.Count() >= s_MaxInstancesPerScatter)
+		if (placed.Count() >= GetMaxInstancesPerScatter())
 		{
 			isTruncated = true;
 
