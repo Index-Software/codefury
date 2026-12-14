@@ -299,7 +299,58 @@ void DrawRenderItem(
 				renderItem.m_pMesh->GetSubMeshes();
 			if (renderItem.m_SubMeshIndex < subMeshes.Count())
 			{
-				const SubMesh_t& subMesh = subMeshes[renderItem.m_SubMeshIndex];
+				int32 subMeshIndex = renderItem.m_SubMeshIndex;
+				CModel* pModel = renderItem.m_pMesh->GetData();
+				if (pModel && pModel->GetLodCount() > 1)
+				{
+					int32 lodIndex = 0;
+					const float32 tanHalfFOV =
+						ScatterTanHalfFOVFromViewProjection(viewProjection);
+					if (tanHalfFOV > 0.0f)
+					{
+						const CVector3d chunkWorldCenter =
+							pChunk->m_Anchor + CVector3d(pChunk->m_Center);
+						const CVector3d chunkOffset = chunkWorldCenter - renderOrigin;
+						const float32 boundingRadius =
+							renderItem.m_pMesh->GetAABBExtent().Length() *
+							pChunk->m_MaxScale;
+						const float32 screenSize = ScatterComputeScreenSize(
+							boundingRadius,
+							float32(chunkOffset.Length()),
+							tanHalfFOV,
+							CModel::GetLodBias());
+						lodIndex = renderItem.m_pScatter->SelectChunkLod(
+							renderItem.m_ChunkIndex,
+							screenSize);
+					}
+					else
+					{
+						lodIndex = renderItem.m_pScatter->GetChunkLod(
+							renderItem.m_ChunkIndex);
+					}
+
+					const ModelLod_t baseLod = pModel->GetLod(0);
+					const int32 lodSubMeshOffset =
+						renderItem.m_SubMeshIndex - int32(baseLod.m_FirstSubMesh);
+					if (lodSubMeshOffset >= 0 &&
+						lodSubMeshOffset < int32(baseLod.m_SubMeshCount))
+					{
+						const ModelLod_t selectedLod = pModel->GetLod(lodIndex);
+						if (lodSubMeshOffset >= int32(selectedLod.m_SubMeshCount))
+						{
+							return;
+						}
+
+						subMeshIndex = int32(selectedLod.m_FirstSubMesh) +
+							lodSubMeshOffset;
+						if (subMeshIndex < 0 || subMeshIndex >= subMeshes.Count())
+						{
+							return;
+						}
+					}
+				}
+
+				const SubMesh_t& subMesh = subMeshes[subMeshIndex];
 				const BufferHandle hInstanceBuffer =
 					renderItem.m_pScatter->GetInstanceBuffer();
 				if (subMesh.m_IndexCount > 0 &&

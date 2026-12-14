@@ -16,6 +16,7 @@
 #include "ecs/components/Mesh.h"
 #include "renderer/model/Model.h"
 #include "mathsfury/Matrix4.h"
+#include "mathsfury/Maths.h"
 #include "mathsfury/Vector3.h"
 #include "mathsfury/Vector3d.h"
 #include "utils/AssetDatabase.h"
@@ -55,6 +56,7 @@ struct ScatterChunk_t
 	uint32 m_First;
 	uint32 m_Count;
 	float32 m_MaxScale;
+	int32 m_CurrentLod;
 
 	ScatterChunk_t() :
 		m_Anchor(0.0, 0.0, 0.0),
@@ -62,10 +64,51 @@ struct ScatterChunk_t
 		m_Extent(0.0f, 0.0f, 0.0f),
 		m_First(0),
 		m_Count(0),
-		m_MaxScale(1.0f)
+		m_MaxScale(1.0f),
+		m_CurrentLod(-1)
 	{
 	}
 };
+
+inline float32 ScatterComputeScreenSize(
+	float32 boundingRadius,
+	float32 distance,
+	float32 tanHalfFOV,
+	float32 lodBias)
+{
+	if (tanHalfFOV <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	const float32 clampedDistance = distance > 0.001f ? distance : 0.001f;
+
+	return boundingRadius / (clampedDistance * tanHalfFOV) * lodBias;
+}
+
+inline float32 ScatterTanHalfFOVFromViewProjection(const CMatrix4& viewProjection)
+{
+	const float32 row3X = viewProjection.m_Data[3];
+	const float32 row3Y = viewProjection.m_Data[7];
+	const float32 row3Z = viewProjection.m_Data[11];
+	const float32 row3LengthSq = row3X * row3X + row3Y * row3Y + row3Z * row3Z;
+	if (row3LengthSq < 0.25f)
+	{
+		return 0.0f;
+	}
+
+	const float32 row1X = viewProjection.m_Data[1];
+	const float32 row1Y = viewProjection.m_Data[5];
+	const float32 row1Z = viewProjection.m_Data[9];
+	const float32 row1Length = CMaths::Sqrt(
+		row1X * row1X + row1Y * row1Y + row1Z * row1Z);
+	if (row1Length <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	return 1.0f / row1Length;
+}
 
 class CScatter : public CEntityComponent
 {
@@ -299,6 +342,9 @@ public:
 			? &m_Chunks[index]
 			: CF_NULL;
 	}
+
+	int32 GetChunkLod(int32 chunkIndex) const;
+	int32 SelectChunkLod(int32 chunkIndex, float32 screenSize);
 
 	const CUtlVector<ScatterChunk_t>& GetChunks() const
 	{

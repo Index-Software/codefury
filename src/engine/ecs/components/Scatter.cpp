@@ -197,6 +197,37 @@ void CScatter::EnsureBuilt(IRenderer& renderer, const CTransform* pTransform)
 	m_IsDirty = false;
 }
 
+int32 CScatter::GetChunkLod(int32 chunkIndex) const
+{
+	const ScatterChunk_t* pChunk = GetChunk(chunkIndex);
+
+	return pChunk && pChunk->m_CurrentLod >= 0 ? pChunk->m_CurrentLod : 0;
+}
+
+int32 CScatter::SelectChunkLod(int32 chunkIndex, float32 screenSize)
+{
+	ScatterChunk_t* pChunk = chunkIndex >= 0 && chunkIndex < m_Chunks.Count()
+		? &m_Chunks[chunkIndex]
+		: CF_NULL;
+	if (!pChunk)
+	{
+		return 0;
+	}
+
+	CMesh* pMesh = m_pMesh.Get();
+	CModel* pModel = pMesh ? pMesh->GetData() : CF_NULL;
+	if (!pModel || pModel->GetLodCount() <= 1)
+	{
+		pChunk->m_CurrentLod = 0;
+
+		return 0;
+	}
+
+	const int32 selectedLod = pModel->SelectLod(screenSize, pChunk->m_CurrentLod);
+	pChunk->m_CurrentLod = selectedLod;
+
+	return selectedLod;
+}
 void CScatter::ReleaseInstanceBuffer()
 {
 	if (m_hInstanceBuffer && m_pRenderer)
