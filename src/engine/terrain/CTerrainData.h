@@ -218,6 +218,7 @@ private:
 		uint32 poolSize,
 		TextureFormat_t::Enum format,
 		uint32 textureSize,
+		uint32 mipCount,
 		CUtlVector<TextureHandle>& outTextures);
 	void DestroyPoolTextures(CUtlVector<TextureHandle>& textures);
 	bool CreateTerrainNodeBuffer();
@@ -238,7 +239,8 @@ private:
 		TextureHandle hTexture,
 		const CUtlVector<uint8>& payload,
 		TextureFormat_t::Enum format,
-		uint32 textureSize);
+		uint32 textureSize,
+		uint32 mipCount);
 	bool UploadWeights(
 		int32 nodeIndex,
 		const CUtlVector<uint8>& payload,

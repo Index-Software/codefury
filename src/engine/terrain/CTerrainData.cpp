@@ -332,6 +332,7 @@ static bool ParseTextureBlock(
 	uint32 byteCount,
 	TextureFileFormat_t::Enum expectedFormat,
 	uint32 expectedSize,
+	uint32 expectedMipCount,
 	bool expectSRGB,
 	CUtlVector<uint8>& outPayload)
 {
@@ -349,8 +350,7 @@ static bool ParseTextureBlock(
 		data.m_Kind != uint8(TextureFileKind_t::Texture2D) ||
 		data.m_Width != expectedSize ||
 		data.m_Height != expectedSize ||
-		data.m_MipCount != uint8(
-			CTextureLayout::GetFullMipCount(expectedSize, expectedSize)) ||
+		data.m_MipCount != uint8(expectedMipCount) ||
 		((data.m_Flags & uint8(TextureFileFlags_t::SRGB)) != 0) !=
 			expectSRGB)
 	{
@@ -368,6 +368,7 @@ static bool LoadTextureBlock(
 	uint32 size,
 	TextureFileFormat_t::Enum expectedFormat,
 	uint32 expectedSize,
+	uint32 expectedMipCount,
 	bool expectSRGB,
 	CUtlVector<uint8>& outPayload)
 {
@@ -378,6 +379,7 @@ static bool LoadTextureBlock(
 			uint32(bytes.Count()),
 			expectedFormat,
 			expectedSize,
+			expectedMipCount,
 			expectSRGB,
 			outPayload);
 }
@@ -419,6 +421,7 @@ static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
 				pJob->m_WeightsSize,
 				TextureFileFormat_t::ARGB8,
 				pJob->m_ExpectedWeightsSize,
+				s_TerrainWeightsMipCount,
 				false,
 				pJob->m_WeightsPayload);
 	}
@@ -432,6 +435,9 @@ static void LoadTerrainNodeJob(TerrainNodeLoadJob_t* pJob)
 				pJob->m_BaseColorSize,
 				TextureFileFormat_t::BC1,
 				pJob->m_ExpectedBaseColorSize,
+				CTextureLayout::GetFullMipCount(
+					pJob->m_ExpectedBaseColorSize,
+					pJob->m_ExpectedBaseColorSize),
 				true,
 				pJob->m_BaseColorPayload);
 	}
@@ -1800,6 +1806,7 @@ bool CTerrainData::CreateTexturePools()
 			m_WeightsPoolSize,
 			TextureFormat_t::ARGB8,
 			m_WeightsTextureSize,
+			s_TerrainWeightsMipCount,
 			m_WeightsPoolTextures))
 	{
 		return false;
@@ -1819,6 +1826,9 @@ bool CTerrainData::CreateTexturePools()
 			m_BaseColorPoolSize,
 			TextureFormat_t::SBC1,
 			m_BaseColorTextureSize,
+			CTextureLayout::GetFullMipCount(
+				m_BaseColorTextureSize,
+				m_BaseColorTextureSize),
 			m_BaseColorPoolTextures))
 	{
 		return false;
@@ -1868,6 +1878,7 @@ bool CTerrainData::CreatePoolTextures(
 	uint32 poolSize,
 	TextureFormat_t::Enum format,
 	uint32 textureSize,
+	uint32 mipCount,
 	CUtlVector<TextureHandle>& outTextures)
 {
 	TextureDesc_t desc;
@@ -1875,7 +1886,7 @@ bool CTerrainData::CreatePoolTextures(
 	desc.m_Format = format;
 	desc.m_Width = textureSize;
 	desc.m_Height = textureSize;
-	desc.m_MipCount = CTextureLayout::GetFullMipCount(textureSize, textureSize);
+	desc.m_MipCount = mipCount;
 	const uint32 payloadSize = CTextureLayout::GetTexturePayloadByteSize(desc);
 	CUtlVector<uint8> zeroPayload;
 	zeroPayload.SetCount(int32(payloadSize));
@@ -2215,6 +2226,9 @@ bool CTerrainData::LoadPinnedBaseColorTiles(
 						record.m_BaseColorSize,
 						TextureFileFormat_t::BC1,
 						m_BaseColorTextureSize,
+						CTextureLayout::GetFullMipCount(
+							m_BaseColorTextureSize,
+							m_BaseColorTextureSize),
 						true,
 						payload);
 				}
@@ -2233,6 +2247,9 @@ bool CTerrainData::LoadPinnedBaseColorTiles(
 					uint32(bytes.Count()),
 					TextureFileFormat_t::BC1,
 					m_BaseColorTextureSize,
+					CTextureLayout::GetFullMipCount(
+						m_BaseColorTextureSize,
+						m_BaseColorTextureSize),
 					true,
 					payload);
 		}
@@ -2345,14 +2362,15 @@ bool CTerrainData::UploadPoolTexture(
 	TextureHandle hTexture,
 	const CUtlVector<uint8>& payload,
 	TextureFormat_t::Enum format,
-	uint32 textureSize)
+	uint32 textureSize,
+	uint32 mipCount)
 {
 	TextureDesc_t desc;
 	desc.m_Kind = TextureKind_t::Texture2D;
 	desc.m_Format = format;
 	desc.m_Width = textureSize;
 	desc.m_Height = textureSize;
-	desc.m_MipCount = CTextureLayout::GetFullMipCount(textureSize, textureSize);
+	desc.m_MipCount = mipCount;
 	if (uint32(payload.Count()) !=
 		CTextureLayout::GetTexturePayloadByteSize(desc))
 	{
@@ -2399,7 +2417,8 @@ bool CTerrainData::UploadWeights(
 			m_WeightsPoolTextures[slot],
 			payload,
 			TextureFormat_t::ARGB8,
-			m_WeightsTextureSize))
+			m_WeightsTextureSize,
+			s_TerrainWeightsMipCount))
 	{
 		return false;
 	}
@@ -2434,7 +2453,10 @@ bool CTerrainData::UploadBaseColor(
 			m_BaseColorPoolTextures[slot],
 			payload,
 			TextureFormat_t::SBC1,
-			m_BaseColorTextureSize))
+			m_BaseColorTextureSize,
+			CTextureLayout::GetFullMipCount(
+				m_BaseColorTextureSize,
+				m_BaseColorTextureSize)))
 	{
 		return false;
 	}

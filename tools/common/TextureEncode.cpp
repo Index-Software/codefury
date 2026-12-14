@@ -260,6 +260,7 @@ bool CTextureEncoder::EncodeImage(
 	TextureFileFormat_t::Enum format,
 	bool isSRGB,
 	TextureFileWrapMode_t::Enum wrapMode,
+	uint32 mipCount,
 	TextureData_t& outData)
 {
 	outData = TextureData_t();
@@ -271,18 +272,23 @@ bool CTextureEncoder::EncodeImage(
 
 	CUtlVector<TextureLevel_t> chain;
 	BuildChain(pixels, width, height, isSRGB, chain);
-	const uint32 mipCount = CTextureLayout::GetFullMipCount(width, height);
-	if (uint32(chain.Count()) != mipCount)
+	const uint32 fullMipCount = CTextureLayout::GetFullMipCount(
+		width,
+		height);
+	if (uint32(chain.Count()) != fullMipCount)
 	{
 		return false;
 	}
 
+	const uint32 encodedMipCount = mipCount == 0 || mipCount > fullMipCount
+		? fullMipCount
+		: mipCount;
 	outData = TextureData_t(
 		width,
 		height,
 		format,
 		TextureFileKind_t::Texture2D,
-		uint8(mipCount),
+		uint8(encodedMipCount),
 		isSRGB ? uint8(TextureFileFlags_t::SRGB) : 0,
 		0,
 		wrapMode);

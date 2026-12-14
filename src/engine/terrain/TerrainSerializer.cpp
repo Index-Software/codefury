@@ -127,14 +127,15 @@ static uint64 ExpectedRegionNodeCount(uint32 maxLevel)
 static uint32 ExpectedTextureBlobSize(
 	uint32 width,
 	uint32 height,
-	TextureFormat_t::Enum format)
+	TextureFormat_t::Enum format,
+	uint32 mipCount)
 {
 	TextureDesc_t desc;
 	desc.m_Kind = TextureKind_t::Texture2D;
 	desc.m_Format = format;
 	desc.m_Width = width;
 	desc.m_Height = height;
-	desc.m_MipCount = CTextureLayout::GetFullMipCount(width, height);
+	desc.m_MipCount = mipCount;
 
 	return uint32(s_TexturePayloadOffset) +
 		CTextureLayout::GetTexturePayloadByteSize(desc);
@@ -295,11 +296,13 @@ static bool IsValidWorldData(
 	const uint32 expectedWeightsSize = ExpectedTextureBlobSize(
 		weightsSize,
 		weightsSize,
-		TextureFormat_t::ARGB8);
+		TextureFormat_t::ARGB8,
+		s_TerrainWeightsMipCount);
 	const uint32 expectedBaseColorSize = ExpectedTextureBlobSize(
 		baseColorSize,
 		baseColorSize,
-		TextureFormat_t::BC1);
+		TextureFormat_t::BC1,
+		CTextureLayout::GetFullMipCount(baseColorSize, baseColorSize));
 	for (int32 i = 0; i < data.m_NodeRecords.Count(); i++)
 	{
 		const TerrainNodeRecord_t& record = data.m_NodeRecords[i];

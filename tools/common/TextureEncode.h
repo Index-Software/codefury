@@ -64,6 +64,7 @@ public:
 		TextureFileFormat_t::Enum format,
 		bool isSRGB,
 		TextureFileWrapMode_t::Enum wrapMode,
+		uint32 mipCount,
 		TextureData_t& outData);
 };
 

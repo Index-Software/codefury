@@ -2195,6 +2195,7 @@ static bool BuildWeights(
 			TextureFileFormat_t::ARGB8,
 			false,
 			TextureFileWrapMode_t::ClampToEdge,
+			s_TerrainWeightsMipCount,
 			texture))
 	{
 		return false;
@@ -2360,6 +2361,7 @@ static bool BuildBaseColorTile(
 			TextureFileFormat_t::BC1,
 			true,
 			TextureFileWrapMode_t::ClampToEdge,
+			0,
 			texture))
 	{
 		return false;

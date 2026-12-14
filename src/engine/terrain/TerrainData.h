@@ -23,6 +23,7 @@ static const uint32 s_TerrainNodeQuads = 32;
 static const uint32 s_TerrainNodeSamples = 35;
 static const uint32 s_TerrainHoleHeight = 0xFFFF;
 static const uint32 s_TerrainMaxPalette = 16;
+static const uint32 s_TerrainWeightsMipCount = 1;
 
 struct TerrainDetailBlend_t
 {
