@@ -227,6 +227,7 @@ float2 GetDirectionalShadow(
         shadowPos.w * texelRatio,
         isLast,
         chosenValid);
+    shadow = lerp(1.0, shadow, g_ShadowBiasParams.z);
 
     return float2(shadow, 4.0);
 }

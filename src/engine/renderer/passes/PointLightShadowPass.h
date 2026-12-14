@@ -33,6 +33,7 @@ private:
 		CMaterial* m_pMaterial;
 		CTexture* m_pTexture;
 		float32 m_Cutoff;
+		float32 m_CutoffFade;
 		CullMode_t::Enum m_CullMode;
 		int32 m_SubMeshIndex;
 
@@ -43,6 +44,7 @@ private:
 			m_pMaterial(CF_NULL),
 			m_pTexture(CF_NULL),
 			m_Cutoff(0.5f),
+			m_CutoffFade(0.0f),
 			m_CullMode(CullMode_t::Back),
 			m_SubMeshIndex(-1)
 		{

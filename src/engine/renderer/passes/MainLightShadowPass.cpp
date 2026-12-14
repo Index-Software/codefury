@@ -14,6 +14,7 @@
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
 #include <math.h>
+#include <string.h>
 
 static const float32 s_FallbackShadowHalfSize = 100.0f;
 static const float32 s_MinShadowDepthRange = 0.01f;
@@ -276,6 +277,16 @@ static void DrawShadowCasters(
 			if (!pCastMaterial)
 			{
 				continue;
+			}
+
+			if (pCastMaterial->GetShader().IsValid() &&
+				strcmp(
+					pCastMaterial->GetShader()->GetName(),
+					"lighting/ShadowCastCutout") == 0)
+			{
+				pCastMaterial->SetVector(
+					"CutoffFadeOffset",
+					CVector4(0.0f, 0.0f, 0.0f, 0.0f));
 			}
 
 			::DrawRenderItem(

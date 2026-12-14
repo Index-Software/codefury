@@ -27,7 +27,8 @@ FragmentOutput_t main(
 #ifdef CF_SHADOW_CUTOUT
     FragmentInput_t input,
     uniform float Cutoff,
-    uniform float CutoffFade
+    uniform float CutoffFade,
+    uniform float4 CutoffFadeOffset
 #endif // CF_SHADOW_CUTOUT
 )
 {
@@ -40,7 +41,7 @@ FragmentOutput_t main(
     if (CutoffFade != 0.0)
     {
         float fade = saturate(
-            (length(input.worldPos) - 25.0) / 25.0) *
+            (length(input.worldPos + CutoffFadeOffset.xyz) - 25.0) / 25.0) *
             saturate(CutoffFade);
         cutoff *= 1.0 - fade;
     }

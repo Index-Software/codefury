@@ -134,6 +134,9 @@ bool CShadowResources::Init(IRenderer& renderer)
 		m_pCutoutCastMaterial->SetShader(pCutoutDepthShader.Get());
 		m_pCutoutCastMaterial->SetFloat("Cutoff", 0.5f);
 		m_pCutoutCastMaterial->SetFloat("CutoffFade", 0.0f);
+		m_pCutoutCastMaterial->SetVector(
+			"CutoffFadeOffset",
+			CVector4(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 	else
 	{

@@ -139,6 +139,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float CutoffFade;
 };
+[vk::binding(25, 0)] cbuffer CutoffFadeOffsetParams
+{
+    float4 CutoffFadeOffset;
+};
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
 #endif // CF_SHADOW_CUTOUT
 
@@ -154,7 +158,7 @@ float4 fragMain(VertexOutput_t input) : SV_Target
     if (CutoffFade != 0.0)
     {
         float fade = saturate(
-            (length(input.worldPos) - 25.0) / 25.0) *
+            (length(input.worldPos + CutoffFadeOffset.xyz) - 25.0) / 25.0) *
             saturate(CutoffFade);
         cutoff *= 1.0 - fade;
     }

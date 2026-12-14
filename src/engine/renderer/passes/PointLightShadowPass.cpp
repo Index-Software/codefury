@@ -14,11 +14,13 @@
 #include "renderer/ShadowLayout.h"
 #include "ecs/components/Light.h"
 #include "mathsfury/Vector3.h"
+#include "mathsfury/Vector4.h"
 #include "mathsfury/Matrix4.h"
 #include "mathsfury/Maths.h"
 #include "config/ConfigVar.h"
 #include "ecs/components/Transform.h"
 #include <math.h>
+#include <string.h>
 
 static CConfigVar s_rShadowCache(
 	"r_shadowcache",
@@ -93,6 +95,14 @@ void CPointLightShadowPass::Render(
 		1.0f,
 		0);
 #endif // CF_POINT_SHADOW_ATLAS
+
+	const CVector3d cameraPos = pManager->GetRenderOrigin();
+	const CVector3d fadeOffsetPos = lightPos - cameraPos;
+	const CVector4 castFadeOffset(
+		float32(fadeOffsetPos.m_X),
+		float32(fadeOffsetPos.m_Y),
+		float32(fadeOffsetPos.m_Z),
+		0.0f);
 
 	CVector3 targets[6] = {
 		CVector3(1.0f, 0.0f, 0.0f),
@@ -208,6 +218,16 @@ void CPointLightShadowPass::Render(
 					continue;
 				}
 
+				if (pCastMaterial->GetShader().IsValid() &&
+					strcmp(
+						pCastMaterial->GetShader()->GetName(),
+						"lighting/ShadowCastCutout") == 0)
+				{
+					pCastMaterial->SetVector(
+						"CutoffFadeOffset",
+						castFadeOffset);
+				}
+
 				::DrawRenderItem(
 					renderItem,
 					*context.m_pRenderer,
@@ -290,6 +310,9 @@ bool CPointLightShadowPass::UpdateCache(
 			const float32 cutoff = pMaterial
 				? pMaterial->GetFloat("Cutoff", 0.5f)
 				: 0.5f;
+			const float32 cutoffFade = pMaterial
+				? pMaterial->GetFloat("CutoffFade", 0.0f)
+				: 0.0f;
 			const CullMode_t::Enum cullMode = pMaterial
 				? pMaterial->GetCullMode()
 				: CullMode_t::Back;
@@ -300,6 +323,7 @@ bool CPointLightShadowPass::UpdateCache(
 				caster.m_pMaterial != pMaterial ||
 				caster.m_pTexture != pTexture ||
 				caster.m_Cutoff != cutoff ||
+				caster.m_CutoffFade != cutoffFade ||
 				caster.m_CullMode != cullMode ||
 				caster.m_SubMeshIndex != renderItem.m_SubMeshIndex ||
 				caster.m_Model != model)
@@ -310,6 +334,7 @@ bool CPointLightShadowPass::UpdateCache(
 				caster.m_pMaterial = pMaterial;
 				caster.m_pTexture = pTexture;
 				caster.m_Cutoff = cutoff;
+				caster.m_CutoffFade = cutoffFade;
 				caster.m_CullMode = cullMode;
 				caster.m_SubMeshIndex = renderItem.m_SubMeshIndex;
 				hasChanged = true;
