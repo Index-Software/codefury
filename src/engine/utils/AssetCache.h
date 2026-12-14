@@ -67,13 +67,15 @@ public:
 		}
 	}
 
-	void ReleaseUnused()
+	void ReleaseUnused(bool (*pShouldRelease)(T*) = CF_NULL)
 	{
 		for (int32 i = m_Entries.Count() - 1; i >= 0; i--)
 		{
-			if (m_Entries[i].m_pData->GetRefCount() == 1)
+			T* pData = m_Entries[i].m_pData;
+			if (pData->GetRefCount() == 1 ||
+				(pShouldRelease && pShouldRelease(pData)))
 			{
-				CRefCounted::SafeRelease(m_Entries[i].m_pData);
+				CRefCounted::SafeRelease(pData);
 				m_Entries.RemoveAt(i);
 			}
 		}

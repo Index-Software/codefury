@@ -373,7 +373,7 @@ CRef<CModel> CModelCache::LoadFromFileAsync(
 			ThreadPriority_t::Low,
 			128 * 1024,
 			LoadModelJob) ||
-		!s_LoadQueue.Push(pJob))
+		!s_LoadQueue.PushWithWait(pJob))
 	{
 		Warning(
 			"[CModelCache] Failed to queue model %s, loading synchronously\n",
@@ -404,9 +404,14 @@ void CModelCache::Release(CModel* pModel)
 	s_Pending.Release(pModel);
 }
 
+static bool IsFailedModel(CModel* pModel)
+{
+	return pModel->GetLoadState() == int32(AssetLoadState_t::Failed);
+}
+
 void CModelCache::ReleaseUnused()
 {
-	s_Cache.ReleaseUnused();
+	s_Cache.ReleaseUnused(IsFailedModel);
 }
 
 void CModelCache::ReleaseAll()

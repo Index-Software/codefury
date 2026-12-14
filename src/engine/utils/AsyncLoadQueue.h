@@ -12,12 +12,15 @@
 #pragma once
 
 #include "thread/LoaderThread.h"
+#include "thread/Thread.h"
 #include "thread/ThreadMutex.h"
 #include "utils/UtlMemory.h"
 #include "utils/UtlVector.h"
 #include <new>
 
 static const uint32 s_SyncLoadSleepMicroseconds = 100;
+static const uint32 s_MaxQueueSpaceWaitMicroseconds = 1000 * 1000;
+static const uint32 s_QueueSpaceWaitSleepMicroseconds = 1000;
 
 template<typename Job_t>
 class CAsyncLoadQueue
@@ -54,6 +57,24 @@ public:
 	bool Push(Job_t* pJob)
 	{
 		return m_Loader.Push(pJob);
+	}
+
+	bool PushWithWait(Job_t* pJob)
+	{
+		uint32 waited = 0;
+		while (!Push(pJob))
+		{
+			if (!m_Loader.IsRunning() ||
+				waited >= s_MaxQueueSpaceWaitMicroseconds)
+			{
+				return false;
+			}
+
+			CThread::Sleep(s_QueueSpaceWaitSleepMicroseconds);
+			waited += s_QueueSpaceWaitSleepMicroseconds;
+		}
+
+		return true;
 	}
 
 	Job_t* CreateJob()

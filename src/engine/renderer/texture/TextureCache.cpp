@@ -295,7 +295,7 @@ bool CTextureCache::EnqueueLoad(
 			ThreadPriority_t::Low,
 			128 * 1024,
 			LoadTextureJob) ||
-		!s_LoadQueue.Push(pJob))
+		!s_LoadQueue.PushWithWait(pJob))
 	{
 		CAsyncLoadQueue<TextureLoadJob_t>::DeleteJob(pJob);
 		pTexture->SetLoadState(AssetLoadState_t::Unloaded);
