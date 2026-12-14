@@ -31,7 +31,7 @@ echo "Cleaning previous build..."
 rm -rf "$BUILD_DIR/bin/linux-x86_64" "$BUILD_DIR/obj/linux-x86_64" "$CMAKE_DIR" || true
 
 export BUILD_TYPE=Release
-GCMGL_STATS="${GCMGL_STATS:-0}"
+GCMGL_STATS="${GCMGL_STATS:-1}"
 
 mkdir -p "$CMAKE_DIR"
 
