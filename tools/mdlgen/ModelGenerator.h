@@ -35,13 +35,19 @@ struct ModelGenerateOptions_t
 	ModelLodMode_t::Enum m_Mode;
 	bool m_HasTangents;
 	bool m_HasWindWeights;
+	bool m_MergeMaterialPrimitives;
+	bool m_StripSkinning;
+	bool m_StripMorphs;
 
 	ModelGenerateOptions_t() :
 		m_RatioCount(0),
 		m_ScreenSizeCount(0),
 		m_Mode(ModelLodMode_t::Attributes),
 		m_HasTangents(false),
-		m_HasWindWeights(false)
+		m_HasWindWeights(false),
+		m_MergeMaterialPrimitives(false),
+		m_StripSkinning(false),
+		m_StripMorphs(false)
 	{
 		for (int32 i = 0; i < 7; i++)
 		{

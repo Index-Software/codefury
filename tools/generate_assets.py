@@ -32,7 +32,16 @@ ASSET_OPTIONS = (
 )
 FORMAT_VALUES = ("auto", "argb8", "bc1", "bc3")
 WRAP_VALUES = ("repeat", "mirror", "clamp")
-MODEL_OPTIONS = ("lods", "lodScreenSizes", "lodMode", "tangents", "windWeights")
+MODEL_OPTIONS = (
+    "lods",
+    "lodScreenSizes",
+    "lodMode",
+    "tangents",
+    "windWeights",
+    "mergeMaterialPrimitives",
+    "stripSkinning",
+    "stripMorphs",
+)
 LOD_MODE_VALUES = ("attributes", "prune", "sloppy")
 ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
 ENVIRONMENT_FACE_SIZE = 1024
@@ -474,6 +483,20 @@ class GenerateAssets:
                 options["windWeights"], bool
             ):
                 raise ValueError(f"invalid windWeights for {name}")
+            if "mergeMaterialPrimitives" in options and not isinstance(
+                options["mergeMaterialPrimitives"], bool
+            ):
+                raise ValueError(
+                    f"invalid mergeMaterialPrimitives for {name}"
+                )
+            if "stripSkinning" in options and not isinstance(
+                options["stripSkinning"], bool
+            ):
+                raise ValueError(f"invalid stripSkinning for {name}")
+            if "stripMorphs" in options and not isinstance(
+                options["stripMorphs"], bool
+            ):
+                raise ValueError(f"invalid stripMorphs for {name}")
             if not (src_dir / name).is_file() or (
                 (src_dir / name).suffix.lower() not in MODEL_SUFFIXES
             ):
@@ -518,6 +541,12 @@ class GenerateAssets:
             arguments.append("--tangents")
         if options.get("windWeights") is True:
             arguments.append("--wind-weights")
+        if options.get("mergeMaterialPrimitives") is True:
+            arguments.append("--merge-material-primitives")
+        if options.get("stripSkinning") is True:
+            arguments.append("--strip-skinning")
+        if options.get("stripMorphs") is True:
+            arguments.append("--strip-morphs")
 
         return arguments
 

@@ -62,11 +62,17 @@ struct GenerateContext_t
 	bool m_StorePrimitives;
 	bool m_GenerateTangents;
 	bool m_GenerateWindWeights;
+	bool m_MergeMaterialPrimitives;
+	bool m_StripSkinning;
+	bool m_StripMorphs;
 
 	GenerateContext_t() :
 		m_StorePrimitives(false),
 		m_GenerateTangents(false),
-		m_GenerateWindWeights(false)
+		m_GenerateWindWeights(false),
+		m_MergeMaterialPrimitives(false),
+		m_StripSkinning(false),
+		m_StripMorphs(false)
 	{
 	}
 };
@@ -769,6 +775,59 @@ static bool EmitPrimitive(
 	return EmitChunk(context, vertices, chunk, materialSlot);
 }
 
+static bool MergeMaterialPrimitives(GenerateContext_t& context)
+{
+	CUtlVector<StoredPrimitive_t> merged;
+	for (int32 i = 0; i < context.m_Primitives.Count(); i++)
+	{
+		const StoredPrimitive_t& primitive = context.m_Primitives[i];
+		int32 target = -1;
+		for (int32 j = 0; j < merged.Count(); j++)
+		{
+			if (merged[j].m_MaterialSlot == primitive.m_MaterialSlot)
+			{
+				target = j;
+
+				break;
+			}
+		}
+		if (target < 0)
+		{
+			merged.AddToTail(primitive);
+
+			continue;
+		}
+
+		StoredPrimitive_t& destination = merged[target];
+		const uint32 vertexOffset = uint32(destination.m_Vertices.Count());
+		for (int32 j = 0; j < primitive.m_Vertices.Count(); j++)
+		{
+			destination.m_Vertices.AddToTail(primitive.m_Vertices[j]);
+		}
+		for (int32 j = 0; j < primitive.m_Indices.Count(); j++)
+		{
+			destination.m_Indices.AddToTail(
+				primitive.m_Indices[j] + vertexOffset);
+		}
+	}
+
+	context.m_Primitives = merged;
+	for (int32 i = 0; i < context.m_Primitives.Count(); i++)
+	{
+		const StoredPrimitive_t& primitive = context.m_Primitives[i];
+		if (!EmitPrimitive(
+			context,
+			primitive.m_Vertices,
+			primitive.m_Indices,
+			primitive.m_MaterialSlot))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
 static bool GenerateLod(
 	const GenerateContext_t& baseContext,
 	float32 ratio,
@@ -1041,7 +1100,7 @@ static bool GeneratePrimitive(
 			pNode,
 			"only triangle primitives are supported");
 	}
-	if (primitive.targets_count != 0)
+	if (primitive.targets_count != 0 && !context.m_StripMorphs)
 	{
 		return FailNode(context, pNode, "morph targets are not supported");
 	}
@@ -1305,13 +1364,18 @@ static bool GeneratePrimitive(
 
 	OptimizePrimitive(vertices, filtered);
 
-	if (context.m_StorePrimitives)
+	if (context.m_StorePrimitives || context.m_MergeMaterialPrimitives)
 	{
 		StoredPrimitive_t stored;
 		stored.m_Vertices = vertices;
 		stored.m_Indices = filtered;
 		stored.m_MaterialSlot = materialSlot;
 		context.m_Primitives.AddToTail(stored);
+	}
+
+	if (context.m_MergeMaterialPrimitives)
+	{
+		return true;
 	}
 
 	return EmitPrimitive(context, vertices, filtered, materialSlot);
@@ -1330,7 +1394,8 @@ static bool GenerateNode(
 	{
 		return Fail(context, "node hierarchy is too deep");
 	}
-	if (pNode->skin || pNode->weights_count != 0)
+	if ((pNode->skin && !context.m_StripSkinning) ||
+		(pNode->weights_count != 0 && !context.m_StripMorphs))
 	{
 		return FailNode(
 			context,
@@ -1494,6 +1559,10 @@ bool CModelGenerator::Generate(
 	context.m_StorePrimitives = generateOptions.m_RatioCount > 0;
 	context.m_GenerateTangents = generateOptions.m_HasTangents;
 	context.m_GenerateWindWeights = generateOptions.m_HasWindWeights;
+	context.m_MergeMaterialPrimitives =
+		generateOptions.m_MergeMaterialPrimitives;
+	context.m_StripSkinning = generateOptions.m_StripSkinning;
+	context.m_StripMorphs = generateOptions.m_StripMorphs;
 	if (generateOptions.m_HasTangents)
 	{
 		context.m_Model.m_VertexLayout =
@@ -1565,7 +1634,7 @@ bool CModelGenerator::Generate(
 		return ReturnError(context, outError);
 	}
 
-	if (data.m_pData->skins_count != 0)
+	if (data.m_pData->skins_count != 0 && !context.m_StripSkinning)
 	{
 		Fail(context, "skinning is not supported");
 
@@ -1601,6 +1670,14 @@ bool CModelGenerator::Generate(
 				return false;
 			}
 		}
+	}
+
+	if (context.m_MergeMaterialPrimitives &&
+		!MergeMaterialPrimitives(context))
+	{
+		outError = context.m_Error;
+
+		return false;
 	}
 
 	if (!FinalizeBounds(context))
@@ -1860,7 +1937,8 @@ static void PrintUsage()
 		stderr,
 		"usage: mdlgen <input.glb|gltf> <output.mdl> [--lods=r1,r2,...] "
 		"[--lod-screen-sizes=s1,s2,...] [--lod-mode=MODE] [--tangents] "
-		"[--wind-weights]\n"
+		"[--wind-weights] [--merge-material-primitives] "
+		"[--strip-skinning] [--strip-morphs]\n"
 		"       mdlgen --dump <file.mdl>\n"
 		"       mdlgen --version\n");
 }
@@ -1923,6 +2001,9 @@ static bool ParseLodOptions(
 	bool hasMode = false;
 	bool hasTangents = false;
 	bool hasWindWeights = false;
+	bool hasMergeMaterialPrimitives = false;
+	bool hasStripSkinning = false;
+	bool hasStripMorphs = false;
 	for (int32 i = 3; i < argc; i++)
 	{
 		const char* pArgument = argv[i];
@@ -1949,6 +2030,42 @@ static bool ParseLodOptions(
 
 			hasWindWeights = true;
 			outOptions.m_HasWindWeights = true;
+		}
+		else if (strcmp(pArgument, "--merge-material-primitives") == 0)
+		{
+			if (hasMergeMaterialPrimitives)
+			{
+				outError = "--merge-material-primitives given more than once";
+
+				return false;
+			}
+
+			hasMergeMaterialPrimitives = true;
+			outOptions.m_MergeMaterialPrimitives = true;
+		}
+		else if (strcmp(pArgument, "--strip-skinning") == 0)
+		{
+			if (hasStripSkinning)
+			{
+				outError = "--strip-skinning given more than once";
+
+				return false;
+			}
+
+			hasStripSkinning = true;
+			outOptions.m_StripSkinning = true;
+		}
+		else if (strcmp(pArgument, "--strip-morphs") == 0)
+		{
+			if (hasStripMorphs)
+			{
+				outError = "--strip-morphs given more than once";
+
+				return false;
+			}
+
+			hasStripMorphs = true;
+			outOptions.m_StripMorphs = true;
 		}
 		else if (strncmp(pArgument, "--lods=", 7) == 0)
 		{
