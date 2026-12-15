@@ -567,7 +567,7 @@ bool CTexture::CreateCubemapFromEquirect(const char* pFilename, int32 faceSize)
 	}
 
 	Msg(
-		"Converting equirectangular to cubemap (%dx%d)...\n",
+		"[CTexture] Converting equirectangular to cubemap (%dx%d)...\n",
 		faceSize,
 		faceSize);
 

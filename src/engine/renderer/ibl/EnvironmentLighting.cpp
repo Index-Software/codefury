@@ -88,7 +88,7 @@ static bool LoadPrefiltered(
 		return false;
 	}
 
-	Msg("Loaded prefiltered environment %s\n", prefilteredPath);
+	Msg("[CEnvironmentLighting] Loaded prefiltered environment %s\n", prefilteredPath);
 
 	return true;
 }

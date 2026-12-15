@@ -55,7 +55,7 @@ bool CFont::LoadFromFile(
 	}
 
 	Msg(
-		"Font %s loaded: %d glyphs, atlas %ux%u, em %.1f, "
+		"[CFont] Font %s loaded: %d glyphs, atlas %ux%u, em %.1f, "
 		"distance range %.1f\n",
 		pMetricsFilename,
 		m_Glyphs.Count(),
