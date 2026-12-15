@@ -11,6 +11,7 @@
 #include "Runtime.h"
 #include "Class.h"
 #include "WrenBind.h"
+#include "wren/wrenbind/generated/WrenBindGenerated.h"
 #include "renderer/Renderer.h"
 #include "utils/Utils.h"
 #include "dbg.h"
@@ -24,14 +25,6 @@ static void FreeModuleSource(
 {
 	free(const_cast<char*>(result.source));
 }
-
-class CUI;
-class CDebug;
-class CEntityRegistry;
-class CScene;
-class CRenderQueueManager;
-class IInput;
-class IAudio;
 
 static bool CallMethod(
 	WrenVM* pVM,
@@ -98,14 +91,7 @@ void CWrenManager::Shutdown()
 		m_pVM = CF_NULL;
 	}
 
-	CWrenBindSingleton<IRenderer>::Set(WB_NULL);
-	CWrenBindSingleton<CUI>::Set(WB_NULL);
-	CWrenBindSingleton<CDebug>::Set(WB_NULL);
-	CWrenBindSingleton<CEntityRegistry>::Set(WB_NULL);
-	CWrenBindSingleton<CScene>::Set(WB_NULL);
-	CWrenBindSingleton<CRenderQueueManager>::Set(WB_NULL);
-	CWrenBindSingleton<IInput>::Set(WB_NULL);
-	CWrenBindSingleton<IAudio>::Set(WB_NULL);
+	WrenBindClearSingletons();
 }
 
 WrenVM* CWrenManager::GetVM() const

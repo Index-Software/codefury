@@ -143,55 +143,16 @@ set(WREN_BIND_GEN_H ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/wrenbind/generat
 file(GLOB_RECURSE WREN_SCRIPT_INPUTS
 	${CMAKE_CURRENT_SOURCE_DIR}/content/*.wren)
 
-set(WREN_BIND_INPUTS
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/ui/UI.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/debug/Debug.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/scene/Scene.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/RenderQueue.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/input/Input.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/input/InputActions.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/audio/Audio.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/input/controllers/FreeCamera.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/Skybox.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/shader/Shader.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/material/Material.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/material/MaterialCache.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/texture/Texture.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/texture/TextureCache.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Camera.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/EntityRegistry.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Transform.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Light.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Mesh.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Scatter.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/terrain/CTerrain.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/config/ConfigVar.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/config/Console.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/MeshBuilder.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/model/Model.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/model/ModelCache.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CColor.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CVector2.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CVector3.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CVector3d.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CMatrix4.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CMaths.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/IRenderer.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CTime.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CFileUtils.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/display/CDisplay.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/application/Application.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/Platform.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/InputMods.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/SoundLoadState.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/AssetLoadState.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/Anchor.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/ShaderType.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/LightType.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/AntialiasingMode.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/FaceOrientation.h
-	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/TextureWrapMode.h
-)
+set(WREN_BIND_INPUTS_FILE ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/wrenbind/WrenBindInputs.txt)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${WREN_BIND_INPUTS_FILE})
+
+set(WREN_BIND_INPUTS "")
+file(STRINGS ${WREN_BIND_INPUTS_FILE} _wrenBindInputLines)
+foreach(_wrenBindInputLine ${_wrenBindInputLines})
+	if(_wrenBindInputLine)
+		list(APPEND WREN_BIND_INPUTS ${CMAKE_CURRENT_SOURCE_DIR}/${_wrenBindInputLine})
+	endif()
+endforeach()
 
 set(WREN_CODEGEN_INPUT_ARGS "")
 foreach(_wrenInput ${WREN_BIND_INPUTS})
@@ -229,6 +190,7 @@ add_custom_command(
 	DEPENDS
 		${WREN_CODEGEN_DEPS}
 		${WREN_BIND_INPUTS}
+		${WREN_BIND_INPUTS_FILE}
 		${WREN_SCRIPT_INPUTS}
 	COMMENT "Generating Wren bindings..."
 )

@@ -27,4 +27,6 @@ class IAudio;
 class CEntityRegistry;
 class IRenderer;
 
+void WrenBindClearSingletons();
+
 #endif // WREN_BIND_GENERATED_H

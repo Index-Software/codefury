@@ -281,13 +281,6 @@ bool CEngine::Init()
 	if (pScriptPath)
 	{
 		WREN_SET_SINGLETON(IRenderer, m_pRenderer);
-		WREN_SET_SINGLETON(CUI, m_pGUI);
-		WREN_SET_SINGLETON(CDebug, m_pDebug);
-		WREN_SET_SINGLETON(CEntityRegistry, m_pRegistry);
-		WREN_SET_SINGLETON(CScene, m_pScene);
-		WREN_SET_SINGLETON(CRenderQueueManager, m_pRenderQueue);
-		WREN_SET_SINGLETON(IInput, pInput);
-		WREN_SET_SINGLETON(IAudio, m_pAudioManager->Get());
 
 		if (!m_pWrenManager->Init())
 		{

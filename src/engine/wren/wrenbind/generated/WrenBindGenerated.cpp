@@ -4111,3 +4111,15 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 
 	return methods;
 }
+
+void WrenBindClearSingletons()
+{
+	CWrenBindSingleton<CUI>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<CDebug>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<CRenderQueueManager>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<CScene>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<IInput>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<IAudio>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<CEntityRegistry>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<IRenderer>::s_pInstance = WB_NULL;
+}
