@@ -6,6 +6,9 @@ class IInput {
   foreign static getLookY()
   foreign static getMoveX()
   foreign static getMoveY()
+  foreign static getMouseX()
+  foreign static getMouseY()
+  foreign static isMouseButtonDown(button)
 
   foreign static isKeyDown(key)
   foreign static wasKeyPressed(key)

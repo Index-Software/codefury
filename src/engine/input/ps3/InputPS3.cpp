@@ -159,6 +159,21 @@ float32 CInputPS3::GetMoveY()
 	return 0.0f;
 }
 
+float32 CInputPS3::GetMouseX() const
+{
+	return 0.0f;
+}
+
+float32 CInputPS3::GetMouseY() const
+{
+	return 0.0f;
+}
+
+bool CInputPS3::IsMouseButtonDown(int32) const
+{
+	return false;
+}
+
 bool CInputPS3::IsKeyDown(int32 key)
 {
 	if (key < 0 || key >= s_MaxKeys)

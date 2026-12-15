@@ -33,6 +33,10 @@ public:
 	float32 GetMoveX() CF_OVERRIDE;
 	float32 GetMoveY() CF_OVERRIDE;
 
+	float32 GetMouseX() const CF_OVERRIDE;
+	float32 GetMouseY() const CF_OVERRIDE;
+	bool IsMouseButtonDown(int32 button) const CF_OVERRIDE;
+
 	bool IsKeyDown(int32 key) CF_OVERRIDE;
 	bool WasKeyPressed(int32 key) CF_OVERRIDE;
 	bool WasKeyReleased(int32 key) CF_OVERRIDE;
@@ -66,6 +70,8 @@ private:
 	GLFWwindow* m_pWindow;
 	float64 m_PreviousMouseX;
 	float64 m_PreviousMouseY;
+	float32 m_MouseX;
+	float32 m_MouseY;
 	float32 m_AccumulatedLookX;
 	float32 m_AccumulatedLookY;
 	int32 m_KeyEventCount;

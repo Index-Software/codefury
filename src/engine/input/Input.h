@@ -55,6 +55,22 @@ public:
 	virtual float32 GetMoveX() WREN_BIND_SINGLETON("getMoveX()", s_pInput) = 0;
 	virtual float32 GetMoveY() WREN_BIND_SINGLETON("getMoveY()", s_pInput) = 0;
 
+	virtual float32 GetMouseX() const
+		WREN_BIND_SINGLETON("getMouseX()", s_pInput)
+	{
+		return 0.0f;
+	}
+	virtual float32 GetMouseY() const
+		WREN_BIND_SINGLETON("getMouseY()", s_pInput)
+	{
+		return 0.0f;
+	}
+	virtual bool IsMouseButtonDown(int32) const
+		WREN_BIND_SINGLETON("isMouseButtonDown(_)", s_pInput)
+	{
+		return false;
+	}
+
 	virtual bool IsKeyDown(int32 key)
 		WREN_BIND_SINGLETON("isKeyDown(_)", s_pInput) = 0;
 	virtual bool WasKeyPressed(int32 key)

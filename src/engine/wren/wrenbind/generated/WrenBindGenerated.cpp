@@ -1003,6 +1003,21 @@ static void WrenBindForward_IInput_getMoveY_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IInput>::s_pInstance->GetMoveY()));
 }
 
+static void WrenBindForward_IInput_getMouseX_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IInput>::s_pInstance->GetMouseX()));
+}
+
+static void WrenBindForward_IInput_getMouseY_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IInput>::s_pInstance->GetMouseY()));
+}
+
+static void WrenBindForward_IInput_isMouseButtonDown_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<IInput>::s_pInstance->IsMouseButtonDown(static_cast<int32>(wrenGetSlotDouble(pVM, 1))));
+}
+
 static void WrenBindForward_IInput_isKeyDown_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<IInput>::s_pInstance->IsKeyDown(static_cast<int32>(wrenGetSlotDouble(pVM, 1))));
@@ -2860,6 +2875,9 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("IInput", "getLookY()", WrenBindForward_IInput_getLookY_0param, true),
 	BIND("IInput", "getMoveX()", WrenBindForward_IInput_getMoveX_0param, true),
 	BIND("IInput", "getMoveY()", WrenBindForward_IInput_getMoveY_0param, true),
+	BIND("IInput", "getMouseX()", WrenBindForward_IInput_getMouseX_0param, true),
+	BIND("IInput", "getMouseY()", WrenBindForward_IInput_getMouseY_0param, true),
+	BIND("IInput", "isMouseButtonDown(_)", WrenBindForward_IInput_isMouseButtonDown_1param, true),
 	BIND("IInput", "isKeyDown(_)", WrenBindForward_IInput_isKeyDown_1param, true),
 	BIND("IInput", "wasKeyPressed(_)", WrenBindForward_IInput_wasKeyPressed_1param, true),
 	BIND("IInput", "wasKeyReleased(_)", WrenBindForward_IInput_wasKeyReleased_1param, true),

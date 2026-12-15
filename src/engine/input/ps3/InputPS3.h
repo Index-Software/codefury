@@ -32,6 +32,10 @@ public:
 	float32 GetMoveX() CF_OVERRIDE;
 	float32 GetMoveY() CF_OVERRIDE;
 
+	float32 GetMouseX() const CF_OVERRIDE;
+	float32 GetMouseY() const CF_OVERRIDE;
+	bool IsMouseButtonDown(int32 button) const CF_OVERRIDE;
+
 	bool IsKeyDown(int32 key) CF_OVERRIDE;
 	bool WasKeyPressed(int32 key) CF_OVERRIDE;
 	bool WasKeyReleased(int32 key) CF_OVERRIDE;

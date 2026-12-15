@@ -21,6 +21,8 @@ CInputGLFW::CInputGLFW() :
 	m_pWindow(CF_NULL),
 	m_PreviousMouseX(0.0),
 	m_PreviousMouseY(0.0),
+	m_MouseX(0.0f),
+	m_MouseY(0.0f),
 	m_AccumulatedLookX(0.0f),
 	m_AccumulatedLookY(0.0f),
 	m_KeyEventCount(0),
@@ -88,12 +90,14 @@ void CInputGLFW::Update()
 	m_AccumulatedLookX = 0.0f;
 	m_AccumulatedLookY = 0.0f;
 
+	float64 x = 0.0;
+	float64 y = 0.0;
+	glfwGetCursorPos(m_pWindow, &x, &y);
+	m_MouseX = static_cast<float32>(x);
+	m_MouseY = static_cast<float32>(y);
+
 	if (m_IsMouseActive)
 	{
-		float64 x;
-		float64 y;
-		glfwGetCursorPos(m_pWindow, &x, &y);
-
 		if (m_HasMouseOrigin)
 		{
 			m_AccumulatedLookX = static_cast<float32>(x - m_PreviousMouseX);
@@ -181,6 +185,26 @@ float32 CInputGLFW::GetMoveY()
 	}
 
 	return moveY;
+}
+
+float32 CInputGLFW::GetMouseX() const
+{
+	return m_MouseX;
+}
+
+float32 CInputGLFW::GetMouseY() const
+{
+	return m_MouseY;
+}
+
+bool CInputGLFW::IsMouseButtonDown(int32 button) const
+{
+	if (!m_pWindow || button < 0 || button > GLFW_MOUSE_BUTTON_LAST)
+	{
+		return false;
+	}
+
+	return glfwGetMouseButton(m_pWindow, button) == GLFW_PRESS;
 }
 
 bool CInputGLFW::IsKeyDown(int32 key)
