@@ -13,6 +13,7 @@
 
 #include "platform.h"
 #include "WrenBind.h"
+#include "utils/FixedString.h"
 
 extern const char* const g_ConfigFilePath;
 
@@ -68,6 +69,7 @@ public:
 		uint32 flags,
 		const char* pHelp = CF_NULL);
 
+	static const int32 s_MaxNameLength = 64;
 	static const int32 s_MaxValueLength = 32;
 
 	float32 GetFloat() const;
@@ -100,12 +102,34 @@ public:
 		WREN_BIND_STATIC("setInt(_,_)");
 	static void AssignBool(const char* pName, bool value)
 		WREN_BIND_STATIC("setBool(_,_)");
+	static bool RegisterFloat(
+		const char* pName,
+		float32 defaultValue,
+		float32 minValue,
+		float32 maxValue,
+		const char* pHelp,
+		bool archived)
+		WREN_BIND_STATIC("registerFloat(_,_,_,_,_,_)");
+	static bool RegisterInt(
+		const char* pName,
+		int32 defaultValue,
+		int32 minValue,
+		int32 maxValue,
+		const char* pHelp,
+		bool archived)
+		WREN_BIND_STATIC("registerInt(_,_,_,_,_,_)");
+	static bool RegisterBool(
+		const char* pName,
+		bool defaultValue,
+		const char* pHelp,
+		bool archived)
+		WREN_BIND_STATIC("registerBool(_,_,_,_)");
 private:
 	void Register();
 	void Clamp();
 
 	char m_Name[64];
-	const char* m_pHelp;
+	CFixedString m_Help;
 	CConfigVar* m_pNext;
 	union
 	{

@@ -8,7 +8,10 @@
 
 #include "ConfigVar.h"
 #include "dbg.h"
+#include "utils/UtlMemory.h"
+#include "utils/UtlVector.h"
 #include "utils/Utils.h"
+#include <new>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,12 +21,20 @@ const char* const g_ConfigFilePath = "cfg/config.cfg";
 static CConfigVar* s_pFirstVar = CF_NULL;
 static CConfigVar* s_pLastVar = CF_NULL;
 
+struct PendingConfigVar_t
+{
+	CFixedString m_Name;
+	CFixedString m_Value;
+};
+
+static CUtlVector<PendingConfigVar_t> s_PendingVars;
+
 CConfigVar::CConfigVar(
 	const char* pName,
 	float32 defaultValue,
 	uint32 flags,
 	const char* pHelp) :
-	m_pHelp(pHelp ? pHelp : ""),
+	m_Help(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_FloatValue(defaultValue),
 	m_Min(0.0f),
@@ -46,7 +57,7 @@ CConfigVar::CConfigVar(
 	float32 minValue,
 	float32 maxValue,
 	const char* pHelp) :
-	m_pHelp(pHelp ? pHelp : ""),
+	m_Help(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_FloatValue(defaultValue),
 	m_Min(minValue),
@@ -67,7 +78,7 @@ CConfigVar::CConfigVar(
 	int32 defaultValue,
 	uint32 flags,
 	const char* pHelp) :
-	m_pHelp(pHelp ? pHelp : ""),
+	m_Help(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_IntValue(defaultValue),
 	m_Min(0.0f),
@@ -90,7 +101,7 @@ CConfigVar::CConfigVar(
 	int32 minValue,
 	int32 maxValue,
 	const char* pHelp) :
-	m_pHelp(pHelp ? pHelp : ""),
+	m_Help(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_IntValue(defaultValue),
 	m_Min(float32(minValue)),
@@ -111,7 +122,7 @@ CConfigVar::CConfigVar(
 	bool defaultValue,
 	uint32 flags,
 	const char* pHelp) :
-	m_pHelp(pHelp ? pHelp : ""),
+	m_Help(pHelp ? pHelp : ""),
 	m_pNext(CF_NULL),
 	m_BoolValue(defaultValue),
 	m_Min(0.0f),
@@ -174,7 +185,7 @@ const char* CConfigVar::GetName() const
 
 const char* CConfigVar::GetHelp() const
 {
-	return m_pHelp;
+	return m_Help.c_str();
 }
 
 void CConfigVar::FormatValue(char (&buffer)[s_MaxValueLength]) const
@@ -346,6 +357,80 @@ void CConfigVar::AssignBool(const char* pName, bool value)
 	pConfigVar->SetBool(value);
 }
 
+bool CConfigVar::RegisterFloat(
+	const char* pName,
+	float32 defaultValue,
+	float32 minValue,
+	float32 maxValue,
+	const char* pHelp,
+	bool archived)
+{
+	void* pMemory = CUtlMemory::Alloc(sizeof(CConfigVar));
+	if (!pMemory)
+	{
+		Warning("[CConfigVar] Failed to allocate config var %s\n", pName);
+
+		return false;
+	}
+
+	new(pMemory) CConfigVar(
+		pName,
+		defaultValue,
+		archived ? ConfigVarArchive : ConfigVarNone,
+		minValue,
+		maxValue,
+		pHelp);
+	return true;
+}
+
+bool CConfigVar::RegisterInt(
+	const char* pName,
+	int32 defaultValue,
+	int32 minValue,
+	int32 maxValue,
+	const char* pHelp,
+	bool archived)
+{
+	void* pMemory = CUtlMemory::Alloc(sizeof(CConfigVar));
+	if (!pMemory)
+	{
+		Warning("[CConfigVar] Failed to allocate config var %s\n", pName);
+
+		return false;
+	}
+
+	new(pMemory) CConfigVar(
+		pName,
+		defaultValue,
+		archived ? ConfigVarArchive : ConfigVarNone,
+		minValue,
+		maxValue,
+		pHelp);
+	return true;
+}
+
+bool CConfigVar::RegisterBool(
+	const char* pName,
+	bool defaultValue,
+	const char* pHelp,
+	bool archived)
+{
+	void* pMemory = CUtlMemory::Alloc(sizeof(CConfigVar));
+	if (!pMemory)
+	{
+		Warning("[CConfigVar] Failed to allocate config var %s\n", pName);
+
+		return false;
+	}
+
+	new(pMemory) CConfigVar(
+		pName,
+		defaultValue,
+		archived ? ConfigVarArchive : ConfigVarNone,
+		pHelp);
+	return true;
+}
+
 void CConfigVar::Register()
 {
 	m_pNext = CF_NULL;
@@ -360,6 +445,17 @@ void CConfigVar::Register()
 	}
 
 	s_pLastVar = this;
+
+	for (int32 i = 0; i < s_PendingVars.Count(); i++)
+	{
+		if (s_PendingVars[i].m_Name == CFixedString(m_Name))
+		{
+			SetFromString(s_PendingVars[i].m_Value.c_str());
+			s_PendingVars.RemoveAt(i);
+
+			break;
+		}
+	}
 }
 
 void CConfigVar::Clamp()
@@ -447,6 +543,25 @@ bool CConfigVarManager::Load(const char* pFilename)
 		else
 		{
 			unknownCount++;
+			bool bStashed = false;
+			for (int32 i = 0; i < s_PendingVars.Count(); i++)
+			{
+				if (s_PendingVars[i].m_Name == CFixedString(name))
+				{
+					s_PendingVars[i].m_Value = value;
+					bStashed = true;
+
+					break;
+				}
+			}
+
+			if (!bStashed)
+			{
+				PendingConfigVar_t pending;
+				pending.m_Name = name;
+				pending.m_Value = value;
+				s_PendingVars.AddToTail(pending);
+			}
 		}
 	}
 

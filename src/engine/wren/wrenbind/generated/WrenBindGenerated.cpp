@@ -1834,6 +1834,21 @@ static void WrenBindForward_CConfigVar_setBool_2param(WrenVM* pVM)
 	CConfigVar::AssignBool(wrenGetSlotString(pVM, 1), wrenGetSlotBool(pVM, 2));
 }
 
+static void WrenBindForward_CConfigVar_registerFloat_6param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CConfigVar::RegisterFloat(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<float32>(wrenGetSlotDouble(pVM, 4)), wrenGetSlotString(pVM, 5), wrenGetSlotBool(pVM, 6)));
+}
+
+static void WrenBindForward_CConfigVar_registerInt_6param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CConfigVar::RegisterInt(wrenGetSlotString(pVM, 1), static_cast<int32>(wrenGetSlotDouble(pVM, 2)), static_cast<int32>(wrenGetSlotDouble(pVM, 3)), static_cast<int32>(wrenGetSlotDouble(pVM, 4)), wrenGetSlotString(pVM, 5), wrenGetSlotBool(pVM, 6)));
+}
+
+static void WrenBindForward_CConfigVar_registerBool_4param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CConfigVar::RegisterBool(wrenGetSlotString(pVM, 1), wrenGetSlotBool(pVM, 2), wrenGetSlotString(pVM, 3), wrenGetSlotBool(pVM, 4)));
+}
+
 static void WrenBindForward_CConsole_execute_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2951,6 +2966,9 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CConfigVar", "setFloat(_,_)", WrenBindForward_CConfigVar_setFloat_2param, true),
 	BIND("CConfigVar", "setInt(_,_)", WrenBindForward_CConfigVar_setInt_2param, true),
 	BIND("CConfigVar", "setBool(_,_)", WrenBindForward_CConfigVar_setBool_2param, true),
+	BIND("CConfigVar", "registerFloat(_,_,_,_,_,_)", WrenBindForward_CConfigVar_registerFloat_6param, true),
+	BIND("CConfigVar", "registerInt(_,_,_,_,_,_)", WrenBindForward_CConfigVar_registerInt_6param, true),
+	BIND("CConfigVar", "registerBool(_,_,_,_)", WrenBindForward_CConfigVar_registerBool_4param, true),
 	BIND("CConsole", "execute(_)", WrenBindForward_CConsole_execute_1param, true),
 	BIND("CMeshBuilder", "createCube(_,_,_,_,_)", WrenBindForward_CMeshBuilder_createCube_5param, true),
 	BIND("CMeshBuilder", "createSphere(_,_,_,_,_,_)", WrenBindForward_CMeshBuilder_createSphere_6param, true),
