@@ -836,6 +836,16 @@ static void WrenBindForward_CScene_loadScene_1param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<CScene>::s_pInstance->LoadScene(wrenGetSlotString(pVM, 1)));
 }
 
+static void WrenBindForward_CScene_instantiate_2param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->Instantiate(wrenGetSlotString(pVM, 1), wrenGetSlotString(pVM, 2)));
+}
+
+static void WrenBindForward_CScene_instantiate_3param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->Instantiate(wrenGetSlotString(pVM, 1), wrenGetSlotString(pVM, 2), static_cast<uint32>(wrenGetSlotDouble(pVM, 3))));
+}
+
 static void WrenBindForward_CScene_setSkybox_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2775,6 +2785,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "clear()", WrenBindForward_CScene_clear_0param, true),
 	BIND("CScene", "contains(_)", WrenBindForward_CScene_contains_1param, true),
 	BIND("CScene", "loadScene(_)", WrenBindForward_CScene_loadScene_1param, true),
+	BIND("CScene", "instantiate(_,_)", WrenBindForward_CScene_instantiate_2param, true),
+	BIND("CScene", "instantiate(_,_,_)", WrenBindForward_CScene_instantiate_3param, true),
 	BIND("CScene", "setSkybox(_)", WrenBindForward_CScene_setSkybox_1param, true),
 	BIND("CScene", "getSkybox()", WrenBindForward_CScene_getSkybox_0param, true),
 	BIND("CScene", "setFogColor(_)", WrenBindForward_CScene_setFogColor_1param, true),

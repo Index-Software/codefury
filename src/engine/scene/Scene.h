@@ -70,6 +70,13 @@ public:
 		WREN_BIND_SINGLETON("contains(_)", s_pScene);
 	bool LoadScene(const char* pPath)
 		WREN_BIND_SINGLETON("loadScene(_)", s_pScene);
+	CEntity Instantiate(const char* pPath, const char* pEntityName)
+		WREN_BIND_SINGLETON("instantiate(_,_)", s_pScene);
+	CEntity Instantiate(
+		const char* pPath,
+		const char* pEntityName,
+		uint32 hParentID)
+		WREN_BIND_SINGLETON("instantiate(_,_,_)", s_pScene);
 
 	void SetSkybox(CSkybox* pSkybox)
 		WREN_BIND_SINGLETON("setSkybox(_)", s_pScene);

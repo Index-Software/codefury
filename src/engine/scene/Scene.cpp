@@ -451,6 +451,247 @@ bool CScene::LoadScene(const char* pPath)
 	return !hasFailed;
 }
 
+CEntity CScene::Instantiate(const char* pPath, const char* pEntityName)
+{
+	return Instantiate(pPath, pEntityName, 0);
+}
+
+CEntity CScene::Instantiate(
+	const char* pPath,
+	const char* pEntityName,
+	uint32 hParentID)
+{
+	if (!pPath || !pEntityName || !m_pRegistry)
+	{
+		Error(
+			"[CScene] Failed to instantiate entity %s from %s\n",
+			pEntityName ? pEntityName : "<null>",
+			pPath ? pPath : "<null>");
+
+		return CEntity();
+	}
+
+	const CUtlVector<uint8> bytes = CUtils::ReadBinaryFile(
+		CFixedString(pPath));
+	SceneData_t sceneData;
+	if (!CSceneSerializer::Deserialize(bytes, sceneData))
+	{
+		Error(
+			"[CScene] Failed to instantiate entity %s from %s\n",
+			pEntityName,
+			pPath);
+
+		return CEntity();
+	}
+
+	int32 rootIndex = -1;
+	for (int32 i = 0; i < sceneData.m_Entities.Count(); i++)
+	{
+		if (sceneData.m_Entities[i].m_Name == pEntityName)
+		{
+			rootIndex = i;
+
+			break;
+		}
+	}
+
+	if (rootIndex == -1)
+	{
+		Error(
+			"[CScene] Entity %s not found in %s\n",
+			pEntityName,
+			pPath);
+
+		return CEntity();
+	}
+
+	if (hParentID != 0 && !m_pRegistry->GetComponents(hParentID))
+	{
+		Error(
+			"[CScene] Invalid parent entity %u for %s from %s\n",
+			hParentID,
+			pEntityName,
+			pPath);
+
+		return CEntity();
+	}
+
+	CUtlVector<int32> subtreeIndices;
+	for (int32 i = 0; i < sceneData.m_Entities.Count(); i++)
+	{
+		int32 currentIndex = i;
+		while (currentIndex != -1)
+		{
+			if (currentIndex == rootIndex)
+			{
+				subtreeIndices.AddToTail(i);
+
+				break;
+			}
+
+			currentIndex = sceneData.m_Entities[currentIndex].m_ParentIndex;
+		}
+	}
+
+	CUtlVector<uint32> entityIDs;
+	entityIDs.SetCount(sceneData.m_Entities.Count());
+	for (int32 i = 0; i < entityIDs.Count(); i++)
+	{
+		entityIDs[i] = 0;
+	}
+
+	bool hasFailed = false;
+	for (int32 s = 0; s < subtreeIndices.Count() && !hasFailed; s++)
+	{
+		const int32 i = subtreeIndices[s];
+		const SceneEntityData_t& entityData = sceneData.m_Entities[i];
+		CEntity entity = m_pRegistry->CreateEntity();
+		if (!entity.IsValid())
+		{
+			hasFailed = true;
+
+			break;
+		}
+
+		const uint32 hID = entity.GetID();
+		entityIDs[i] = hID;
+		m_pRegistry->SetEntityName(hID, entityData.m_Name.c_str());
+		AddEntity(hID);
+
+		bool hasTransform = false;
+		for (int32 c = 0; c < entityData.m_Components.Count(); c++)
+		{
+			if (entityData.m_Components[c].m_TypeName == "Transform")
+			{
+				hasTransform = true;
+			}
+		}
+
+		if (!hasTransform)
+		{
+			m_pRegistry->AddComponent<CTransform>(hID);
+		}
+
+		for (int32 c = 0; c < entityData.m_Components.Count(); c++)
+		{
+			const SceneComponentData_t& componentData =
+				entityData.m_Components[c];
+			const SceneComponentType_t* pType =
+				CSceneComponentRegistry::FindType(
+					componentData.m_TypeName.c_str());
+			if (!pType)
+			{
+				Warning(
+					"[CScene] Unknown component type %s for entity %s\n",
+					componentData.m_TypeName.c_str(),
+					entityData.m_Name.c_str());
+				hasFailed = true;
+
+				break;
+			}
+
+			CRef<CEntityComponent> component;
+			if (pType->m_Factory)
+			{
+				component = pType->m_Factory();
+			}
+
+			if (!component.IsValid())
+			{
+				Warning(
+					"[CScene] Failed to create component %s "
+					"for entity %s\n",
+					componentData.m_TypeName.c_str(),
+					entityData.m_Name.c_str());
+				hasFailed = true;
+
+				break;
+			}
+
+			if (!ApplyComponentProperties(
+					component.Get(),
+					*pType,
+					componentData,
+					entityData.m_Name.c_str()))
+			{
+				hasFailed = true;
+
+				break;
+			}
+
+			m_pRegistry->AddComponent(hID, component.Get());
+			if (!component->OnSceneLoaded())
+			{
+				hasFailed = true;
+
+				break;
+			}
+		}
+	}
+
+	if (!hasFailed)
+	{
+		for (int32 s = 0; s < subtreeIndices.Count(); s++)
+		{
+			const int32 i = subtreeIndices[s];
+			uint32 hNewParentID = hParentID;
+			if (i != rootIndex)
+			{
+				const int32 parentIndex =
+					sceneData.m_Entities[i].m_ParentIndex;
+				hNewParentID = parentIndex >= 0
+					? entityIDs[parentIndex]
+					: 0;
+			}
+
+			if (hNewParentID == 0)
+			{
+				if (i != rootIndex)
+				{
+					hasFailed = true;
+				}
+
+				continue;
+			}
+
+			m_pRegistry->SetParent(entityIDs[i], hNewParentID);
+			if (m_pRegistry->GetParent(entityIDs[i]) != hNewParentID)
+			{
+				Warning(
+					"[CScene] Failed to set parent for entity %s\n",
+					sceneData.m_Entities[i].m_Name.c_str());
+				hasFailed = true;
+
+				break;
+			}
+		}
+	}
+
+	if (hasFailed)
+	{
+		Error(
+			"[CScene] Failed to instantiate entity %s from %s\n",
+			pEntityName,
+			pPath);
+
+		for (int32 s = subtreeIndices.Count() - 1; s >= 0; s--)
+		{
+			const uint32 hID = entityIDs[subtreeIndices[s]];
+			if (hID == 0)
+			{
+				continue;
+			}
+
+			RemoveEntity(hID);
+			m_pRegistry->DestroyEntity(hID);
+		}
+
+		return CEntity();
+	}
+
+	return CEntity(entityIDs[rootIndex], m_pRegistry);
+}
+
 void CScene::SetSkybox(CSkybox* pSkybox)
 {
 	m_pSkybox.Reset(pSkybox);

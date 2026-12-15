@@ -9,6 +9,8 @@ class CScene {
   foreign static clear()
   foreign static contains(id)
   foreign static loadScene(path)
+  foreign static instantiate(path, entityName)
+  foreign static instantiate(path, entityName, parent)
 
   foreign static setSkybox(skybox)
   foreign static getSkybox()
