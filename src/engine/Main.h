@@ -13,6 +13,4 @@
 
 #include "platform.h"
 
-#define CF_DIAGNOSTICS
-
 #endif // MAIN_H

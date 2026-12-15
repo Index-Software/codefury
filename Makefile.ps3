@@ -29,7 +29,7 @@ else
 	OPT_FLAGS = -O2
 endif
 
-CFLAGS = $(OPT_FLAGS) -Wall -Wno-unused-but-set-variable -mcpu=cell -maltivec $(MACHDEP) $(INCLUDE) -DPLATFORM_PS3
+CFLAGS = $(OPT_FLAGS) -Wall -Wno-unused-but-set-variable -mcpu=cell -maltivec $(MACHDEP) $(INCLUDE) -DPLATFORM_PS3 -DNDEBUG
 CXXFLAGS = $(CFLAGS) -std=gnu++17
 
 GCMGL_STATS ?= 0
