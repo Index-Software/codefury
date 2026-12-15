@@ -16,6 +16,7 @@
 #include "renderer/RenderQueue.h"
 #include "renderer/Skybox.h"
 #include "utils/UtlVector.h"
+#include "ecs/Entity.h"
 
 class CRenderQueueManager;
 class CEntityRegistry;
@@ -48,6 +49,19 @@ public:
 		Clear();
 	}
 
+	CEntity CreateEntity() WREN_BIND_SINGLETON("createEntity()", s_pScene);
+	CEntity CreateEntity(const char* pName)
+		WREN_BIND_SINGLETON("createEntity(_)", s_pScene);
+	CEntity CreateEntity(
+		const char* pName,
+		const CVector3d& position,
+		const CVector3& rotation = CVector3(0.0f, 0.0f, 0.0f),
+		const CVector3& scale = CVector3(1.0f, 1.0f, 1.0f))
+		WREN_BIND_FWD(
+			"createEntity(_,_)", "WrenFwd_CScene_CreateEntity2")
+		WREN_BIND_FWD(
+			"createEntity(_,_,_)", "WrenFwd_CScene_CreateEntity3")
+		WREN_BIND_SINGLETON("createEntity(_,_,_,_)", s_pScene);
 	void AddEntity(uint32 hID) WREN_BIND_SINGLETON("addEntity(_)", s_pScene);
 	void RemoveEntity(uint32 hID)
 		WREN_BIND_SINGLETON("removeEntity(_)", s_pScene);

@@ -64,6 +64,8 @@
 
 extern void WrenFwd_CMaterial_SetTexture(WrenVM* pVM);
 extern void WrenFwd_CTransform_LookAt(WrenVM* pVM);
+extern void WrenFwd_CScene_CreateEntity2(WrenVM* pVM);
+extern void WrenFwd_CScene_CreateEntity3(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity2(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_AddComponent(WrenVM* pVM);
@@ -789,6 +791,21 @@ static void WrenBindForward_CSkybox_getMaterial_0param(WrenVM* pVM)
 static void WrenBindForward_CSkybox_getTransform_0param(WrenVM* pVM)
 {
 	CWrenBindArg<CRef<CTransform> >::Set(pVM, static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->GetTransform());
+}
+
+static void WrenBindForward_CScene_createEntity_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->CreateEntity());
+}
+
+static void WrenBindForward_CScene_createEntity_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1)));
+}
+
+static void WrenBindForward_CScene_createEntity_4param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, CWrenBindSingleton<CScene>::s_pInstance->CreateEntity(wrenGetSlotString(pVM, 1), CWrenBindArg<CVector3d>::Get(pVM, 2), CWrenBindArg<CVector3>::Get(pVM, 3), CWrenBindArg<CVector3>::Get(pVM, 4)));
 }
 
 static void WrenBindForward_CScene_addEntity_1param(WrenVM* pVM)
@@ -2733,6 +2750,11 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CSkybox", "getMesh", WrenBindForward_CSkybox_getMesh_0param, false),
 	BIND("CSkybox", "getMaterial", WrenBindForward_CSkybox_getMaterial_0param, false),
 	BIND("CSkybox", "getTransform", WrenBindForward_CSkybox_getTransform_0param, false),
+	BIND("CScene", "createEntity()", WrenBindForward_CScene_createEntity_0param, true),
+	BIND("CScene", "createEntity(_)", WrenBindForward_CScene_createEntity_1param, true),
+	BIND("CScene", "createEntity(_,_)", WrenFwd_CScene_CreateEntity2, true),
+	BIND("CScene", "createEntity(_,_,_)", WrenFwd_CScene_CreateEntity3, true),
+	BIND("CScene", "createEntity(_,_,_,_)", WrenBindForward_CScene_createEntity_4param, true),
 	BIND("CScene", "addEntity(_)", WrenBindForward_CScene_addEntity_1param, true),
 	BIND("CScene", "removeEntity(_)", WrenBindForward_CScene_removeEntity_1param, true),
 	BIND("CScene", "clear()", WrenBindForward_CScene_clear_0param, true),

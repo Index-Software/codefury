@@ -17,6 +17,7 @@ extern "C" {
 #include "ecs/components/Transform.h"
 #include "renderer/Renderer.h"
 #include "renderer/RenderQueue.h"
+#include "scene/Scene.h"
 #include "renderer/material/Material.h"
 #include "terrain/CTerrain.h"
 #include "Maths.h"
@@ -62,6 +63,29 @@ void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM)
 		0,
 		static_cast<double>(
 			CWrenBindSingleton<CEntityRegistry>::s_pInstance->CreateEntity(
+				wrenGetSlotString(pVM, 1),
+				CWrenBindArg<CVector3d>::Get(pVM, 2),
+				CWrenBindArg<CVector3>::Get(pVM, 3)).GetID()));
+}
+
+void WrenFwd_CScene_CreateEntity2(WrenVM* pVM)
+{
+	wrenSetSlotDouble(
+		pVM,
+		0,
+		static_cast<double>(
+			CWrenBindSingleton<CScene>::s_pInstance->CreateEntity(
+				wrenGetSlotString(pVM, 1),
+				CWrenBindArg<CVector3d>::Get(pVM, 2)).GetID()));
+}
+
+void WrenFwd_CScene_CreateEntity3(WrenVM* pVM)
+{
+	wrenSetSlotDouble(
+		pVM,
+		0,
+		static_cast<double>(
+			CWrenBindSingleton<CScene>::s_pInstance->CreateEntity(
 				wrenGetSlotString(pVM, 1),
 				CWrenBindArg<CVector3d>::Get(pVM, 2),
 				CWrenBindArg<CVector3>::Get(pVM, 3)).GetID()));

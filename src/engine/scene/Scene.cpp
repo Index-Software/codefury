@@ -165,6 +165,62 @@ void CScene::RemoveEntity(uint32 hID)
 	}
 }
 
+CEntity CScene::CreateEntity()
+{
+	if (!m_pRegistry)
+	{
+		return CEntity();
+	}
+
+	CEntity entity = m_pRegistry->CreateEntity();
+	if (entity.IsValid())
+	{
+		AddEntity(entity.GetID());
+	}
+
+	return entity;
+}
+
+CEntity CScene::CreateEntity(const char* pName)
+{
+	if (!m_pRegistry)
+	{
+		return CEntity();
+	}
+
+	CEntity entity = m_pRegistry->CreateEntity(pName);
+	if (entity.IsValid())
+	{
+		AddEntity(entity.GetID());
+	}
+
+	return entity;
+}
+
+CEntity CScene::CreateEntity(
+	const char* pName,
+	const CVector3d& position,
+	const CVector3& rotation,
+	const CVector3& scale)
+{
+	if (!m_pRegistry)
+	{
+		return CEntity();
+	}
+
+	CEntity entity = m_pRegistry->CreateEntity(
+		pName,
+		position,
+		rotation,
+		scale);
+	if (entity.IsValid())
+	{
+		AddEntity(entity.GetID());
+	}
+
+	return entity;
+}
+
 void CScene::Clear()
 {
 	if (m_pRegistry)

@@ -1,4 +1,9 @@
 class CScene {
+  foreign static createEntity()
+  foreign static createEntity(name)
+  foreign static createEntity(name, position)
+  foreign static createEntity(name, position, rotation)
+  foreign static createEntity(name, position, rotation, scale)
   foreign static addEntity(id)
   foreign static removeEntity(id)
   foreign static clear()
