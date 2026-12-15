@@ -33,6 +33,11 @@ endif()
 
 set(ENGINE_SRCS
 	src/engine/scene/Scene.cpp
+	src/engine/scene/collections/CLightCollection.cpp
+	src/engine/scene/collections/CSkyboxCollection.cpp
+	src/engine/scene/collections/CMeshCollection.cpp
+	src/engine/scene/collections/CScatterCollection.cpp
+	src/engine/scene/collections/CTerrainCollection.cpp
 	src/engine/scene/SceneSerializer.cpp
 	src/engine/scene/SceneData.cpp
 	src/engine/scene/SceneComponentRegistry.cpp

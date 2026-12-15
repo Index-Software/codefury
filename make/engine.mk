@@ -3,6 +3,7 @@ ENGINE := .
 endif
 SOURCES := $(ENGINE)/src/app $(ENGINE)/src/engine $(ENGINE)/src/engine/config $(ENGINE)/src/engine/ecs $(ENGINE)/src/engine/ecs/components \
             $(ENGINE)/src/engine/scene \
+            $(ENGINE)/src/engine/scene/collections \
             $(ENGINE)/src/engine/terrain \
             $(ENGINE)/src/engine/input $(ENGINE)/src/engine/input/ps3 $(ENGINE)/src/engine/input/controllers \
             $(ENGINE)/src/engine/audio $(ENGINE)/src/engine/audio/ps3 \

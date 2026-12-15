@@ -9,6 +9,11 @@
 #include "Scene.h"
 #include "scene/SceneComponentRegistry.h"
 #include "scene/SceneSerializer.h"
+#include "scene/collections/CLightCollection.h"
+#include "scene/collections/CMeshCollection.h"
+#include "scene/collections/CScatterCollection.h"
+#include "scene/collections/CSkyboxCollection.h"
+#include "scene/collections/CTerrainCollection.h"
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Mesh.h"
 #include "ecs/components/Scatter.h"
@@ -136,54 +141,6 @@ static bool ApplyComponentProperties(
 	}
 
 	return isApplied;
-}
-
-static float32 ComputeScreenSize(
-	const CMesh& mesh,
-	const CTransform* pTransform,
-	const CVector3d& cameraPos,
-	float32 tanHalfFOV)
-{
-	CMatrix4 worldMatrix(1.0f);
-	const CVector3& modelCenter = mesh.GetAABBCenter();
-	CVector3 worldCenter;
-	if (pTransform)
-	{
-		worldMatrix = pTransform->GetRelativeWorldMatrix(cameraPos);
-		const CVector4 worldCenter4 = worldMatrix * CVector4(
-			modelCenter.m_X,
-			modelCenter.m_Y,
-			modelCenter.m_Z,
-			1.0f);
-		worldCenter = CVector3(
-			worldCenter4.m_X,
-			worldCenter4.m_Y,
-			worldCenter4.m_Z);
-	}
-	else
-	{
-		worldCenter = (CVector3d(
-			modelCenter.m_X,
-			modelCenter.m_Y,
-			modelCenter.m_Z) - cameraPos).ToVector3();
-	}
-	float32 maxScale = 0.0f;
-	for (int32 i = 0; i < 3; i++)
-	{
-		float32 scaleSq = 0.0f;
-		for (int32 j = 0; j < 3; j++)
-		{
-			const float32 component = worldMatrix.m_Data[i * 4 + j];
-			scaleSq += component * component;
-		}
-
-		maxScale = CMaths::Max(maxScale, CMaths::Sqrt(scaleSq));
-	}
-
-	const float32 boundingRadius = mesh.GetAABBExtent().Length() * maxScale;
-	const float32 distance = CMaths::Max(worldCenter.Length(), 0.001f);
-
-	return boundingRadius / (distance * tanHalfFOV);
 }
 
 void CScene::AddEntity(uint32 hID)
@@ -607,71 +564,21 @@ void CScene::Update(
 	const CVector3d cameraPos = pCameraComponent->GetWorldPosition();
 	renderQueueManager.SetRenderOrigin(cameraPos);
 
-	if (m_pSkybox && m_pSkybox->GetMesh())
-	{
-		m_pSkybox->SetPosition(cameraPos);
+	SceneCollectionContext_t collectionContext(
+		m_Entities,
+		m_pRegistry,
+		GetSkybox(),
+		m_Fog,
+		m_Wind,
+		m_HasWarnedSecondTerrain,
+		renderQueueManager,
+		renderer,
+		pCameraComponent,
+		cameraPos);
 
-		CMaterial* pSkyMaterial = m_pSkybox->GetMaterial();
-		if (pSkyMaterial)
-		{
-			CTexture* pSkyTexture = pSkyMaterial->GetTexture().Get();
-			if (!pSkyTexture && pSkyMaterial->GetShader())
-			{
-				pSkyTexture = pSkyMaterial->GetShader()->GetTexture(0).Get();
-			}
+	CSkyboxCollection::Collect(collectionContext);
 
-			if (pSkyTexture)
-			{
-				renderQueueManager.SetGlobalEnvironmentMap(pSkyTexture);
-			}
-		}
-
-		RenderItem_t skybox(
-			0,
-			m_pSkybox->GetMesh(),
-			m_pSkybox->GetTransform(),
-			0.0f,
-			-1);
-		renderQueueManager.AddItem(RenderQueue_t::Background, skybox);
-	}
-
-	LightContext_t lightContext;
-	for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
-	{
-		uint32 hID = m_Entities[entityIndex];
-		CLight* pLight = m_pRegistry->GetComponent<CLight>(hID);
-		if (!pLight || lightContext.m_Count >= CF_MAX_LIGHTS)
-		{
-			continue;
-		}
-
-		CTransform* pTransform = m_pRegistry->GetComponent<CTransform>(hID);
-		Light_t& light = lightContext.m_Lights[lightContext.m_Count++];
-		light.m_WorldPosition = pTransform
-			? pTransform->GetWorldPosition()
-			: CVector3d(0.0, 0.0, 0.0);
-		light.m_Position =
-			(light.m_WorldPosition - cameraPos).ToVector3();
-		light.m_Direction = pLight->m_Direction;
-		light.m_Color = pLight->m_Color;
-		light.m_Intensity = pLight->m_Intensity;
-		light.m_Radius = pLight->m_Radius;
-		light.m_ShadowCenterOffset = pLight->m_ShadowCenterOffset;
-		light.m_ShadowDistance = pLight->m_ShadowDistance;
-		light.m_ShadowOrthoSize = pLight->m_ShadowOrthoSize;
-		light.m_ShadowNearPlane = pLight->m_ShadowNearPlane;
-		light.m_ShadowFarPlane = pLight->m_ShadowFarPlane;
-		light.m_ShadowResolution = pLight->m_ShadowResolution;
-		light.m_ShadowStrength = pLight->m_ShadowStrength;
-		light.m_ShadowBias = pLight->m_ShadowBias;
-		light.m_ShadowCascadeCount = pLight->m_ShadowCascadeCount;
-		light.m_ShadowCascadeSplits = pLight->m_ShadowCascadeSplits;
-		light.m_Type = pLight->m_Type;
-	}
-
-	renderQueueManager.SetLightContext(lightContext);
-	renderQueueManager.SetFog(m_Fog);
-	renderQueueManager.SetWind(m_Wind);
+	CLightCollection::Collect(collectionContext);
 
 	const float32 lodBias = CModel::GetLodBias();
 	const float32 fov = pCameraComponent->GetFOV();
@@ -679,228 +586,15 @@ void CScene::Update(
 	const bool hasValidFov =
 		fov > 0.0f && fov < 180.0f && tanHalfFOV > 0.0f;
 
-	for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
-	{
-		uint32 hID = m_Entities[entityIndex];
-		CMesh* pMesh = m_pRegistry->GetComponent<CMesh>(hID);
-		CTransform* pTransform = m_pRegistry->GetComponent<CTransform>(hID);
+	collectionContext.m_LodBias = lodBias;
+	collectionContext.m_TanHalfFOV = tanHalfFOV;
+	collectionContext.m_HasValidFov = hasValidFov;
 
-		if (!pMesh)
-		{
-			continue;
-		}
+	CMeshCollection::Collect(collectionContext);
 
-		CVector3d entityPosition = pTransform
-			? pTransform->GetWorldPosition()
-			: CVector3d(0.0, 0.0, 0.0);
-		CVector3d cameraOffset = entityPosition - cameraPos;
-		float32 sortKey = float32(cameraOffset.LengthSq());
+	CScatterCollection::Collect(collectionContext);
 
-		if (pMesh->HasSubMeshes())
-		{
-			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
-			CModel* pModel = pMesh->GetData();
-			int32 selectedLod = 0;
-			if (pModel && pModel->GetLodCount() > 1 && hasValidFov)
-			{
-				const float32 screenSize = ComputeScreenSize(
-					*pMesh,
-					pTransform,
-					cameraPos,
-					tanHalfFOV) *
-					lodBias;
-				selectedLod = pModel->SelectLod(
-					screenSize,
-					pMesh->GetCurrentLod());
-			}
-
-			uint32 firstSubMesh = 0;
-			uint32 subMeshCount = uint32(subMeshes.Count());
-			if (pModel)
-			{
-				pMesh->SetCurrentLod(selectedLod);
-				const ModelLod_t lod = pModel->GetLod(selectedLod);
-				firstSubMesh = lod.m_FirstSubMesh;
-				subMeshCount = lod.m_SubMeshCount;
-				if (firstSubMesh > uint32(subMeshes.Count()))
-				{
-					firstSubMesh = uint32(subMeshes.Count());
-				}
-				if (subMeshCount >
-					uint32(subMeshes.Count()) - firstSubMesh)
-				{
-					subMeshCount =
-						uint32(subMeshes.Count()) - firstSubMesh;
-				}
-			}
-
-			for (uint32 i = firstSubMesh;
-				i < firstSubMesh + subMeshCount;
-				i++)
-			{
-				RenderItem_t item(
-					hID,
-					pMesh,
-					pTransform,
-					sortKey,
-					static_cast<int32>(i));
-				CMaterial* pMaterial = GetMaterialForRenderItem(item, renderer);
-				int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
-				renderQueueManager.AddItem(queue, item);
-			}
-		}
-		else
-		{
-			RenderItem_t item(hID, pMesh, pTransform, sortKey, -1);
-			CMaterial* pMaterial = GetMaterialForRenderItem(item, renderer);
-			int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
-			renderQueueManager.AddItem(queue, item);
-		}
-	}
-
-	{
-		PROFILE_SCOPE("Scatter Items");
-		for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
-		{
-			uint32 hID = m_Entities[entityIndex];
-			CScatter* pScatter = m_pRegistry
-				? m_pRegistry->GetComponent<CScatter>(hID)
-				: CF_NULL;
-			if (!pScatter)
-			{
-				continue;
-			}
-
-			CTransform* pTransform =
-				m_pRegistry->GetComponent<CTransform>(hID);
-			pScatter->EnsureBuilt(renderer, pTransform);
-			CMesh* pMesh = pScatter->GetMesh();
-			if (!pMesh || !pMesh->HasSubMeshes())
-			{
-				continue;
-			}
-
-			CModel* pModel = pMesh->GetData();
-			if (!pModel)
-			{
-				continue;
-			}
-
-			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
-			const ModelLod_t lod = pModel->GetLod(0);
-			uint32 firstSubMesh = lod.m_FirstSubMesh;
-			uint32 subMeshCount = lod.m_SubMeshCount;
-			if (firstSubMesh > uint32(subMeshes.Count()))
-			{
-				firstSubMesh = uint32(subMeshes.Count());
-			}
-			if (subMeshCount > uint32(subMeshes.Count()) - firstSubMesh)
-			{
-				subMeshCount = uint32(subMeshes.Count()) - firstSubMesh;
-			}
-
-			for (int32 chunkIndex = 0;
-				chunkIndex < pScatter->GetChunkCount();
-				chunkIndex++)
-			{
-				const ScatterChunk_t* pChunk = pScatter->GetChunk(chunkIndex);
-				if (!pChunk || pChunk->m_Count == 0)
-				{
-					continue;
-				}
-
-				const CVector3d cameraOffset = pChunk->m_Anchor - cameraPos;
-				const float32 sortKey = float32(cameraOffset.LengthSq());
-				for (uint32 i = firstSubMesh;
-					i < firstSubMesh + subMeshCount;
-					i++)
-				{
-					RenderItem_t item;
-					item.m_pMesh = pMesh;
-					item.m_pTransform = CF_NULL;
-					item.m_pScatter = pScatter;
-					item.m_SortKey = sortKey;
-					item.m_hEntity = hID;
-					item.m_SubMeshIndex = static_cast<int32>(i);
-					item.m_ChunkIndex = chunkIndex;
-					CMaterial* pMaterial =
-						GetMaterialForRenderItem(item, renderer);
-					int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
-					renderQueueManager.AddItem(queue, item);
-				}
-			}
-		}
-	}
-	bool hasTerrain = false;
-	Plane_t frustumPlanes[6];
-	bool hasFrustumPlanes = false;
-	for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
-	{
-		uint32 hID = m_Entities[entityIndex];
-		CTerrain* pTerrain = m_pRegistry->GetComponent<CTerrain>(hID);
-		if (!pTerrain || !pTerrain->GetData())
-		{
-			continue;
-		}
-
-		if (hasTerrain)
-		{
-			if (!m_HasWarnedSecondTerrain)
-			{
-				Warning(
-					"[CScene] Only one terrain per scene is supported, "
-					"ignoring terrain on entity %u\n",
-					hID);
-				m_HasWarnedSecondTerrain = true;
-			}
-
-			continue;
-		}
-		hasTerrain = true;
-
-		CTerrainData* pData = pTerrain->GetData();
-		CTransform* pTransform = m_pRegistry->GetComponent<CTransform>(hID);
-		const CVector3d terrainOrigin = pTransform
-			? pTransform->GetWorldPosition()
-			: CVector3d(0.0, 0.0, 0.0);
-		pData->SetTerrainOrigin(terrainOrigin);
-		if (!hasFrustumPlanes)
-		{
-			renderer.ExtractFrustumPlanes(
-				pCameraComponent->GetViewProjectionMatrix(),
-				frustumPlanes);
-			hasFrustumPlanes = true;
-		}
-
-		const CUtlVector<TerrainSelection_t>& selections = pData->Select(
-			cameraPos,
-			terrainOrigin,
-			frustumPlanes,
-			pTerrain->GetColor());
-		pData->BeginRenderables();
-		for (int32 selectionIndex = 0;
-			selectionIndex < selections.Count();
-			selectionIndex++)
-		{
-			CTerrainNodeRenderable* pRenderable = pData->AcquireRenderable(
-				selections[selectionIndex],
-				terrainOrigin);
-			if (!pRenderable)
-			{
-				continue;
-			}
-
-			RenderItem_t item(
-				hID,
-				pRenderable,
-				selections[selectionIndex].m_SortKey);
-			CMaterial* pMaterial = GetMaterialForRenderItem(item, renderer);
-			int32 queue = pMaterial
-				? pMaterial->GetRenderQueue()
-				: RenderQueue_t::Opaque;
-			renderQueueManager.AddItem(queue, item);
-		}
-	}
+	CTerrainCollection::Collect(collectionContext);
 }
 
 void CScene::Render(
