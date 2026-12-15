@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "scene/collections/SceneCollectionContext_t.h"
+#include "scene/collections/SceneCollectionContext.h"
 
 class CScatterCollection
 {

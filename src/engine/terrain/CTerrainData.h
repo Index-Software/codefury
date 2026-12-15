@@ -357,7 +357,6 @@ private:
 	int32 m_RenderableCursor;
 	bool m_HasRefreshedMaterials;
 	bool m_LastShowLod;
-	bool m_HasWarnedLodRangeClamp;
 	TextureHandle m_hWhiteTexture;
 	TextureHandle m_hFlatNormalTexture;
 	BufferHandle m_hTerrainNodeBuffer;

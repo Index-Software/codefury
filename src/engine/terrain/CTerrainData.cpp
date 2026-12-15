@@ -576,7 +576,6 @@ CTerrainData::CTerrainData(IRenderer* pRenderer) :
 	m_RenderableCursor(0),
 	m_HasRefreshedMaterials(false),
 	m_LastShowLod(false),
-	m_HasWarnedLodRangeClamp(false),
 	m_hWhiteTexture(0),
 	m_hFlatNormalTexture(0),
 	m_hTerrainNodeBuffer(0),
@@ -1227,14 +1226,11 @@ const CUtlVector<TerrainSelection_t>& CTerrainData::Select(
 	const float64 baseRange = CTerrainGeometry::ClampBaseRange(
 		requestedRange,
 		m_SampleSpacing);
-	if (baseRange > requestedRange && !m_HasWarnedLodRangeClamp)
-	{
-		Warning(
+	if (baseRange > requestedRange)
+		WarningOnce(
 			"[CTerrainData] Terrain LOD range %f clamped to %f\n",
 			float32(requestedRange),
 			float32(baseRange));
-		m_HasWarnedLodRangeClamp = true;
-	}
 
 	RefreshLevelMaterials(
 		baseRange,

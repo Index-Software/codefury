@@ -552,13 +552,10 @@ void CScene::Update(
 				pCameraTransform->GetWorldBasis(),
 				pCameraTransform->GetWorldPosition());
 		}
-		else if (!m_HasWarnedCameraTransform)
-		{
-			Warning(
+		else
+			WarningOnce(
 				"[CScene] Camera entity has no transform, "
 				"keeping the default view\n");
-			m_HasWarnedCameraTransform = true;
-		}
 	}
 
 	const CVector3d cameraPos = pCameraComponent->GetWorldPosition();
@@ -570,7 +567,6 @@ void CScene::Update(
 		GetSkybox(),
 		m_Fog,
 		m_Wind,
-		m_HasWarnedSecondTerrain,
 		renderQueueManager,
 		renderer,
 		pCameraComponent,

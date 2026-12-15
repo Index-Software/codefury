@@ -51,8 +51,7 @@ static IRenderPass* CreatePass(const char* pName)
 
 CRenderQueueManager::CRenderQueueManager() :
 	m_RenderOrigin(0.0, 0.0, 0.0),
-	m_pRenderer(CF_NULL),
-	m_HasWarnedPointShadows(false)
+	m_pRenderer(CF_NULL)
 {
 }
 
@@ -100,7 +99,6 @@ void CRenderQueueManager::Shutdown()
 	m_pGlobalEnvironmentMap.Reset();
 	m_EnvironmentLighting.Shutdown();
 	m_pRenderer = CF_NULL;
-	m_HasWarnedPointShadows = false;
 }
 
 void CRenderQueueManager::Clear()
@@ -300,14 +298,11 @@ void CRenderQueueManager::Render(
 				this);
 		}
 
-		if (pointLightCount > 1 && !m_HasWarnedPointShadows)
-		{
-			Warning(
+		if (pointLightCount > 1)
+			WarningOnce(
 				"[CRenderQueueManager] %d point lights redraw shadows "
 				"every frame\n",
 				pointLightCount);
-			m_HasWarnedPointShadows = true;
-		}
 
 		for (int32 i = 0; i < lightCount; i++)
 		{

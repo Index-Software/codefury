@@ -176,7 +176,6 @@ private:
 
 	CRef<CTexture> m_pGlobalEnvironmentMap;
 	IRenderer* m_pRenderer;
-	bool m_HasWarnedPointShadows;
 };
 
 #endif // RENDERQUEUE_H

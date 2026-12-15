@@ -131,9 +131,7 @@ public:
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_IsDirty(true),
-		m_HasBuilt(false),
-		m_HasWarnedInstanceCap(false),
-		m_HasWarnedExclusions(false)
+		m_HasBuilt(false)
 	{
 		m_pMesh = CRef<CMesh>::Create();
 	}
@@ -156,9 +154,7 @@ public:
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_IsDirty(true),
-		m_HasBuilt(false),
-		m_HasWarnedInstanceCap(false),
-		m_HasWarnedExclusions(false)
+		m_HasBuilt(false)
 	{
 		m_pMesh = CRef<CMesh>::Create();
 		if (m_pMesh.IsValid() && pData)
@@ -401,8 +397,6 @@ private:
 	int32 m_InstanceCount;
 	bool m_IsDirty;
 	bool m_HasBuilt;
-	bool m_HasWarnedInstanceCap;
-	bool m_HasWarnedExclusions;
 };
 
 #endif // SCATTER_H

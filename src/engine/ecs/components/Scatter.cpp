@@ -68,9 +68,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_GeneratedCount(other.m_GeneratedCount),
 	m_InstanceCount(other.m_InstanceCount),
 	m_IsDirty(true),
-	m_HasBuilt(false),
-	m_HasWarnedInstanceCap(other.m_HasWarnedInstanceCap),
-	m_HasWarnedExclusions(other.m_HasWarnedExclusions)
+	m_HasBuilt(false)
 {
 }
 
@@ -101,8 +99,6 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_Exclusions = other.m_Exclusions;
 		m_GeneratedCount = other.m_GeneratedCount;
 		m_InstanceCount = other.m_InstanceCount;
-		m_HasWarnedInstanceCap = other.m_HasWarnedInstanceCap;
-		m_HasWarnedExclusions = other.m_HasWarnedExclusions;
 		m_IsDirty = true;
 		m_HasBuilt = false;
 	}
@@ -167,11 +163,7 @@ void CScatter::AddInstance(
 {
 	if (m_Instances.Count() >= GetMaxInstancesPerScatter())
 	{
-		if (!m_HasWarnedInstanceCap)
-		{
-			Warning("[CScatter] Instance cap reached, ignoring instance\n");
-			m_HasWarnedInstanceCap = true;
-		}
+		WarningOnce("[CScatter] Instance cap reached, ignoring instance\n");
 
 		return;
 	}
@@ -271,11 +263,8 @@ void CScatter::Rebuild(
 	m_pRenderer = &renderer;
 	m_Chunks.RemoveAll();
 
-	if (m_Exclusions.Count() % 3 != 0 && !m_HasWarnedExclusions)
-	{
-		Warning("[CScatter] Exclusions count is not a multiple of 3, ignoring trailing values\n");
-		m_HasWarnedExclusions = true;
-	}
+	if (m_Exclusions.Count() % 3 != 0)
+		WarningOnce("[CScatter] Exclusions count is not a multiple of 3, ignoring trailing values\n");
 
 	ScatterPlacementRules_t rules;
 	rules.m_Seed = uint32(m_Seed);
@@ -328,11 +317,8 @@ void CScatter::Rebuild(
 		placed.AddToTail(m_Instances[i]);
 	}
 
-	if (isTruncated && !m_HasWarnedInstanceCap)
-	{
-		Warning("[CScatter] Instance cap reached, truncating instances\n");
-		m_HasWarnedInstanceCap = true;
-	}
+	if (isTruncated)
+		WarningOnce("[CScatter] Instance cap reached, truncating instances\n");
 
 	uint32 checksum = 0;
 	for (int32 i = 0; i < placedGenerated; i++)

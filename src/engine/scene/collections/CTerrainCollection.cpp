@@ -32,14 +32,10 @@ void CTerrainCollection::Collect(SceneCollectionContext_t& context)
 
 		if (hasTerrain)
 		{
-			if (!context.m_HasWarnedSecondTerrain)
-			{
-				Warning(
-					"[CScene] Only one terrain per scene is supported, "
-					"ignoring terrain on entity %u\n",
-					hID);
-				context.m_HasWarnedSecondTerrain = true;
-			}
+			WarningOnce(
+				"[CScene] Only one terrain per scene is supported, "
+				"ignoring terrain on entity %u\n",
+				hID);
 
 			continue;
 		}

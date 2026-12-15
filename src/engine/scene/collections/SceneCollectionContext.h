@@ -28,7 +28,6 @@ struct SceneCollectionContext_t
 	CRef<CSkybox> m_pSkybox;
 	const Fog_t& m_Fog;
 	const Wind_t& m_Wind;
-	bool& m_HasWarnedSecondTerrain;
 	CRenderQueueManager& m_RenderQueueManager;
 	IRenderer& m_Renderer;
 	CCamera* m_pCamera;
@@ -43,7 +42,6 @@ struct SceneCollectionContext_t
 		const CRef<CSkybox>& pSkybox,
 		const Fog_t& fog,
 		const Wind_t& wind,
-		bool& hasWarnedSecondTerrain,
 		CRenderQueueManager& renderQueueManager,
 		IRenderer& renderer,
 		CCamera* pCamera,
@@ -53,7 +51,6 @@ struct SceneCollectionContext_t
 		m_pSkybox(pSkybox),
 		m_Fog(fog),
 		m_Wind(wind),
-		m_HasWarnedSecondTerrain(hasWarnedSecondTerrain),
 		m_RenderQueueManager(renderQueueManager),
 		m_Renderer(renderer),
 		m_pCamera(pCamera),
