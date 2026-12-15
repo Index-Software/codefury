@@ -13,7 +13,6 @@
 #include "ecs/components/TerrainScatterSurface.h"
 #include "terrain/CTerrain.h"
 #include "config/ConfigVar.h"
-#include "utils/Hash.h"
 #include "scene/SceneComponentRegistry.h"
 #include "mathsfury/Maths.h"
 #include "mathsfury/Vector4.h"
@@ -243,17 +242,6 @@ void CScatter::ReleaseInstanceBuffer()
 	m_hInstanceBuffer = 0;
 }
 
-static int32 QuantizeMilli(float32 value)
-{
-	const float64 scaled = float64(value) * 1000.0;
-	if (scaled >= 0.0)
-	{
-		return int32(scaled + 0.5);
-	}
-
-	return -int32(-scaled + 0.5);
-}
-
 void CScatter::Rebuild(
 	IRenderer& renderer,
 	const CMatrix4& worldBasis,
@@ -319,21 +307,6 @@ void CScatter::Rebuild(
 
 	if (isTruncated)
 		WarningOnce("[CScatter] Instance cap reached, truncating instances\n");
-
-	uint32 checksum = 0;
-	for (int32 i = 0; i < placedGenerated; i++)
-	{
-		const ScatterInstance_t& instance = placed[i];
-		checksum = CHash::Mix(checksum, uint32(QuantizeMilli(instance.m_Position.m_X)), 0u);
-		checksum = CHash::Mix(checksum, uint32(QuantizeMilli(instance.m_Position.m_Y)), 1u);
-		checksum = CHash::Mix(checksum, uint32(QuantizeMilli(instance.m_Position.m_Z)), 2u);
-		checksum = CHash::Mix(checksum, uint32(QuantizeMilli(instance.m_Scale)), 3u);
-	}
-
-	if (rules.m_Density > 0.0f)
-	{
-		Msg("[CScatter] Generated %d instances (seed %d, checksum %08x)\n", placedGenerated, m_Seed, checksum);
-	}
 
 	m_GeneratedCount = placedGenerated;
 	m_InstanceCount = placed.Count();
