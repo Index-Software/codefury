@@ -4,6 +4,11 @@ project(codefury CXX)
 
 enable_language(C)
 
+set(CODEFURY_STANDALONE OFF)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+	set(CODEFURY_STANDALONE ON)
+endif()
+
 set(CMAKE_BUILD_TYPE Release)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g")
@@ -130,56 +135,56 @@ set(WREN_BIND_GEN ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/wrenbind/generated
 set(WREN_BIND_GEN_H ${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/wrenbind/generated/WrenBindGenerated.h)
 
 file(GLOB_RECURSE WREN_SCRIPT_INPUTS
-	${CMAKE_SOURCE_DIR}/content/*.wren)
+	${CMAKE_CURRENT_SOURCE_DIR}/content/*.wren)
 
 set(WREN_BIND_INPUTS
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/ui/UI.h
-	${CMAKE_SOURCE_DIR}/src/engine/debug/Debug.h
-	${CMAKE_SOURCE_DIR}/src/engine/scene/Scene.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/RenderQueue.h
-	${CMAKE_SOURCE_DIR}/src/engine/input/Input.h
-	${CMAKE_SOURCE_DIR}/src/engine/input/InputActions.h
-	${CMAKE_SOURCE_DIR}/src/engine/audio/Audio.h
-	${CMAKE_SOURCE_DIR}/src/engine/input/controllers/FreeCamera.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/Skybox.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/shader/Shader.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/material/Material.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/material/MaterialCache.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/texture/Texture.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/texture/TextureCache.h
-	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Camera.h
-	${CMAKE_SOURCE_DIR}/src/engine/ecs/EntityRegistry.h
-	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Transform.h
-	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Light.h
-	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Mesh.h
-	${CMAKE_SOURCE_DIR}/src/engine/ecs/components/Scatter.h
-	${CMAKE_SOURCE_DIR}/src/engine/terrain/CTerrain.h
-	${CMAKE_SOURCE_DIR}/src/engine/config/ConfigVar.h
-	${CMAKE_SOURCE_DIR}/src/engine/config/Console.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/MeshBuilder.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/model/Model.h
-	${CMAKE_SOURCE_DIR}/src/engine/renderer/model/ModelCache.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CColor.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector2.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector3.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CVector3d.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CMatrix4.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CMaths.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/IRenderer.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CTime.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/CFileUtils.h
-	${CMAKE_SOURCE_DIR}/src/engine/display/CDisplay.h
-	${CMAKE_SOURCE_DIR}/src/engine/application/Application.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Platform.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/InputMods.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/SoundLoadState.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/AssetLoadState.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/Anchor.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/ShaderType.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/LightType.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/AntialiasingMode.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/FaceOrientation.h
-	${CMAKE_SOURCE_DIR}/src/engine/wren/bindings/TextureWrapMode.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/ui/UI.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/debug/Debug.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/scene/Scene.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/RenderQueue.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/input/Input.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/input/InputActions.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/audio/Audio.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/input/controllers/FreeCamera.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/Skybox.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/shader/Shader.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/material/Material.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/material/MaterialCache.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/texture/Texture.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/texture/TextureCache.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Camera.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/EntityRegistry.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Transform.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Light.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Mesh.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/ecs/components/Scatter.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/terrain/CTerrain.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/config/ConfigVar.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/config/Console.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/MeshBuilder.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/model/Model.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/renderer/model/ModelCache.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CColor.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CVector2.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CVector3.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CVector3d.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CMatrix4.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CMaths.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/IRenderer.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CTime.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/CFileUtils.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/display/CDisplay.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/application/Application.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/Platform.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/InputMods.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/SoundLoadState.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/AssetLoadState.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/Anchor.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/ShaderType.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/LightType.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/AntialiasingMode.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/FaceOrientation.h
+	${CMAKE_CURRENT_SOURCE_DIR}/src/engine/wren/bindings/TextureWrapMode.h
 )
 
 set(WREN_CODEGEN_INPUT_ARGS "")
@@ -187,30 +192,30 @@ foreach(_wrenInput ${WREN_BIND_INPUTS})
 	list(APPEND WREN_CODEGEN_INPUT_ARGS --input "${_wrenInput}")
 endforeach()
 
-set(WREN_CODEGEN ${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/wrenbind/generate_bindings.py)
+set(WREN_CODEGEN ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/wrenbind/generate_bindings.py)
 set(WREN_CODEGEN_DEPS
 	${WREN_CODEGEN}
-	${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/wrenbind/binding_generator.py
-	${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/wrenbind/bindtypes.py)
+	${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/wrenbind/binding_generator.py
+	${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/wrenbind/bindtypes.py)
 
 add_custom_command(
 	OUTPUT ${WREN_BIND_GEN}
 	OUTPUT ${WREN_BIND_GEN_H}
 	COMMAND python3 ${WREN_CODEGEN}
-		--wren-scripts ${CMAKE_SOURCE_DIR}/content
+		--wren-scripts ${CMAKE_CURRENT_SOURCE_DIR}/content
 		${WREN_CODEGEN_INPUT_ARGS}
-		--include ${CMAKE_SOURCE_DIR}
-		--include ${CMAKE_SOURCE_DIR}/public
-		--include ${CMAKE_SOURCE_DIR}/src
-		--include ${CMAKE_SOURCE_DIR}/src/engine
-		--include ${CMAKE_SOURCE_DIR}/thirdparty
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/src
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/public
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/simde
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/include
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/public
+		--include ${CMAKE_CURRENT_SOURCE_DIR}
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/public
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/src
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/src/engine
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/gcmgl/src
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/gcmgl/public
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/mathsfury
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/simde
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wren/src/include
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/include
+		--include ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/public
 		--force-include wren/wrenbind/WrenBindArg.h
 		--force-include wren/wrenbind/WrenBindAlloc.h
 		--output ${WREN_BIND_GEN}
@@ -236,10 +241,12 @@ set_source_files_properties(
 	PROPERTIES GENERATED TRUE
 )
 
-if(APP STREQUAL "Demo")
-	list(APPEND ENGINE_SRCS src/app/examples/example_demo/Demo.cpp)
-else()
-	list(APPEND ENGINE_SRCS src/app/examples/example_template/Template.cpp)
+if(CODEFURY_STANDALONE)
+	if(APP STREQUAL "Demo")
+		list(APPEND ENGINE_SRCS src/app/examples/example_demo/Demo.cpp)
+	else()
+		list(APPEND ENGINE_SRCS src/app/examples/example_template/Template.cpp)
+	endif()
 endif()
 
 if(BUILD_PS3)
@@ -256,17 +263,17 @@ if(BUILD_PS3)
 		$ENV{PSL1GHT}/include
 		$ENV{PS3DEV}/ppu/include
 		/rsxgl/include
-		${CMAKE_SOURCE_DIR}
-		${CMAKE_SOURCE_DIR}/public
-		${CMAKE_SOURCE_DIR}/src
-		${CMAKE_SOURCE_DIR}/src/engine
-		${CMAKE_SOURCE_DIR}/thirdparty
-		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/src
-		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/public
-		${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
-		${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
-		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/include
-		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/public
+		${CMAKE_CURRENT_SOURCE_DIR}
+		${CMAKE_CURRENT_SOURCE_DIR}/public
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+		${CMAKE_CURRENT_SOURCE_DIR}/src/engine
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/gcmgl/src
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/gcmgl/public
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/mathsfury
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wren/src/include
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/include
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/public
 	)
 
 	link_directories(
@@ -295,11 +302,11 @@ if(BUILD_PS3)
 	)
 
 	target_include_directories(engine PUBLIC
-		${CMAKE_SOURCE_DIR}/include
-		${CMAKE_SOURCE_DIR}/include/thirdparty
-		${CMAKE_SOURCE_DIR}/src
+		${CMAKE_CURRENT_SOURCE_DIR}/include
+		${CMAKE_CURRENT_SOURCE_DIR}/include/thirdparty
+		${CMAKE_CURRENT_SOURCE_DIR}/src
 		/rsxgl/include
-		${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wren/src/include
 	)
 
 	target_link_libraries(engine
@@ -315,23 +322,25 @@ if(BUILD_PS3)
 		audio
 	)
 
-	add_executable(codefury src/app/Main.cpp src/app/Engine.cpp)
-	target_link_libraries(codefury PRIVATE -Wl,--whole-archive engine -Wl,--no-whole-archive)
+	if(CODEFURY_STANDALONE)
+		add_executable(codefury src/app/Main.cpp src/app/Engine.cpp)
+		target_link_libraries(codefury PRIVATE -Wl,--whole-archive engine -Wl,--no-whole-archive)
 
-	set_target_properties(codefury PROPERTIES
-		SUFFIX ".elf"
-		LINK_FLAGS "-Wl,-Map=codefury.map"
-	)
+		set_target_properties(codefury PROPERTIES
+			SUFFIX ".elf"
+			LINK_FLAGS "-Wl,-Map=codefury.map"
+		)
 
-	add_custom_target(content ALL
-		COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/build_content.py
-			--platform ps3
-			--output ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-			--assets ${CMAKE_SOURCE_DIR}/content/engine/assets
-		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-		COMMENT "Building content"
-	)
-	add_dependencies(codefury content)
+		add_custom_target(content ALL
+			COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_content.py
+				--platform ps3
+				--output ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+				--assets ${CMAKE_CURRENT_SOURCE_DIR}/content/engine/assets
+			WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+			COMMENT "Building content"
+		)
+		add_dependencies(codefury content)
+	endif()
 else()
 	find_package(OpenGL REQUIRED)
 	find_package(PkgConfig REQUIRED)
@@ -340,13 +349,15 @@ else()
 		message(FATAL_ERROR "Build failed, glfw3 not found")
 	endif()
 
-	add_library(glad STATIC thirdparty/glad/generated/src/gl.c)
-	set_source_files_properties(thirdparty/glad/generated/src/gl.c PROPERTIES LANGUAGE C)
+	if(NOT TARGET glad)
+		add_library(glad STATIC thirdparty/glad/generated/src/gl.c)
+		set_source_files_properties(thirdparty/glad/generated/src/gl.c PROPERTIES LANGUAGE C)
 
-	target_include_directories(glad PUBLIC
-		${CMAKE_SOURCE_DIR}/thirdparty/glad/generated/include
-		${CMAKE_SOURCE_DIR}/thirdparty/glad/include
-	)
+		target_include_directories(glad PUBLIC
+			${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/glad/generated/include
+			${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/glad/include
+		)
+	endif()
 
 	list(APPEND ENGINE_SRCS
 		thirdparty/gcmgl/src/renderer/gl/GLRenderer.cpp
@@ -374,18 +385,18 @@ else()
 	)
 
 	target_include_directories(engine PUBLIC
-		${CMAKE_SOURCE_DIR}
-		${CMAKE_SOURCE_DIR}/public
-		${CMAKE_SOURCE_DIR}/src
-		${CMAKE_SOURCE_DIR}/src/engine
-		${CMAKE_SOURCE_DIR}/thirdparty
-		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/src
-		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/public
-		${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
-		${CMAKE_SOURCE_DIR}/thirdparty/simde
-		${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
-		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/include
-		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/public
+		${CMAKE_CURRENT_SOURCE_DIR}
+		${CMAKE_CURRENT_SOURCE_DIR}/public
+		${CMAKE_CURRENT_SOURCE_DIR}/src
+		${CMAKE_CURRENT_SOURCE_DIR}/src/engine
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/gcmgl/src
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/gcmgl/public
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/mathsfury
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/simde
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wren/src/include
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/include
+		${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/wrenbind/public
 		${OPENGL_INCLUDE_DIR}
 		${GLFW3_INCLUDE_DIRS}
 	)
@@ -401,16 +412,18 @@ else()
 
 	target_link_directories(engine PUBLIC ${GLFW3_LIBRARY_DIRS})
 
-	add_executable(codefury src/app/Main.cpp src/app/Engine.cpp)
-	target_link_libraries(codefury PRIVATE -Wl,--whole-archive engine -Wl,--no-whole-archive)
+	if(CODEFURY_STANDALONE)
+		add_executable(codefury src/app/Main.cpp src/app/Engine.cpp)
+		target_link_libraries(codefury PRIVATE -Wl,--whole-archive engine -Wl,--no-whole-archive)
 
-	add_custom_target(content ALL
-		COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/build_content.py
-			--platform linux
-			--output ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
-			--assets ${CMAKE_SOURCE_DIR}/content/engine/assets
-		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-		COMMENT "Building content"
-	)
-	add_dependencies(codefury content)
+		add_custom_target(content ALL
+			COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tools/build_content.py
+				--platform linux
+				--output ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
+				--assets ${CMAKE_CURRENT_SOURCE_DIR}/content/engine/assets
+			WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+			COMMENT "Building content"
+		)
+		add_dependencies(codefury content)
+	endif()
 endif()

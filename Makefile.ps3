@@ -9,32 +9,8 @@ include $(PSL1GHT)/ppu_rules
 TARGET := codefury
 BUILD := build/bin/ps3
 OBJDIR := build/obj/ps3
-SOURCES := src/app src/engine src/engine/config src/engine/ecs src/engine/ecs/components \
-            src/engine/scene \
-            src/engine/terrain \
-            src/engine/input src/engine/input/ps3 src/engine/input/controllers \
-            src/engine/audio src/engine/audio/ps3 \
-            src/engine/thread src/engine/thread/ps3 \
-            src/engine/renderer src/engine/renderer/shader src/engine/renderer/material \
-            src/engine/renderer/texture src/engine/renderer/text \
-            src/engine/renderer/ibl src/engine/renderer/model \
-            src/engine/renderer/ui src/engine/renderer/passes \
-            src/engine/utils src/engine/debug src/engine/wren src/engine/wren/wrenbind \
-            src/engine/display src/engine/application \
-            src/engine/wren/wrenbind/generated \
-            thirdparty/mathsfury \
-            thirdparty/gcmgl/src \
-            thirdparty/gcmgl/src/renderer thirdparty/gcmgl/src/renderer/gcm \
-            thirdparty/gcmgl/src/renderer/gcm/spu \
-            thirdparty/gcmgl/src/window thirdparty/gcmgl/src/window/ps3 \
-            thirdparty/gcmgl/thirdparty/rsxutil \
-            thirdparty/gcmgl/src/utils \
-            thirdparty/gcmgl/thirdparty/OffsetAllocator
-INCLUDES := . src src/engine public \
-            thirdparty/gcmgl/public thirdparty/gcmgl/public/utils thirdparty/gcmgl/src \
-            thirdparty thirdparty/gcmgl/thirdparty thirdparty/mathsfury \
-            thirdparty/gcmgl/src/renderer/gcm/spu \
-            thirdparty/wrenbind thirdparty/wrenbind/include
+ENGINE ?= .
+include make/engine.mk
 
 SPU_SRCDIR := thirdparty/gcmgl/src/renderer/gcm/spu
 SPU_BUILD_DIR := $(OBJDIR)/spu
@@ -72,17 +48,12 @@ else
 	APP_DIR = src/app/examples/example_template
 endif
 
-SOURCES += thirdparty/wren/src/vm thirdparty/wrenbind/src
-INCLUDES += thirdparty/wren/src/include
 CFLAGS += -DWREN_OPT_META=0 -DWREN_OPT_RANDOM=0
 
 LIBS := -lgcm_sys -lrsx -llv2 -lsysutil -lsysmodule -lio -laudio -lm -lrt -lnet $(wildcard build/shaders/*.o)
 
-CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
-CFILES := $(filter-out SPUBatchTransformJob.c,$(CFILES))
-CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-CPPFILES := $(filter-out GLRenderer.cpp GLBatchRenderer.cpp WindowGLFW.cpp imgui.cpp imgui_demo.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp imgui_impl_glfw.cpp imgui_impl_opengl2.cpp Main.cpp offsetAllocatorTests.cpp,$(CPPFILES))
-CPPFILES += $(APP_SRCS)
+SOURCES += $(ENGINE)/src/engine/wren/wrenbind/generated
+CPPFILES += $(APP_SRCS) WrenBindGenerated.cpp
 CPPFILES := $(sort $(CPPFILES))
 
 MAIN_OBJ := $(OBJDIR)/Main.$(APP).o
