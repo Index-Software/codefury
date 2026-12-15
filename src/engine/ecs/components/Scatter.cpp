@@ -10,6 +10,8 @@
 #include "ecs/components/ModelLoad.h"
 #include "ecs/components/Transform.h"
 #include "ecs/components/ScatterPlacement.h"
+#include "ecs/components/ScatterData.h"
+#include "ecs/components/ScatterSerializer.h"
 #include "ecs/components/TerrainScatterSurface.h"
 #include "terrain/CTerrain.h"
 #include "config/ConfigVar.h"
@@ -46,6 +48,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_CachedWorldBasis(other.m_CachedWorldBasis),
 	m_CachedWorldPosition(other.m_CachedWorldPosition),
 	m_ModelGUID(other.m_ModelGUID),
+	m_InstanceDataGUID(other.m_InstanceDataGUID),
 	m_MaterialGUIDs(other.m_MaterialGUIDs),
 	m_Instances(other.m_Instances),
 	m_Chunks(other.m_Chunks),
@@ -78,6 +81,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_CachedWorldBasis = other.m_CachedWorldBasis;
 		m_CachedWorldPosition = other.m_CachedWorldPosition;
 		m_ModelGUID = other.m_ModelGUID;
+		m_InstanceDataGUID = other.m_InstanceDataGUID;
 		m_MaterialGUIDs = other.m_MaterialGUIDs;
 		m_Instances = other.m_Instances;
 		m_Chunks = other.m_Chunks;
@@ -115,6 +119,7 @@ void CScatter::RegisterSchema()
 	{
 		SceneComponentProperty_t("model", &CScatter::m_ModelGUID),
 		SceneComponentProperty_t("materials", &CScatter::m_MaterialGUIDs),
+		SceneComponentProperty_t("instanceData", &CScatter::m_InstanceDataGUID),
 		SceneComponentProperty_t("chunkSize", &CScatter::m_ChunkSize),
 		SceneComponentProperty_t("seed", &CScatter::m_Seed),
 		SceneComponentProperty_t("size", &CScatter::m_Size),
@@ -150,6 +155,47 @@ bool CScatter::OnSceneLoaded()
 		m_pMesh.Get(),
 		m_MaterialGUIDs,
 		"CScatter");
+
+	if (m_InstanceDataGUID.IsValid())
+	{
+		const AssetEntry_t* entry = CAssetDatabase::FindByGUID(
+			m_InstanceDataGUID);
+		if (!entry)
+		{
+			char guidBuffer[33];
+			m_InstanceDataGUID.WriteHex(guidBuffer);
+			Error(
+				"[CScatter] Failed to resolve instance data %s\n",
+				guidBuffer);
+		}
+		else if (entry->m_Type != AssetType_t::ScatterData)
+		{
+			Error(
+				"[CScatter] Failed to resolve instance data %s\n",
+				entry->m_Path.c_str());
+		}
+		else
+		{
+			ScatterData_t data;
+			if (CScatterSerializer::LoadFromFile(
+				entry->m_Path.c_str(),
+				data))
+			{
+				for (int32 i = 0; i < data.m_Instances.Count(); i++)
+				{
+					const ScatterInstanceData_t& instance =
+						data.m_Instances[i];
+					AddInstance(
+						CVector3(
+							instance.m_X,
+							instance.m_Y,
+							instance.m_Z),
+						instance.m_Yaw,
+						instance.m_Scale);
+				}
+			}
+		}
+	}
 
 	return isModelLoaded && areMaterialsLoaded;
 }

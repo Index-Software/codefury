@@ -2,10 +2,12 @@
 from collections.abc import Callable
 import contextlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from urllib.parse import unquote, urlparse
@@ -17,8 +19,9 @@ TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
 MATERIAL_SOURCE_SUFFIX = ".mat.json"
 SCENE_SOURCE_SUFFIX = ".scene.json"
 TERRAIN_SOURCE_SUFFIX = ".terrain.json"
+SCATTER_SOURCE_SUFFIX = ".scat.json"
 ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
-OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene", ".terw")
+OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene", ".terw", ".scat")
 TERRAIN_REGION_SUFFIX = ".ter"
 TERRAIN_REGION_PATTERN = re.compile(r"(.+)_[0-9]+_[0-9]+\.ter")
 ASSET_OPTIONS = (
@@ -47,6 +50,9 @@ LOD_MODE_VALUES = ("attributes", "prune", "sloppy")
 ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
 ENVIRONMENT_FACE_SIZE = 1024
 ENVIRONMENT_MAX_LOD = 1
+SCATTER_MAGIC = b"SCAT"
+SCATTER_VERSION = 1
+SCATTER_MAX_INSTANCES = 1048576
 
 
 def is_environment_equirect(relative: Path) -> bool:
@@ -167,6 +173,10 @@ class GenerateAssets:
     @staticmethod
     def _is_terrain_source(path: Path) -> bool:
         return path.name.lower().endswith(TERRAIN_SOURCE_SUFFIX)
+
+    @staticmethod
+    def _is_scatter_source(path: Path) -> bool:
+        return path.name.lower().endswith(SCATTER_SOURCE_SUFFIX)
 
     @staticmethod
     def _is_under_terrain_folder(relative: Path) -> bool:
@@ -567,6 +577,80 @@ class GenerateAssets:
         return arguments
 
     @staticmethod
+    def _compile_scatter(source: Path, output: Path) -> bool:
+        try:
+            document = json.loads(source.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print(f"[ERROR] {source}: failed to read scatter data: {error}")
+
+            return False
+
+        if not isinstance(document, dict):
+            print(f"[ERROR] {source}: scatter data must contain an object")
+
+            return False
+
+        unknown = sorted(set(document) - {"instances"})
+        if unknown:
+            print(
+                f"[ERROR] {source}: "
+                f"unknown scatter data entries: {', '.join(unknown)}"
+            )
+
+            return False
+
+        instances = document.get("instances")
+        if not isinstance(instances, list):
+            print(f"[ERROR] {source}: scatter instances must contain a list")
+
+            return False
+
+        if len(instances) > SCATTER_MAX_INSTANCES:
+            print(
+                f"[ERROR] {source}: scatter instances must contain "
+                f"at most {SCATTER_MAX_INSTANCES} entries"
+            )
+
+            return False
+
+        data = bytearray(
+            struct.pack(
+                "<4sII",
+                SCATTER_MAGIC,
+                SCATTER_VERSION,
+                len(instances),
+            )
+        )
+        for index, instance in enumerate(instances):
+            if (
+                not isinstance(instance, list)
+                or len(instance) != 5
+                or any(
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(value)
+                    for value in instance
+                )
+            ):
+                print(
+                    f"[ERROR] {source}: scatter instance {index} "
+                    "must contain 5 finite numbers"
+                )
+
+                return False
+
+            data += struct.pack("<5f", *instance)
+
+        try:
+            output.write_bytes(bytes(data))
+        except OSError as error:
+            print(f"[ERROR] {source}: failed to write scatter data: {error}")
+
+            return False
+
+        return True
+
+    @staticmethod
     def _get_output_path(relative: Path, dst_dir: Path) -> Path:
         if GenerateAssets._is_material_source(relative):
             return dst_dir / relative.with_suffix("").with_suffix(".mat")
@@ -574,6 +658,8 @@ class GenerateAssets:
             return dst_dir / relative.with_suffix("").with_suffix(".scene")
         if GenerateAssets._is_terrain_source(relative):
             return dst_dir / relative.with_suffix("").with_suffix(".terw")
+        if GenerateAssets._is_scatter_source(relative):
+            return dst_dir / relative.with_suffix("").with_suffix(".scat")
         if relative.suffix.lower() in MODEL_SUFFIXES:
             return dst_dir / relative.with_suffix(".mdl")
 
@@ -592,6 +678,7 @@ class GenerateAssets:
                 or self._is_material_source(source)
                 or self._is_scene_source(source)
                 or self._is_terrain_source(source)
+                or self._is_scatter_source(source)
             ):
                 continue
 
@@ -757,7 +844,9 @@ class GenerateAssets:
             return False
 
         for source, relative, output in planned:
-            if self._is_terrain_source(source):
+            if self._is_scatter_source(source):
+                inputs = [source, Path(__file__).resolve()]
+            elif self._is_terrain_source(source):
                 tool_path = self._terragen_path
                 extra_arguments = []
                 inputs = self._get_terrain_inputs(source)
@@ -797,20 +886,28 @@ class GenerateAssets:
             output.parent.mkdir(parents=True, exist_ok=True)
             temporary = output.with_suffix(output.suffix + ".tmp")
             temporary.unlink(missing_ok=True)
-            result = subprocess.run(
-                [str(tool_path), str(source), str(temporary), *extra_arguments],
-                capture_output=True,
-                text=True,
-            )
-            if result.returncode != 0:
-                temporary.unlink(missing_ok=True)
-                print(f"[ERROR] Failed to generate {source}")
-                print(result.stdout + result.stderr)
+            if self._is_scatter_source(source):
+                if not self._compile_scatter(source, temporary):
+                    temporary.unlink(missing_ok=True)
+                    print(f"[ERROR] Failed to generate {source}")
 
-                return False
+                    return False
+            else:
+                result = subprocess.run(
+                    [str(tool_path), str(source), str(temporary), *extra_arguments],
+                    capture_output=True,
+                    text=True,
+                )
+                if result.returncode != 0:
+                    temporary.unlink(missing_ok=True)
+                    print(f"[ERROR] Failed to generate {source}")
+                    print(result.stdout + result.stderr)
+
+                    return False
+
+                print(result.stdout, end="")
 
             temporary.replace(output)
-            print(result.stdout, end="")
 
         if prune_outputs:
             self._prune_outputs(

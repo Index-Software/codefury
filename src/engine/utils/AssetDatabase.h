@@ -23,7 +23,8 @@ struct AssetType_t
 		Model = 0,
 		Texture = 1,
 		Material = 2,
-		Terrain = 3
+		Terrain = 3,
+		ScatterData = 4
 	};
 };
 

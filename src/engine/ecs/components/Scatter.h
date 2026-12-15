@@ -376,6 +376,7 @@ private:
 	CMatrix4 m_CachedWorldBasis;
 	CVector3d m_CachedWorldPosition;
 	AssetGUID_t m_ModelGUID;
+	AssetGUID_t m_InstanceDataGUID;
 	CUtlVector<AssetGUID_t> m_MaterialGUIDs;
 	CUtlVector<ScatterInstance_t> m_Instances;
 	CUtlVector<ScatterChunk_t> m_Chunks;

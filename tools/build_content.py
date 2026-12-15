@@ -13,6 +13,7 @@ import uuid
 from generate_assets import (
     MATERIAL_SOURCE_SUFFIX,
     MODEL_SUFFIXES,
+    SCATTER_SOURCE_SUFFIX,
     SCENE_SOURCE_SUFFIX,
     TERRAIN_SOURCE_SUFFIX,
     TEXTURE_SUFFIXES,
@@ -40,6 +41,7 @@ ASSET_TYPE_MODEL = 0
 ASSET_TYPE_TEXTURE = 1
 ASSET_TYPE_MATERIAL = 2
 ASSET_TYPE_TERRAIN = 3
+ASSET_TYPE_SCATTER_DATA = 4
 ASSET_TYPE_BY_SUFFIX = {
     ".glb": ASSET_TYPE_MODEL,
     ".gltf": ASSET_TYPE_MODEL,
@@ -75,6 +77,9 @@ def _make_ignore(
             if path.name.lower().endswith(MATERIAL_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
+            if path.name.lower().endswith(SCATTER_SOURCE_SUFFIX):
+                ignored.add(name)
+                continue
             if path.name.lower().endswith(TERRAIN_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
@@ -99,6 +104,8 @@ def _get_asset_type(path: Path) -> int | None:
         return ASSET_TYPE_TERRAIN
     if name.endswith(MATERIAL_SOURCE_SUFFIX):
         return ASSET_TYPE_MATERIAL
+    if name.endswith(SCATTER_SOURCE_SUFFIX):
+        return ASSET_TYPE_SCATTER_DATA
 
     return ASSET_TYPE_BY_SUFFIX.get(path.suffix.lower())
 
@@ -117,6 +124,13 @@ def _get_runtime_path(asset_type: int, relative_path: str) -> str:
                 "assets/"
                 + relative_path[: -len(MATERIAL_SOURCE_SUFFIX)]
                 + ".mat"
+            )
+    elif asset_type == ASSET_TYPE_SCATTER_DATA:
+        if lower_path.endswith(SCATTER_SOURCE_SUFFIX):
+            return (
+                "assets/"
+                + relative_path[: -len(SCATTER_SOURCE_SUFFIX)]
+                + ".scat"
             )
     elif asset_type == ASSET_TYPE_TERRAIN:
         if lower_path.endswith(TERRAIN_SOURCE_SUFFIX):

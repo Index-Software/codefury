@@ -114,7 +114,7 @@ bool CAssetDatabase::Load(const char* pPath)
 			continue;
 		}
 
-		if (type > uint8(AssetType_t::Terrain))
+		if (type > uint8(AssetType_t::ScatterData))
 		{
 			char guidBuffer[33];
 			entry.m_GUID.WriteHex(guidBuffer);
