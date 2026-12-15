@@ -70,12 +70,12 @@ void CMeshCollection::Collect(SceneCollectionContext_t& context)
 	{
 		uint32 hID = context.m_Entities[entityIndex];
 		CMesh* pMesh = context.m_pRegistry->GetComponent<CMesh>(hID);
-		CTransform* pTransform = context.m_pRegistry->GetComponent<CTransform>(hID);
-
 		if (!pMesh)
 		{
 			continue;
 		}
+
+		CTransform* pTransform = context.m_pRegistry->GetComponent<CTransform>(hID);
 
 		CVector3d entityPosition = pTransform
 			? pTransform->GetWorldPosition()

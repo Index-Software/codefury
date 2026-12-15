@@ -209,6 +209,10 @@ static bool ParseScene(
 		!reader.ReadUint32(entityCount) ||
 		!ReadGUID(reader, outScene.m_SkyboxGUID))
 	{
+		Error(
+			"[CSceneSerializer] field \"header\": "
+			"truncated header\n");
+
 		return false;
 	}
 
@@ -240,6 +244,11 @@ static bool ParseScene(
 		SceneEntityData_t& entity = outScene.m_Entities[i];
 		if (!ReadString16(reader, entity.m_Name, true))
 		{
+			Error(
+				"[CSceneSerializer] field \"entityName\": "
+				"entity %d has an invalid name\n",
+				i);
+
 			return false;
 		}
 
@@ -248,6 +257,11 @@ static bool ParseScene(
 		if (!reader.ReadInt32(parentIndex) ||
 			!reader.ReadUint16(componentCount))
 		{
+			Error(
+				"[CSceneSerializer] field \"entityHeader\": "
+				"entity %d has a truncated header\n",
+				i);
+
 			return false;
 		}
 
@@ -255,6 +269,12 @@ static bool ParseScene(
 			parentIndex >= outScene.m_Entities.Count() ||
 			parentIndex == i)
 		{
+			Error(
+				"[CSceneSerializer] field \"parentIndex\": "
+				"entity %d got %d\n",
+				i,
+				parentIndex);
+
 			return false;
 		}
 
@@ -263,6 +283,12 @@ static bool ParseScene(
 			int32(componentCount) >
 				RemainingBytes(reader) / s_MinimumComponentSize)
 		{
+			Error(
+				"[CSceneSerializer] field \"componentCount\": "
+				"entity %d got %u\n",
+				i,
+				componentCount);
+
 			return false;
 		}
 
@@ -273,12 +299,26 @@ static bool ParseScene(
 				entity.m_Components[c];
 			if (!ReadString16(reader, component.m_TypeName, false))
 			{
+				Error(
+					"[CSceneSerializer] field \"componentType\": "
+					"entity %d component %d has an invalid "
+					"type name\n",
+					i,
+					c);
+
 				return false;
 			}
 
 			uint16 propertyCount = 0;
 			if (!reader.ReadUint16(propertyCount))
 			{
+				Error(
+					"[CSceneSerializer] field \"propertyCount\": "
+					"entity %d component %d has a truncated "
+					"property count\n",
+					i,
+					c);
+
 				return false;
 			}
 
@@ -286,6 +326,13 @@ static bool ParseScene(
 				int32(propertyCount) >
 					RemainingBytes(reader) / s_MinimumPropertySize)
 			{
+				Error(
+					"[CSceneSerializer] field \"propertyCount\": "
+					"entity %d component %d got %u\n",
+					i,
+					c,
+					propertyCount);
+
 				return false;
 			}
 
@@ -299,6 +346,14 @@ static bool ParseScene(
 				if (!ReadString16(reader, property.m_Name, false) ||
 					!ReadPropertyValue(reader, property.m_Value))
 				{
+					Error(
+						"[CSceneSerializer] field \"property\": "
+						"entity %d component %d property %d is "
+						"invalid\n",
+						i,
+						c,
+						p);
+
 					return false;
 				}
 			}
@@ -308,6 +363,10 @@ static bool ParseScene(
 	uint8 hasFog = 0;
 	if (!reader.ReadBytes(&hasFog, 1) || hasFog > 1)
 	{
+		Error(
+			"[CSceneSerializer] field \"hasFog\": "
+			"missing or invalid fog flag\n");
+
 		return false;
 	}
 
@@ -329,6 +388,10 @@ static bool ParseScene(
 			fog.m_MaxOpacity < 0.0f ||
 			fog.m_MaxOpacity > 1.0f)
 		{
+			Error(
+				"[CSceneSerializer] field \"fog\": "
+				"invalid fog values\n");
+
 			return false;
 		}
 	}
@@ -336,6 +399,10 @@ static bool ParseScene(
 	uint8 hasWind = 0;
 	if (!reader.ReadBytes(&hasWind, 1) || hasWind > 1)
 	{
+		Error(
+			"[CSceneSerializer] field \"hasWind\": "
+			"missing or invalid wind flag\n");
+
 		return false;
 	}
 
@@ -353,6 +420,10 @@ static bool ParseScene(
 			wind.m_Strength < 0.0f ||
 			wind.m_Speed < 0.0f)
 		{
+			Error(
+				"[CSceneSerializer] field \"wind\": "
+				"invalid wind values\n");
+
 			return false;
 		}
 	}
@@ -360,6 +431,13 @@ static bool ParseScene(
 	if (reader.m_Offset != bytes.Count() ||
 		outScene.HasParentCycle())
 	{
+		Error(
+			"[CSceneSerializer] field \"data\": "
+			"trailing bytes or parent cycle at offset %d "
+			"of %d\n",
+			reader.m_Offset,
+			bytes.Count());
+
 		return false;
 	}
 

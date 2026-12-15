@@ -527,7 +527,11 @@ void CScene::Update(
 		m_pRegistry->UpdateWorldMatrices(m_Entities);
 	}
 
-	CCamera* pCameraComponent = GetMainCamera();
+	uint32 hCamera = GetMainCameraEntity();
+	CCamera* pCameraComponent = hCamera != 0 && m_pRegistry
+		? m_pRegistry->GetCameraComponent(hCamera)
+		: CF_NULL;
+	m_pFrameCamera = pCameraComponent;
 	if (!pCameraComponent)
 	{
 		return;
@@ -535,7 +539,6 @@ void CScene::Update(
 
 	pCameraComponent->SetAspect(renderer.GetAspectRatio());
 
-	uint32 hCamera = GetMainCameraEntity();
 	if (hCamera != 0 && m_pRegistry)
 	{
 		CTransform* pCameraTransform =
@@ -605,7 +608,7 @@ void CScene::Render(
 
 	renderQueueManager.SortQueues();
 
-	CCamera* pCamera = GetMainCamera();
+	CCamera* pCamera = m_pFrameCamera;
 	if (pCamera)
 	{
 		renderQueueManager.Render(

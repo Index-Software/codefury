@@ -19,6 +19,7 @@
 #include "utils/FixedString.h"
 #include "mathsfury/Maths.h"
 #include "WrenBind.h"
+#include "scene/SceneComponentRegistry.h"
 
 class CCamera;
 class CTransform;
@@ -105,14 +106,19 @@ public:
 	template<typename T>
 	T* GetComponent(uint32 hID)
 	{
-		return static_cast<T*>(
-			GetComponentByType(hID, T().TypeName()).Get());
+		static const int32 s_TypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName(T().TypeName());
+
+		return static_cast<T*>(GetComponentByTypeId(hID, s_TypeId));
 	}
 
 	template<typename T>
 	const T* GetComponent(uint32 hID) const
 	{
-		return static_cast<const T*>(GetComponentByType(hID, T().TypeName()));
+		static const int32 s_TypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName(T().TypeName());
+
+		return static_cast<const T*>(GetComponentByTypeId(hID, s_TypeId));
 	}
 
 	void SetParent(uint32 hID, uint32 hParentID)

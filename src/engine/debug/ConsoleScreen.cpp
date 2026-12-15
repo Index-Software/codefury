@@ -90,11 +90,39 @@ void CConsoleScreen::Update(IInput& input)
 
 	const bool wasOpen = m_IsOpen;
 	bool isToggleCharacter = false;
+	bool toggledGraveByKey = false;
+	bool toggledEscapeByKey = false;
+	for (int32 i = 0; i < input.GetKeyEventCount(); i++)
+	{
+		if (!input.WasKeyEventPressed(i))
+		{
+			continue;
+		}
+
+		const int32 key = input.GetKeyEventKey(i);
+		if (key == s_KeyGraveAccent)
+		{
+			m_IsOpen = !m_IsOpen;
+			m_Scroll = 0;
+			SetInput("");
+			toggledGraveByKey = true;
+		}
+		else if (key == s_KeyEscape)
+		{
+			m_IsOpen = !m_IsOpen;
+			m_Scroll = 0;
+			SetInput("");
+			toggledEscapeByKey = true;
+		}
+	}
+
 	for (int32 i = 0; i < input.GetTextEventCount(); i++)
 	{
 		const TextEvent_t event = input.GetTextEvent(i);
-		const bool isToggle = event.m_Key == s_KeyGraveAccent
-			|| (m_IsOpen && event.m_Key == s_KeyEscape);
+		const bool isToggle =
+			(event.m_Key == s_KeyGraveAccent && !toggledGraveByKey)
+			|| (m_IsOpen && event.m_Key == s_KeyEscape
+				&& !toggledEscapeByKey);
 		if (isToggle)
 		{
 			if (!event.m_IsRepeat)

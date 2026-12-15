@@ -44,6 +44,8 @@ static const WindowBackend_t s_WindowBackend = WindowBackendPS3;
 static const WindowBackend_t s_WindowBackend = WindowBackendGLFW;
 #endif // !PLATFORM_PS3
 
+static const float32 s_MaxDeltaTime = 0.1f;
+
 CEngine::CEngine() :
 	m_pRenderer(CF_NULL),
 	m_pApp(CF_NULL)
@@ -327,6 +329,7 @@ int CEngine::Run()
 	const char* pScriptPath = m_pApp->GetScriptPath();
 
 	bool isRunning = true;
+	int exitCode = 0;
 	while (isRunning)
 	{
 		CProfiler::BeginFrame();
@@ -356,16 +359,22 @@ int CEngine::Run()
 
 		m_pDebug->Update();
 
+		const float32 rawDeltaTime = CTime::GetDeltaTime();
+		const float32 deltaTime =
+			rawDeltaTime > s_MaxDeltaTime ? s_MaxDeltaTime : rawDeltaTime;
+
 		{
 			PROFILE_SCOPE("Script");
 
 			if (pScriptPath)
 			{
-				isRunning = m_pWrenManager->Update(
-					CTime::GetDeltaTime());
+				isRunning = m_pWrenManager->Update(deltaTime);
 			}
-			isRunning = isRunning
-				&& m_pApp->Update(CTime::GetDeltaTime());
+			isRunning = isRunning && m_pApp->Update(deltaTime);
+			if (!isRunning)
+			{
+				exitCode = 1;
+			}
 		}
 
 		m_pScene->Update(*m_pRenderQueue, *m_pRenderer);
@@ -389,5 +398,5 @@ int CEngine::Run()
 		CDisplay::WaitForFrame();
 	}
 
-	return 0;
+	return exitCode;
 }

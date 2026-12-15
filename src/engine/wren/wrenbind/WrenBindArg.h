@@ -412,33 +412,40 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 			return;
 		}
 
-		if (v->IsType(
-				CSceneComponentRegistry::FindTypeIdByTypeName("CTransform")))
+		static const int32 s_TransformTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CTransform");
+		static const int32 s_CameraTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CCamera");
+		static const int32 s_MeshTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CMesh");
+		static const int32 s_ScatterTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CScatter");
+		static const int32 s_LightTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CLight");
+		static const int32 s_TerrainTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CTerrain");
+
+		if (v->IsType(s_TransformTypeId))
 		{
 			Wrap<CTransform>(pVM, slot, v);
 		}
-		else if (v->IsType(
-				CSceneComponentRegistry::FindTypeIdByTypeName("CCamera")))
+		else if (v->IsType(s_CameraTypeId))
 		{
 			Wrap<CCamera>(pVM, slot, v);
 		}
-		else if (v->IsType(
-				CSceneComponentRegistry::FindTypeIdByTypeName("CMesh")))
+		else if (v->IsType(s_MeshTypeId))
 		{
 			Wrap<CMesh>(pVM, slot, v);
 		}
-		else if (v->IsType(
-				CSceneComponentRegistry::FindTypeIdByTypeName("CScatter")))
+		else if (v->IsType(s_ScatterTypeId))
 		{
 			Wrap<CScatter>(pVM, slot, v);
 		}
-		else if (v->IsType(
-				CSceneComponentRegistry::FindTypeIdByTypeName("CLight")))
+		else if (v->IsType(s_LightTypeId))
 		{
 			Wrap<CLight>(pVM, slot, v);
 		}
-		else if (v->IsType(
-				CSceneComponentRegistry::FindTypeIdByTypeName("CTerrain")))
+		else if (v->IsType(s_TerrainTypeId))
 		{
 			Wrap<CTerrain>(pVM, slot, v);
 		}

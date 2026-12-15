@@ -29,7 +29,8 @@ public:
 		m_pRegistry(CF_NULL),
 		m_Fog(),
 		m_Wind(),
-		m_hMainCamera(0)
+		m_hMainCamera(0),
+		m_pFrameCamera(CF_NULL)
 	{
 	}
 
@@ -37,7 +38,8 @@ public:
 		m_pRegistry(pRegistry),
 		m_Fog(),
 		m_Wind(),
-		m_hMainCamera(0)
+		m_hMainCamera(0),
+		m_pFrameCamera(CF_NULL)
 	{
 	}
 
@@ -133,6 +135,7 @@ private:
 	Fog_t m_Fog;
 	Wind_t m_Wind;
 	uint32 m_hMainCamera;
+	CCamera* m_pFrameCamera;
 };
 
 #endif // SCENE_H

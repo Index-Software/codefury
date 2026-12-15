@@ -51,7 +51,6 @@ private:
 	KeyEvent_t m_KeyEvents[s_MaxKeyEvents];
 	padInfo m_PadInfo;
 	padData m_PadData;
-	float32 m_Deadzone;
 	int32 m_KeyEventCount;
 	bool m_KeyState[s_MaxKeys];
 	bool m_LastKeyState[s_MaxKeys];

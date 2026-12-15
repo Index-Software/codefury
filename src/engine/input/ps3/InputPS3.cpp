@@ -15,8 +15,28 @@
 #include <math.h>
 #include <new>
 
+static CConfigVar s_inputDeadzone(
+	"input_deadzone",
+	0.1f,
+	ConfigVarArchive,
+	0.0f,
+	0.9f);
+
+static float32 ApplyDeadzone(float32 value)
+{
+	const float32 deadzone = s_inputDeadzone.GetFloat();
+	const float32 absValue = fabsf(value);
+	if (absValue < deadzone)
+	{
+		return 0.0f;
+	}
+
+	const float32 scaled = (absValue - deadzone) / (1.0f - deadzone);
+
+	return value < 0.0f ? -scaled : scaled;
+}
+
 CInputPS3::CInputPS3() :
-	m_Deadzone(0.1f),
 	m_KeyEventCount(0)
 {
 	memset(m_KeyState, 0, sizeof(m_KeyState));
@@ -93,12 +113,8 @@ float32 CInputPS3::GetLookX()
 	{
 		// Right stick X axis
 		float32 stickValue = float32(m_PadData.ANA_R_H - 128) / float32(128);
-		if (fabsf(stickValue) < m_Deadzone)
-		{
-			return 0.0f;
-		}
 
-		return stickValue * g_Sensitivity.GetFloat();
+		return ApplyDeadzone(stickValue) * g_Sensitivity.GetFloat();
 	}
 
 	return 0.0f;
@@ -110,12 +126,8 @@ float32 CInputPS3::GetLookY()
 	{
 		// Right stick Y axis
 		float32 stickValue = float32(m_PadData.ANA_R_V - 128) / float32(128);
-		if (fabsf(stickValue) < m_Deadzone)
-		{
-			return 0.0f;
-		}
 
-		return stickValue * g_Sensitivity.GetFloat();
+		return ApplyDeadzone(stickValue) * g_Sensitivity.GetFloat();
 	}
 
 	return 0.0f;
@@ -127,12 +139,8 @@ float32 CInputPS3::GetMoveX()
 	{
 		// Left stick X axis
 		float32 stickValue = float32(m_PadData.ANA_L_H - 128) / float32(128);
-		if (fabsf(stickValue) < m_Deadzone)
-		{
-			return 0.0f;
-		}
 
-		return stickValue;
+		return ApplyDeadzone(stickValue);
 	}
 
 	return 0.0f;
@@ -144,12 +152,8 @@ float32 CInputPS3::GetMoveY()
 	{
 		// Left stick Y axis
 		float32 stickValue = float32(m_PadData.ANA_L_V - 128) / float32(128);
-		if (fabsf(stickValue) < m_Deadzone)
-		{
-			return 0.0f;
-		}
 
-		return -stickValue;
+		return -ApplyDeadzone(stickValue);
 	}
 
 	return 0.0f;

@@ -565,7 +565,7 @@ CVector3d CEntityRegistry::GetWorldPosition(uint32 hID) const
 
 CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)
 {
-	const int32 typeId =
+	static const int32 typeId =
 		CSceneComponentRegistry::FindTypeIdByTypeName("CCamera");
 
 	int32 index = m_Components.Find(hID);
@@ -590,7 +590,7 @@ CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)
 
 CTransform* CEntityRegistry::GetTransformComponent(uint32 hID)
 {
-	const int32 typeId =
+	static const int32 typeId =
 		CSceneComponentRegistry::FindTypeIdByTypeName("CTransform");
 
 	int32 index = m_Components.Find(hID);
