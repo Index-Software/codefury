@@ -13,6 +13,7 @@
 
 #include "renderer/Renderer.h"
 #include "renderer/RenderItem.h"
+#include "renderer/RenderTypes.h"
 #include "WrenBind.h"
 #include "utils/UtlVector.h"
 #include "utils/RadixSort.h"
@@ -43,47 +44,6 @@ struct RenderQueue_t
 	};
 };
 
-struct Light_t
-{
-	CColor m_Color;
-	CVector3 m_Position;
-	CVector3d m_WorldPosition;
-	CVector3 m_Direction;
-	float32 m_Intensity;
-	float32 m_Radius;
-	float32 m_ShadowCenterOffset;
-	float32 m_ShadowDistance;
-	float32 m_ShadowOrthoSize;
-	float32 m_ShadowNearPlane;
-	float32 m_ShadowFarPlane;
-	float32 m_ShadowResolution;
-	float32 m_ShadowStrength;
-	float32 m_ShadowBias;
-	int32 m_ShadowCascadeCount;
-	ShadowCascadeSplits_t m_ShadowCascadeSplits;
-	int32 m_Type;
-
-	Light_t() :
-		m_Color(1.0f, 1.0f, 1.0f),
-		m_Position(0.0f, 0.0f, 0.0f),
-		m_WorldPosition(0.0, 0.0, 0.0),
-		m_Direction(0.0f, -1.0f, 0.0f),
-		m_Intensity(1.0f),
-		m_Radius(10.0f),
-		m_ShadowCenterOffset(30.0f),
-		m_ShadowDistance(50.0f),
-		m_ShadowOrthoSize(0.0f),
-		m_ShadowNearPlane(-100.0f),
-		m_ShadowFarPlane(300.0f),
-		m_ShadowResolution(4096.0f),
-		m_ShadowStrength(1.0f),
-		m_ShadowBias(0.001f),
-		m_ShadowCascadeCount(0),
-		m_Type(0)
-	{
-	}
-};
-
 struct ShadowCascade_t
 {
 	CVector4 m_Scale[4];
@@ -98,53 +58,6 @@ struct ShadowCascade_t
 			m_Scale[i] = CVector4(1.0f, 1.0f, 1.0f, 1.0f);
 			m_Offset[i] = CVector4(0.0f, 0.0f, 0.0f, 0.0f);
 		}
-	}
-};
-
-struct Fog_t
-{
-	CColor m_Color;
-	float32 m_Density;
-	float32 m_HeightFalloff;
-	float32 m_Height;
-	float32 m_StartDistance;
-	float32 m_MaxOpacity;
-
-	Fog_t() :
-		m_Color(0.6f, 0.7f, 0.8f),
-		m_Density(0.0f),
-		m_HeightFalloff(0.0f),
-		m_Height(0.0f),
-		m_StartDistance(0.0f),
-		m_MaxOpacity(1.0f)
-	{
-	}
-};
-
-struct Wind_t
-{
-	float32 m_DirectionX;
-	float32 m_DirectionZ;
-	float32 m_Strength;
-	float32 m_Speed;
-
-	Wind_t() :
-		m_DirectionX(1.0f),
-		m_DirectionZ(0.0f),
-		m_Strength(0.0f),
-		m_Speed(1.0f)
-	{
-	}
-};
-
-struct LightContext_t
-{
-	Light_t m_Lights[CF_MAX_LIGHTS];
-	int32 m_Count;
-
-	LightContext_t() :
-		m_Count(0)
-	{
 	}
 };
 
