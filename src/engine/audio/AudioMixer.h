@@ -15,6 +15,7 @@
 #include "audio/AudioLoader.h"
 #include "audio/AudioQueue.h"
 #include "audio/Sound.h"
+#include "mathsfury/Vector3.h"
 #include <string.h>
 
 static const uint32 s_AudioSampleRate = 48000;
@@ -170,6 +171,14 @@ public:
 	int32 GetSoundBus(SoundHandle hSound);
 	void SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping);
 	bool GetSoundLooping(SoundInstanceHandle hInstance);
+	void SetListenerPosition(const CVector3& position);
+	CVector3 GetListenerPosition();
+	void SetListenerForward(const CVector3& forward);
+	CVector3 GetListenerForward();
+	void SetSoundPosition(SoundInstanceHandle hInstance, const CVector3& position);
+	CVector3 GetSoundPosition(SoundInstanceHandle hInstance);
+	void SetSoundPitch(SoundInstanceHandle hInstance, float32 pitch);
+	float32 GetSoundPitch(SoundInstanceHandle hInstance);
 	void Update();
 
 	void Mix(float32* pOutput, uint32 frameCount);
@@ -199,10 +208,14 @@ private:
 		uint32 decodedEnd,
 		float32 volume,
 		bool isLooping,
+		float32 pitch,
+		float32 spatialLeft,
+		float32 spatialRight,
 		float32* pOutput,
 		uint32 frameCount);
 	void StopChannel(uint32 channelIndex);
 	void ProcessCommands();
+	void UpdateSpatialChannels();
 
 	CAudioQueue<AudioCommand_t, s_AudioCommandCount> m_Commands;
 	SoundSlot_t m_Sounds[s_AudioMaxSounds];
@@ -215,6 +228,13 @@ private:
 	volatile float32 m_MasterVolume;
 	volatile float32 m_BusVolumes[s_AudioBusCount];
 	volatile bool m_ChannelLooping[s_AudioMaxChannels];
+	volatile float32 m_ChannelPitch[s_AudioMaxChannels];
+	volatile bool m_ChannelSpatial[s_AudioMaxChannels];
+	volatile float32 m_ChannelSpatialLeft[s_AudioMaxChannels];
+	volatile float32 m_ChannelSpatialRight[s_AudioMaxChannels];
+	CVector3 m_ChannelPositions[s_AudioMaxChannels];
+	CVector3 m_ListenerPosition;
+	CVector3 m_ListenerForward;
 	CAudioLoader m_Loader;
 };
 

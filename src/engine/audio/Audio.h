@@ -12,6 +12,7 @@
 #pragma once
 
 #include "platform.h"
+#include "mathsfury/Vector3.h"
 #include "WrenBind.h"
 
 typedef uint32 SoundHandle;
@@ -67,6 +68,24 @@ public:
 		WREN_BIND_SINGLETON("setSoundLooping(_,_)", s_pAudio) = 0;
 	virtual bool GetSoundLooping(SoundInstanceHandle hInstance)
 		WREN_BIND_SINGLETON("getSoundLooping(_)", s_pAudio) = 0;
+	virtual void SetListenerPosition(const CVector3& position)
+		WREN_BIND_SINGLETON("setListenerPosition(_)", s_pAudio) = 0;
+	virtual CVector3 GetListenerPosition()
+		WREN_BIND_SINGLETON("getListenerPosition()", s_pAudio) = 0;
+	virtual void SetListenerForward(const CVector3& forward)
+		WREN_BIND_SINGLETON("setListenerForward(_)", s_pAudio) = 0;
+	virtual CVector3 GetListenerForward()
+		WREN_BIND_SINGLETON("getListenerForward()", s_pAudio) = 0;
+	virtual void SetSoundPosition(
+		SoundInstanceHandle hInstance,
+		const CVector3& position)
+		WREN_BIND_SINGLETON("setSoundPosition(_,_)", s_pAudio) = 0;
+	virtual CVector3 GetSoundPosition(SoundInstanceHandle hInstance)
+		WREN_BIND_SINGLETON("getSoundPosition(_)", s_pAudio) = 0;
+	virtual void SetSoundPitch(SoundInstanceHandle hInstance, float32 pitch)
+		WREN_BIND_SINGLETON("setSoundPitch(_,_)", s_pAudio) = 0;
+	virtual float32 GetSoundPitch(SoundInstanceHandle hInstance)
+		WREN_BIND_SINGLETON("getSoundPitch(_)", s_pAudio) = 0;
 };
 
 IAudio* CreateAudio();

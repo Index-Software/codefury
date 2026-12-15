@@ -268,6 +268,48 @@ bool CAudioPS3::GetSoundLooping(SoundInstanceHandle hInstance)
 	return m_Mixer.GetSoundLooping(hInstance);
 }
 
+void CAudioPS3::SetListenerPosition(const CVector3& position)
+{
+	m_Mixer.SetListenerPosition(position);
+}
+
+CVector3 CAudioPS3::GetListenerPosition()
+{
+	return m_Mixer.GetListenerPosition();
+}
+
+void CAudioPS3::SetListenerForward(const CVector3& forward)
+{
+	m_Mixer.SetListenerForward(forward);
+}
+
+CVector3 CAudioPS3::GetListenerForward()
+{
+	return m_Mixer.GetListenerForward();
+}
+
+void CAudioPS3::SetSoundPosition(
+	SoundInstanceHandle hInstance,
+	const CVector3& position)
+{
+	m_Mixer.SetSoundPosition(hInstance, position);
+}
+
+CVector3 CAudioPS3::GetSoundPosition(SoundInstanceHandle hInstance)
+{
+	return m_Mixer.GetSoundPosition(hInstance);
+}
+
+void CAudioPS3::SetSoundPitch(SoundInstanceHandle hInstance, float32 pitch)
+{
+	m_Mixer.SetSoundPitch(hInstance, pitch);
+}
+
+float32 CAudioPS3::GetSoundPitch(SoundInstanceHandle hInstance)
+{
+	return m_Mixer.GetSoundPitch(hInstance);
+}
+
 void CAudioPS3::AudioThread(void* pArg)
 {
 	CAudioPS3* pAudio = static_cast<CAudioPS3*>(pArg);

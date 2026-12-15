@@ -50,6 +50,16 @@ public:
 	int32 GetSoundBus(SoundHandle hSound) CF_OVERRIDE;
 	void SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping) CF_OVERRIDE;
 	bool GetSoundLooping(SoundInstanceHandle hInstance) CF_OVERRIDE;
+	void SetListenerPosition(const CVector3& position) CF_OVERRIDE;
+	CVector3 GetListenerPosition() CF_OVERRIDE;
+	void SetListenerForward(const CVector3& forward) CF_OVERRIDE;
+	CVector3 GetListenerForward() CF_OVERRIDE;
+	void SetSoundPosition(
+		SoundInstanceHandle hInstance,
+		const CVector3& position) CF_OVERRIDE;
+	CVector3 GetSoundPosition(SoundInstanceHandle hInstance) CF_OVERRIDE;
+	void SetSoundPitch(SoundInstanceHandle hInstance, float32 pitch) CF_OVERRIDE;
+	float32 GetSoundPitch(SoundInstanceHandle hInstance) CF_OVERRIDE;
 private:
 	static void DataCallback(
 		ma_device* pDevice,

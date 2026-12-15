@@ -1227,6 +1227,50 @@ static void WrenBindForward_IAudio_getSoundLooping_1param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<IAudio>::s_pInstance->GetSoundLooping(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1)));
 }
 
+static void WrenBindForward_IAudio_setListenerPosition_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetListenerPosition(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_IAudio_getListenerPosition_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, CWrenBindSingleton<IAudio>::s_pInstance->GetListenerPosition());
+}
+
+static void WrenBindForward_IAudio_setListenerForward_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetListenerForward(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_IAudio_getListenerForward_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, CWrenBindSingleton<IAudio>::s_pInstance->GetListenerForward());
+}
+
+static void WrenBindForward_IAudio_setSoundPosition_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetSoundPosition(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
+}
+
+static void WrenBindForward_IAudio_getSoundPosition_1param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, CWrenBindSingleton<IAudio>::s_pInstance->GetSoundPosition(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1)));
+}
+
+static void WrenBindForward_IAudio_setSoundPitch_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetSoundPitch(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_IAudio_getSoundPitch_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IAudio>::s_pInstance->GetSoundPitch(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1))));
+}
+
 static void WrenBindForward_CFreeCamera_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2859,6 +2903,14 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("IAudio", "getSoundBus(_)", WrenBindForward_IAudio_getSoundBus_1param, true),
 	BIND("IAudio", "setSoundLooping(_,_)", WrenBindForward_IAudio_setSoundLooping_2param, true),
 	BIND("IAudio", "getSoundLooping(_)", WrenBindForward_IAudio_getSoundLooping_1param, true),
+	BIND("IAudio", "setListenerPosition(_)", WrenBindForward_IAudio_setListenerPosition_1param, true),
+	BIND("IAudio", "getListenerPosition()", WrenBindForward_IAudio_getListenerPosition_0param, true),
+	BIND("IAudio", "setListenerForward(_)", WrenBindForward_IAudio_setListenerForward_1param, true),
+	BIND("IAudio", "getListenerForward()", WrenBindForward_IAudio_getListenerForward_0param, true),
+	BIND("IAudio", "setSoundPosition(_,_)", WrenBindForward_IAudio_setSoundPosition_2param, true),
+	BIND("IAudio", "getSoundPosition(_)", WrenBindForward_IAudio_getSoundPosition_1param, true),
+	BIND("IAudio", "setSoundPitch(_,_)", WrenBindForward_IAudio_setSoundPitch_2param, true),
+	BIND("IAudio", "getSoundPitch(_)", WrenBindForward_IAudio_getSoundPitch_1param, true),
 	BIND("CFreeCamera", "init new()", WrenBindForward_CFreeCamera_init_new_0param, false),
 	BIND("CFreeCamera", "update(_,_)", WrenBindForward_CFreeCamera_update_2param, false),
 	BIND("CFreeCamera", "setFromTransform(_)", WrenBindForward_CFreeCamera_setFromTransform_1param, false),

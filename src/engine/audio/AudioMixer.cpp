@@ -8,18 +8,46 @@
 
 #include "audio/AudioMixer.h"
 #include "audio/Vorbis.h"
+#include "config/ConfigVar.h"
+#include "mathsfury/Maths.h"
 #include "utils/UtlMemory.h"
 #include "utils/Utils.h"
 #include "dbg.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 static const SoundHandle s_InvalidSoundHandle = 0;
 static const SoundInstanceHandle s_InvalidSoundInstanceHandle = 0;
 
+static const float32 s_MinSoundPitch = 0.05f;
+static const float32 s_MaxSoundPitch = 8.0f;
+
+static CConfigVar s_audioSpatialAttenuation(
+	"audio_spatial_attenuation",
+	0.1f,
+	ConfigVarArchive,
+	0.0f,
+	10.0f);
+
 STATIC_ASSERT(
 	s_AudioEventCount >= s_AudioMaxChannels + s_AudioMaxSounds);
 STATIC_ASSERT(s_AudioMaxSounds <= s_AudioLoadQueueSize);
+
+static float32 ClampSoundPitch(float32 pitch)
+{
+	if (pitch != pitch)
+	{
+		return 1.0f;
+	}
+
+	if (pitch < s_MinSoundPitch)
+	{
+		return s_MinSoundPitch;
+	}
+
+	return pitch > s_MaxSoundPitch ? s_MaxSoundPitch : pitch;
+}
 
 static uint32 MakeHandle(uint32 index, uint16 generation)
 {
@@ -113,6 +141,8 @@ CAudioMixer::CAudioMixer()
 {
 	memset(m_MixerChannels, 0, sizeof(m_MixerChannels));
 	memset(m_Channels, 0, sizeof(m_Channels));
+	m_ListenerPosition = CVector3(0.0f, 0.0f, 0.0f);
+	m_ListenerForward = CVector3(0.0f, 0.0f, -1.0f);
 	m_MasterVolume = 1.0f;
 	for (uint32 i = 0; i < s_AudioBusCount; ++i)
 	{
@@ -125,6 +155,11 @@ CAudioMixer::CAudioMixer()
 		m_ChannelPaused[i] = false;
 		m_ChannelVolume[i] = 1.0f;
 		m_ChannelLooping[i] = false;
+		m_ChannelPitch[i] = 1.0f;
+		m_ChannelSpatial[i] = false;
+		m_ChannelSpatialLeft[i] = 1.0f;
+		m_ChannelSpatialRight[i] = 1.0f;
+		m_ChannelPositions[i] = CVector3(0.0f, 0.0f, 0.0f);
 	}
 }
 
@@ -328,6 +363,11 @@ SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 	m_ChannelPaused[channelIndex] = false;
 	m_ChannelVolume[channelIndex] = 1.0f;
 	m_ChannelLooping[channelIndex] = false;
+	m_ChannelPitch[channelIndex] = 1.0f;
+	m_ChannelSpatial[channelIndex] = false;
+	m_ChannelSpatialLeft[channelIndex] = 1.0f;
+	m_ChannelSpatialRight[channelIndex] = 1.0f;
+	m_ChannelPositions[channelIndex] = CVector3(0.0f, 0.0f, 0.0f);
 	if (!isPending)
 	{
 		if (!PrepareChannel(channelIndex))
@@ -489,6 +529,70 @@ bool CAudioMixer::GetSoundLooping(SoundInstanceHandle hInstance)
 	return m_ChannelLooping[GetHandleIndex(hInstance)];
 }
 
+void CAudioMixer::SetListenerPosition(const CVector3& position)
+{
+	m_ListenerPosition = position;
+}
+
+CVector3 CAudioMixer::GetListenerPosition()
+{
+	return m_ListenerPosition;
+}
+
+void CAudioMixer::SetListenerForward(const CVector3& forward)
+{
+	m_ListenerForward = forward;
+}
+
+CVector3 CAudioMixer::GetListenerForward()
+{
+	return m_ListenerForward;
+}
+
+void CAudioMixer::SetSoundPosition(
+	SoundInstanceHandle hInstance,
+	const CVector3& position)
+{
+	if (!GetChannelSlot(hInstance))
+	{
+		return;
+	}
+
+	const uint32 channelIndex = GetHandleIndex(hInstance);
+	m_ChannelPositions[channelIndex] = position;
+	m_ChannelSpatial[channelIndex] = true;
+}
+
+CVector3 CAudioMixer::GetSoundPosition(SoundInstanceHandle hInstance)
+{
+	if (!GetChannelSlot(hInstance))
+	{
+		return CVector3(0.0f, 0.0f, 0.0f);
+	}
+
+	return m_ChannelPositions[GetHandleIndex(hInstance)];
+}
+
+void CAudioMixer::SetSoundPitch(SoundInstanceHandle hInstance, float32 pitch)
+{
+	if (!GetChannelSlot(hInstance))
+	{
+		return;
+	}
+
+	m_ChannelPitch[GetHandleIndex(hInstance)] = ClampSoundPitch(pitch);
+}
+
+float32 CAudioMixer::GetSoundPitch(SoundInstanceHandle hInstance)
+{
+	if (!GetChannelSlot(hInstance))
+	{
+		return 1.0f;
+	}
+
+	return m_ChannelPitch[GetHandleIndex(hInstance)];
+}
+
 void CAudioMixer::Update()
 {
 	AudioEvent_t event;
@@ -561,6 +665,91 @@ void CAudioMixer::Update()
 			DecodeSound(slot, target - slot.m_DecodedEnd);
 		}
 	}
+
+	UpdateSpatialChannels();
+}
+
+void CAudioMixer::UpdateSpatialChannels()
+{
+	CVector3 forward = m_ListenerForward;
+	const float32 forwardLength = forward.Length();
+	if (!(forwardLength > 0.0f))
+	{
+		forward = CVector3(0.0f, 0.0f, -1.0f);
+	}
+	else
+	{
+		forward = forward / forwardLength;
+	}
+
+	CVector3 right = forward.Cross(CVector3(0.0f, 1.0f, 0.0f));
+	float32 rightLength = right.Length();
+	if (!(rightLength > 0.0001f))
+	{
+		right = forward.Cross(CVector3(0.0f, 0.0f, 1.0f));
+		rightLength = right.Length();
+	}
+
+	if (!(rightLength > 0.0f))
+	{
+		right = CVector3(1.0f, 0.0f, 0.0f);
+	}
+	else
+	{
+		right = right / rightLength;
+	}
+
+	float32 attenuation = s_audioSpatialAttenuation.GetFloat();
+	if (!(attenuation > 0.0f))
+	{
+		attenuation = 0.0f;
+	}
+
+	const float32 panScale = CMaths::PI * 0.25f;
+	for (uint32 i = 0; i < s_AudioMaxChannels; ++i)
+	{
+		if (!m_ChannelSpatial[i] || !m_Channels[i].m_IsActive)
+		{
+			m_ChannelSpatialLeft[i] = 1.0f;
+			m_ChannelSpatialRight[i] = 1.0f;
+
+			continue;
+		}
+
+		const CVector3 relative =
+			m_ChannelPositions[i] - m_ListenerPosition;
+		const float32 distance = relative.Length();
+		if (!(distance >= 0.0f))
+		{
+			m_ChannelSpatialLeft[i] = 1.0f;
+			m_ChannelSpatialRight[i] = 1.0f;
+
+			continue;
+		}
+
+		const float32 distanceGain = 1.0f / (1.0f + distance * attenuation);
+		float32 pan = 0.0f;
+		if (distance > 0.0f)
+		{
+			pan = (relative / distance).Dot(right);
+			if (!(pan == pan))
+			{
+				pan = 0.0f;
+			}
+			else if (pan < -1.0f)
+			{
+				pan = -1.0f;
+			}
+			else if (pan > 1.0f)
+			{
+				pan = 1.0f;
+			}
+		}
+
+		const float32 angle = (pan + 1.0f) * panScale;
+		m_ChannelSpatialLeft[i] = distanceGain * cosf(angle);
+		m_ChannelSpatialRight[i] = distanceGain * sinf(angle);
+	}
 }
 
 void CAudioMixer::Mix(float32* pOutput, uint32 frameCount)
@@ -586,6 +775,9 @@ void CAudioMixer::Mix(float32* pOutput, uint32 frameCount)
 			decodedEnd,
 			m_ChannelVolume[i] * m_BusVolumes[channel.m_Bus],
 			m_ChannelLooping[i],
+			m_ChannelPitch[i],
+			m_ChannelSpatialLeft[i],
+			m_ChannelSpatialRight[i],
 			pOutput,
 			frameCount);
 
@@ -1059,10 +1251,16 @@ bool CAudioMixer::MixChannel(
 	uint32 decodedEnd,
 	float32 volume,
 	bool isLooping,
+	float32 pitch,
+	float32 spatialLeft,
+	float32 spatialRight,
 	float32* pOutput,
 	uint32 frameCount)
 {
 	const float32 sampleScale = volume / 32768.0f;
+	const uint64 step = pitch == 1.0f
+		? channel.m_Step
+		: uint64(float64(channel.m_Step) * float64(pitch));
 	const float32 fractionScale = 1.0f / 4294967296.0f;
 	const uint64 endPosition = uint64(channel.m_FrameCount) << 32;
 	const uint32 lastFrame = channel.m_FrameCount - 1;
@@ -1118,9 +1316,9 @@ bool CAudioMixer::MixChannel(
 			right = (aRight + (bRight - aRight) * fraction) * sampleScale;
 		}
 
-		pOutput[i * 2] += left;
-		pOutput[i * 2 + 1] += right;
-		position += channel.m_Step;
+		pOutput[i * 2] += left * spatialLeft;
+		pOutput[i * 2 + 1] += right * spatialRight;
+		position += step;
 	}
 
 	channel.m_Position = position;

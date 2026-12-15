@@ -18,6 +18,14 @@ class IAudio {
   foreign static getSoundBus(sound)
   foreign static setSoundLooping(instance, isLooping)
   foreign static getSoundLooping(instance)
+  foreign static setListenerPosition(position)
+  foreign static getListenerPosition()
+  foreign static setListenerForward(forward)
+  foreign static getListenerForward()
+  foreign static setSoundPosition(instance, position)
+  foreign static getSoundPosition(instance)
+  foreign static setSoundPitch(instance, pitch)
+  foreign static getSoundPitch(instance)
 }
 
 class SoundLoadState_t {
