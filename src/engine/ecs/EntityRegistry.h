@@ -136,6 +136,11 @@ public:
 private:
 	static const int32 s_MaxEntities = 8192;
 
+	CEntityComponent* GetComponentByTypeId(uint32 hID, int32 typeId);
+	const CEntityComponent* GetComponentByTypeId(
+		uint32 hID,
+		int32 typeId) const;
+
 	void ComputeWorldState(
 		uint32 hID,
 		CMatrix4& outBasis,

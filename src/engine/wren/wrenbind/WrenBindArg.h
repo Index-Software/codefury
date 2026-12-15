@@ -36,6 +36,7 @@ extern "C" {
 #include "ecs/components/Scatter.h"
 #include "ecs/components/Transform.h"
 #include "terrain/CTerrain.h"
+#include "scene/SceneComponentRegistry.h"
 
 class CFixedString;
 class CVector4;
@@ -409,27 +410,33 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 			return;
 		}
 
-		if (v->IsType("CTransform"))
+		if (v->IsType(
+				CSceneComponentRegistry::FindTypeIdByTypeName("CTransform")))
 		{
 			Wrap<CTransform>(pVM, slot, v);
 		}
-		else if (v->IsType("CCamera"))
+		else if (v->IsType(
+				CSceneComponentRegistry::FindTypeIdByTypeName("CCamera")))
 		{
 			Wrap<CCamera>(pVM, slot, v);
 		}
-		else if (v->IsType("CMesh"))
+		else if (v->IsType(
+				CSceneComponentRegistry::FindTypeIdByTypeName("CMesh")))
 		{
 			Wrap<CMesh>(pVM, slot, v);
 		}
-		else if (v->IsType("CScatter"))
+		else if (v->IsType(
+				CSceneComponentRegistry::FindTypeIdByTypeName("CScatter")))
 		{
 			Wrap<CScatter>(pVM, slot, v);
 		}
-		else if (v->IsType("CLight"))
+		else if (v->IsType(
+				CSceneComponentRegistry::FindTypeIdByTypeName("CLight")))
 		{
 			Wrap<CLight>(pVM, slot, v);
 		}
-		else if (v->IsType("CTerrain"))
+		else if (v->IsType(
+				CSceneComponentRegistry::FindTypeIdByTypeName("CTerrain")))
 		{
 			Wrap<CTerrain>(pVM, slot, v);
 		}

@@ -59,6 +59,7 @@ void CSceneComponentRegistry::Register(
 
 	SceneComponentType_t type;
 	type.m_TypeName = pTypeName;
+	type.m_TypeId = Instance().Count() + 1;
 	type.m_Factory = pFactory;
 	Instance().AddToTail(type);
 
@@ -76,6 +77,38 @@ const SceneComponentType_t* CSceneComponentRegistry::FindType(
 	const char* pTypeName)
 {
 	return FindTypeMutable(pTypeName);
+}
+
+const SceneComponentType_t* CSceneComponentRegistry::FindTypeById(
+	int32 typeId)
+{
+	if (typeId <= 0)
+	{
+		return CF_NULL;
+	}
+
+	CUtlVector<SceneComponentType_t>& types = Instance();
+	for (int32 i = 0; i < types.Count(); i++)
+	{
+		if (types[i].m_TypeId == typeId)
+		{
+			return &types[i];
+		}
+	}
+
+	return CF_NULL;
+}
+
+int32 CSceneComponentRegistry::FindTypeIdByTypeName(
+	const char* pTypeName)
+{
+	const SceneComponentType_t* pType = FindType(pTypeName);
+	if (!pType && pTypeName && pTypeName[0] == 'C' && pTypeName[1])
+	{
+		pType = FindType(pTypeName + 1);
+	}
+
+	return pType ? pType->m_TypeId : 0;
 }
 
 const SceneComponentProperty_t* CSceneComponentRegistry::FindProperty(

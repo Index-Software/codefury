@@ -491,12 +491,19 @@ CRef<CEntityComponent> CreateSceneComponent()
 struct SceneComponentType_t
 {
 	CFixedString m_TypeName;
+	int32 m_TypeId;
 	CUtlVector<SceneComponentProperty_t> m_Properties;
 	SceneComponentFactory_t m_Factory;
 
 	SceneComponentType_t() :
+		m_TypeId(0),
 		m_Factory(CF_NULL)
 	{
+	}
+
+	int32 GetTypeId() const
+	{
+		return m_TypeId;
 	}
 };
 
@@ -522,6 +529,8 @@ public:
 	}
 
 	static const SceneComponentType_t* FindType(const char* pTypeName);
+	static const SceneComponentType_t* FindTypeById(int32 typeId);
+	static int32 FindTypeIdByTypeName(const char* pTypeName);
 	static const SceneComponentProperty_t* FindProperty(
 		const SceneComponentType_t& type,
 		const char* pName);

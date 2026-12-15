@@ -763,11 +763,8 @@ void CScene::Update(
 		for (int32 entityIndex = 0; entityIndex < m_Entities.Count(); entityIndex++)
 		{
 			uint32 hID = m_Entities[entityIndex];
-			CRef<CEntityComponent> scatterComponent = m_pRegistry
-				? m_pRegistry->GetComponentByType(hID, "CScatter")
-				: CRef<CEntityComponent>();
-			CScatter* pScatter = scatterComponent.IsValid()
-				? static_cast<CScatter*>(scatterComponent.Get())
+			CScatter* pScatter = m_pRegistry
+				? m_pRegistry->GetComponent<CScatter>(hID)
 				: CF_NULL;
 			if (!pScatter)
 			{

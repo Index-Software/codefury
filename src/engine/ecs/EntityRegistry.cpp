@@ -10,6 +10,7 @@
 #include "Entity.h"
 #include "components/Camera.h"
 #include "components/Transform.h"
+#include "scene/SceneComponentRegistry.h"
 #include "platform.h"
 #include "dbg.h"
 #include <string.h>
@@ -81,7 +82,15 @@ CEntity CEntityRegistry::CreateEntity(
 CUtlVector<CEntity> CEntityRegistry::FindEntities(
 	const char* pComponentTypeName)
 {
+	const int32 typeId =
+		CSceneComponentRegistry::FindTypeIdByTypeName(pComponentTypeName);
+
 	CUtlVector<CEntity> result;
+	if (typeId == 0)
+	{
+		return result;
+	}
+
 	for (int32 i = 0; i < m_Components.Count(); i++)
 	{
 		uint32 hID = m_Components.Key(i);
@@ -89,8 +98,7 @@ CUtlVector<CEntity> CEntityRegistry::FindEntities(
 			m_Components.Element(i).Items();
 		for (int32 j = 0; j < components.Count(); j++)
 		{
-			if (components[j]->TypeName() &&
-				strcmp(components[j]->TypeName(), pComponentTypeName) == 0)
+			if (components[j]->IsType(typeId))
 			{
 				result.AddToTail(CEntity(hID, this));
 
@@ -197,6 +205,9 @@ void CEntityRegistry::AddComponent(uint32 hID, CEntityComponent* pComp)
 			}
 		}
 
+		pComp->m_TypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName(pComp->TypeName());
+
 		m_Components.Element(index).Add(pComp);
 	}
 }
@@ -224,29 +235,30 @@ CRef<CEntityComponent> CEntityRegistry::GetComponentByType(
 	uint32 hID,
 	const char* pTypeName)
 {
-	int32 index = m_Components.Find(hID);
-	if (index == m_Components.InvalidIndex())
-	{
-		return CRef<CEntityComponent>();
-	}
-
-	const CUtlVector<CEntityComponent*>& components =
-		m_Components.Element(index).Items();
-	for (int32 i = 0; i < components.Count(); i++)
-	{
-		if (components[i]->IsType(pTypeName))
-		{
-			return CRef<CEntityComponent>(components[i]);
-		}
-	}
-
-	return CRef<CEntityComponent>();
+	return CRef<CEntityComponent>(
+		GetComponentByTypeId(
+			hID,
+			CSceneComponentRegistry::FindTypeIdByTypeName(pTypeName)));
 }
 
 const CEntityComponent* CEntityRegistry::GetComponentByType(
 	uint32 hID,
 	const char* pTypeName) const
 {
+	return GetComponentByTypeId(
+		hID,
+		CSceneComponentRegistry::FindTypeIdByTypeName(pTypeName));
+}
+
+CEntityComponent* CEntityRegistry::GetComponentByTypeId(
+	uint32 hID,
+	int32 typeId)
+{
+	if (typeId == 0)
+	{
+		return CF_NULL;
+	}
+
 	int32 index = m_Components.Find(hID);
 	if (index == m_Components.InvalidIndex())
 	{
@@ -257,7 +269,35 @@ const CEntityComponent* CEntityRegistry::GetComponentByType(
 		m_Components.Element(index).Items();
 	for (int32 i = 0; i < components.Count(); i++)
 	{
-		if (components[i]->IsType(pTypeName))
+		if (components[i]->IsType(typeId))
+		{
+			return components[i];
+		}
+	}
+
+	return CF_NULL;
+}
+
+const CEntityComponent* CEntityRegistry::GetComponentByTypeId(
+	uint32 hID,
+	int32 typeId) const
+{
+	if (typeId == 0)
+	{
+		return CF_NULL;
+	}
+
+	int32 index = m_Components.Find(hID);
+	if (index == m_Components.InvalidIndex())
+	{
+		return CF_NULL;
+	}
+
+	const CUtlVector<CEntityComponent*>& components =
+		m_Components.Element(index).Items();
+	for (int32 i = 0; i < components.Count(); i++)
+	{
+		if (components[i]->IsType(typeId))
 		{
 			return components[i];
 		}
@@ -396,13 +436,10 @@ void CEntityRegistry::ComputeWorldState(
 	outPosition = CVector3d(0.0, 0.0, 0.0);
 	for (int32 i = m_AncestorScratch.Count() - 1; i >= 0; i--)
 	{
-		const CEntityComponent* pComponent = GetComponentByType(
-			m_AncestorScratch[i],
-			"CTransform");
-		if (pComponent)
+		const CTransform* pTransform =
+			GetComponent<CTransform>(m_AncestorScratch[i]);
+		if (pTransform)
 		{
-			const CTransform* pTransform =
-				static_cast<const CTransform*>(pComponent);
 			outPosition = outPosition +
 				TransformVector(outBasis, pTransform->m_Position);
 			outBasis = outBasis * pTransform->GetBasisMatrix();
@@ -528,6 +565,9 @@ CVector3d CEntityRegistry::GetWorldPosition(uint32 hID) const
 
 CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)
 {
+	const int32 typeId =
+		CSceneComponentRegistry::FindTypeIdByTypeName("CCamera");
+
 	int32 index = m_Components.Find(hID);
 	if (index == m_Components.InvalidIndex())
 	{
@@ -539,18 +579,7 @@ CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)
 	for (int32 i = 0; i < components.Count(); i++)
 	{
 		CEntityComponent* pComp = components[i];
-		if (!pComp)
-		{
-			continue;
-		}
-
-		const char* pName = pComp->TypeName();
-		if (!pName)
-		{
-			continue;
-		}
-
-		if (strcmp(pName, "CCamera") == 0)
+		if (pComp && pComp->IsType(typeId))
 		{
 			return static_cast<CCamera*>(pComp);
 		}
@@ -561,6 +590,9 @@ CCamera* CEntityRegistry::GetCameraComponent(uint32 hID)
 
 CTransform* CEntityRegistry::GetTransformComponent(uint32 hID)
 {
+	const int32 typeId =
+		CSceneComponentRegistry::FindTypeIdByTypeName("CTransform");
+
 	int32 index = m_Components.Find(hID);
 	if (index == m_Components.InvalidIndex())
 	{
@@ -572,8 +604,7 @@ CTransform* CEntityRegistry::GetTransformComponent(uint32 hID)
 	for (int32 i = 0; i < components.Count(); i++)
 	{
 		CEntityComponent* pComp = components[i];
-		if (pComp && pComp->TypeName() &&
-			strcmp(pComp->TypeName(), "CTransform") == 0)
+		if (pComp && pComp->IsType(typeId))
 		{
 			return static_cast<CTransform*>(pComp);
 		}
@@ -590,6 +621,9 @@ void CEntityRegistry::BeginWorldFrame()
 		return;
 	}
 
+	const int32 typeId =
+		CSceneComponentRegistry::FindTypeIdByTypeName("CTransform");
+
 	for (int32 i = 0; i < m_Components.Count(); i++)
 	{
 		const CUtlVector<CEntityComponent*>& components =
@@ -597,8 +631,7 @@ void CEntityRegistry::BeginWorldFrame()
 		for (int32 j = 0; j < components.Count(); j++)
 		{
 			CEntityComponent* pComponent = components[j];
-			if (pComponent && pComponent->TypeName() &&
-				strcmp(pComponent->TypeName(), "CTransform") == 0)
+			if (pComponent && pComponent->IsType(typeId))
 			{
 				static_cast<CTransform*>(pComponent)->m_WorldFrame = 0;
 			}
@@ -616,6 +649,9 @@ uint32 CEntityRegistry::AllocateRecomputeStamp()
 		return m_RecomputeCounter;
 	}
 
+	const int32 typeId =
+		CSceneComponentRegistry::FindTypeIdByTypeName("CTransform");
+
 	for (int32 i = 0; i < m_Components.Count(); i++)
 	{
 		const CUtlVector<CEntityComponent*>& components =
@@ -623,8 +659,7 @@ uint32 CEntityRegistry::AllocateRecomputeStamp()
 		for (int32 j = 0; j < components.Count(); j++)
 		{
 			CEntityComponent* pComponent = components[j];
-			if (pComponent && pComponent->TypeName() &&
-				strcmp(pComponent->TypeName(), "CTransform") == 0)
+			if (pComponent && pComponent->IsType(typeId))
 			{
 				CTransform* pTransform = static_cast<CTransform*>(pComponent);
 				pTransform->m_RecomputeStamp = 0;
