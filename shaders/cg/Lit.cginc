@@ -115,7 +115,13 @@ float3 GetStandardLighting(
         g_LightShadowData[0].x,
         g_LightShadowData[0].y,
         screenPos);
-    color += surfaceShading(shading, pixel, light0, shadow, translucency, specularScale);
+    color += surfaceShading(
+        shading,
+        pixel,
+        light0,
+        shadow,
+        translucency,
+        specularScale);
 #else // LIT_PASS_ADD
     float3 color = float3(0.0, 0.0, 0.0);
     evaluateIBL(shading, material, pixel, color);

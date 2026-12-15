@@ -18,7 +18,6 @@
 #include "mathsfury/Vector4.h"
 #include "dbg.h"
 #include <math.h>
-#include <map>
 
 static CConfigVar s_rScatterMaxInstances(
 	"r_scatterMaxInstances",
@@ -252,7 +251,8 @@ void CScatter::Rebuild(
 	m_Chunks.RemoveAll();
 
 	if (m_Exclusions.Count() % 3 != 0)
-		WarningOnce("[CScatter] Exclusions count is not a multiple of 3, ignoring trailing values\n");
+		WarningOnce(
+			"[CScatter] Exclusions count is not a multiple of 3, ignoring trailing values\n");
 
 	ScatterPlacementRules_t rules;
 	rules.m_Seed = uint32(m_Seed);
@@ -328,7 +328,6 @@ void CScatter::Rebuild(
 	CUtlVector<int32> chunkCellXs;
 	CUtlVector<int32> chunkCellZs;
 	CUtlVector<CUtlVector<int32> > chunkInstanceIndices;
-	std::map<uint64, int32> chunkIndexByCell;
 	for (int32 i = 0; i < placed.Count(); i++)
 	{
 		const ScatterInstance_t& instance = placed[i];
@@ -336,22 +335,26 @@ void CScatter::Rebuild(
 			float64(instance.m_Position.m_X) / chunkSizeValue));
 		const int32 cellZ = int32(floor(
 			float64(instance.m_Position.m_Z) / chunkSizeValue));
-		const uint64 cellKey =
-			(uint64(uint32(cellX)) << 32) | uint64(uint32(cellZ));
-		const std::map<uint64, int32>::const_iterator foundChunk =
-			chunkIndexByCell.find(cellKey);
-		int32 chunkIndex;
-		if (foundChunk != chunkIndexByCell.end())
+		int32 chunkIndex = -1;
+		for (int32 existingIndex = 0;
+			existingIndex < chunkCellXs.Count();
+			existingIndex++)
 		{
-			chunkIndex = foundChunk->second;
+			if (chunkCellXs[existingIndex] == cellX &&
+				chunkCellZs[existingIndex] == cellZ)
+			{
+				chunkIndex = existingIndex;
+
+				break;
+			}
 		}
-		else
+
+		if (chunkIndex < 0)
 		{
 			chunkIndex = chunkCellXs.Count();
 			chunkCellXs.AddToTail(cellX);
 			chunkCellZs.AddToTail(cellZ);
 			chunkInstanceIndices.AddToTail(CUtlVector<int32>());
-			chunkIndexByCell[cellKey] = chunkIndex;
 		}
 
 		chunkInstanceIndices[chunkIndex].AddToTail(i);

@@ -547,7 +547,7 @@ class GenerateAssets:
             values = ",".join(repr(value) for value in options["lods"])
             arguments.append(f"--lods={values}")
         if "lodScreenSizes" in options:
-            values = ','.join(
+            values = ",".join(
                 repr(value) for value in options["lodScreenSizes"]
             )
             arguments.append(f"--lod-screen-sizes={values}")

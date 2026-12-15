@@ -134,7 +134,8 @@ struct CWrenBindArg<CVector3>
 						return static_cast<CVector3d*>(pObject)->ToVector3();
 					}
 
-					Error("[WrenBind] CVector3 argument is not a CVector3 or CVector3d foreign\n");
+					Error(
+						"[CWrenBindArg] CVector3 argument is not a CVector3 or CVector3d foreign\n");
 
 					return CVector3();
 				}
@@ -201,7 +202,8 @@ struct CWrenBindArg<CVector3d>
 						return CVector3d(*static_cast<CVector3*>(pObject));
 					}
 
-					Error("[WrenBind] CVector3d argument is not a CVector3 or CVector3d foreign\n");
+					Error(
+						"[CWrenBindArg] CVector3d argument is not a CVector3 or CVector3d foreign\n");
 
 					return CVector3d();
 				}

@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SCENESKYBOXMANAGER_H
-#define SCENESKYBOXMANAGER_H
+#ifndef CSKYBOXCOLLECTION_H
+#define CSKYBOXCOLLECTION_H
 
 #pragma once
 
@@ -19,4 +19,4 @@ public:
 	static void Collect(SceneCollectionContext_t& context);
 };
 
-#endif // SCENESKYBOXMANAGER_H
+#endif // CSKYBOXCOLLECTION_H

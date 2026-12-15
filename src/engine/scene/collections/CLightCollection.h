@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SCENELIGHTMANAGER_H
-#define SCENELIGHTMANAGER_H
+#ifndef CLIGHTCOLLECTION_H
+#define CLIGHTCOLLECTION_H
 
 #pragma once
 
@@ -19,4 +19,4 @@ public:
 	static void Collect(SceneCollectionContext_t& context);
 };
 
-#endif // SCENELIGHTMANAGER_H
+#endif // CLIGHTCOLLECTION_H

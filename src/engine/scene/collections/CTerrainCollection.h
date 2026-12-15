@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SCENETERRAINMANAGER_H
-#define SCENETERRAINMANAGER_H
+#ifndef CTERRAINCOLLECTION_H
+#define CTERRAINCOLLECTION_H
 
 #pragma once
 
@@ -19,4 +19,4 @@ public:
 	static void Collect(SceneCollectionContext_t& context);
 };
 
-#endif // SCENETERRAINMANAGER_H
+#endif // CTERRAINCOLLECTION_H

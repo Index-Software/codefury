@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SCENEMESHMANAGER_H
-#define SCENEMESHMANAGER_H
+#ifndef CMESHCOLLECTION_H
+#define CMESHCOLLECTION_H
 
 #pragma once
 
@@ -19,4 +19,4 @@ public:
 	static void Collect(SceneCollectionContext_t& context);
 };
 
-#endif // SCENEMESHMANAGER_H
+#endif // CMESHCOLLECTION_H

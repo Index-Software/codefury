@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef SCENESCATTERMANAGER_H
-#define SCENESCATTERMANAGER_H
+#ifndef CSCATTERCOLLECTION_H
+#define CSCATTERCOLLECTION_H
 
 #pragma once
 
@@ -19,4 +19,4 @@ public:
 	static void Collect(SceneCollectionContext_t& context);
 };
 
-#endif // SCENESCATTERMANAGER_H
+#endif // CSCATTERCOLLECTION_H
