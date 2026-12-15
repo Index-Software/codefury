@@ -236,11 +236,6 @@ set_source_files_properties(
 	PROPERTIES GENERATED TRUE
 )
 
-set_source_files_properties(
-	thirdparty/wrenbind/src/Runtime.cpp
-	PROPERTIES COMPILE_OPTIONS "-std=gnu++98"
-)
-
 if(APP STREQUAL "Demo")
 	list(APPEND ENGINE_SRCS src/app/examples/example_demo/Demo.cpp)
 else()

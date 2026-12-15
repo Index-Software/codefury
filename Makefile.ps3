@@ -81,11 +81,10 @@ LIBS := -lgcm_sys -lrsx -llv2 -lsysutil -lsysmodule -lio -laudio -lm -lrt -lnet 
 CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CFILES := $(filter-out SPUBatchTransformJob.c,$(CFILES))
 CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-CPPFILES := $(filter-out GLRenderer.cpp GLBatchRenderer.cpp WindowGLFW.cpp imgui.cpp imgui_demo.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp imgui_impl_glfw.cpp imgui_impl_opengl2.cpp Main.cpp Runtime.cpp offsetAllocatorTests.cpp,$(CPPFILES))
+CPPFILES := $(filter-out GLRenderer.cpp GLBatchRenderer.cpp WindowGLFW.cpp imgui.cpp imgui_demo.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp imgui_impl_glfw.cpp imgui_impl_opengl2.cpp Main.cpp offsetAllocatorTests.cpp,$(CPPFILES))
 CPPFILES += $(APP_SRCS)
 CPPFILES := $(sort $(CPPFILES))
 
-WB98OFILES := $(OBJDIR)/Runtime.o
 MAIN_OBJ := $(OBJDIR)/Main.$(APP).o
 
 export OUTPUT := $(BUILD)/$(TARGET)
@@ -95,7 +94,7 @@ export LD := $(CXX)
 
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(dir)) $(LIBPSL1GHT_INC) -I$(OBJDIR)
 export LIBPATHS := $(LIBPSL1GHT_LIB)
-export OFILES := $(addprefix $(OBJDIR)/,$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)) $(MAIN_OBJ) $(WB98OFILES) $(SPU_BATCH_TRANSFORM_JOB_OBJ)
+export OFILES := $(addprefix $(OBJDIR)/,$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)) $(MAIN_OBJ) $(SPU_BATCH_TRANSFORM_JOB_OBJ)
 
 .PHONY: all clean run pkg
 
@@ -118,10 +117,6 @@ $(BUILDDIR)/%.o: %.cpp | $(OBJDIR)
 $(MAIN_OBJ): src/app/Main.cpp | $(OBJDIR)
 	@echo $(notdir $<)
 	@$(CXX) -MD -MP -MF $(BUILDDIR)/Main.$(APP).d $(CXXFLAGS) -c $< -o $@
-
-$(BUILDDIR)/Runtime.o: Runtime.cpp | $(OBJDIR)
-	@echo $(notdir $<)
-	@$(CXX) -MD -MP -MF $(BUILDDIR)/Runtime.d $(filter-out -std=gnu++17,$(CXXFLAGS)) -std=gnu++98 -c $< -o $@
 
 $(BUILDDIR)/%.o: %.c | $(OBJDIR)
 	@echo $(notdir $<)
