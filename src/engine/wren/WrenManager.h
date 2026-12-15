@@ -46,7 +46,6 @@ private:
 	WrenHandle* m_pClass;
 	WrenHandle* m_pInstance;
 	WrenHandle* m_pUpdateHandle;
-	WrenHandle* m_pShutdownHandle;
 };
 
 #endif // WREN_MANAGER_H

@@ -51,8 +51,7 @@ CWrenManager::CWrenManager() :
 	m_pVM(CF_NULL),
 	m_pClass(CF_NULL),
 	m_pInstance(CF_NULL),
-	m_pUpdateHandle(CF_NULL),
-	m_pShutdownHandle(CF_NULL)
+	m_pUpdateHandle(CF_NULL)
 {
 	wrenInitConfiguration(&m_Config);
 
@@ -86,7 +85,7 @@ bool CWrenManager::Init()
 
 void CWrenManager::Shutdown()
 {
-	if (m_pVM && m_pInstance && m_pShutdownHandle)
+	if (m_pVM && m_pInstance)
 	{
 		CallShutdown();
 	}
@@ -161,7 +160,6 @@ bool CWrenManager::LoadScript(const char* pScriptPath)
 	m_pClass = hClass.Detach();
 	m_pInstance = hInstance.Detach();
 	m_pUpdateHandle = wrenMakeCallHandle(pVM, "update(_)");
-	m_pShutdownHandle = wrenMakeCallHandle(pVM, "shutdown()");
 
 	return true;
 }
@@ -196,60 +194,101 @@ void CWrenManager::CallShutdown()
 		"      return null\n"
 		"    }\n"
 		"  }\n"
+		"  static makeFiber1(app) {\n"
+		"    return Fiber.new {\n"
+		"      app.shutdown(null)\n"
+		"      return null\n"
+		"    }\n"
+		"  }\n"
 		"}\n";
 
 	if (wrenInterpret(pVM, "shutdown_probe", pProbeSource)
-		== WREN_RESULT_SUCCESS)
+		!= WREN_RESULT_SUCCESS)
+	{
+		Error("[CWrenManager] Failed to create shutdown probe\n");
+
+		return;
+	}
+
+	wrenEnsureSlots(pVM, 2);
+	wrenGetVariable(pVM, "shutdown_probe", "ShutdownProbe", 0);
+	CWrenHandle hClass(pVM, wrenGetSlotHandle(pVM, 0));
+
+	const char* pMakeFibers[2] = { "makeFiber(_)", "makeFiber1(_)" };
+	const char* pWording[2] = {
+		"does not implement 'shutdown()'",
+		"does not implement 'shutdown(_)'"
+	};
+
+	for (int32 attempt = 0; attempt < 2; attempt++)
 	{
 		wrenEnsureSlots(pVM, 2);
-		wrenGetVariable(pVM, "shutdown_probe", "ShutdownProbe", 0);
-		CWrenHandle hClass(pVM, wrenGetSlotHandle(pVM, 0));
+		wrenSetSlotHandle(pVM, 0, hClass);
 		wrenSetSlotHandle(pVM, 1, m_pInstance);
 
-		WrenHandle* pMakeFiber = wrenMakeCallHandle(pVM, "makeFiber(_)");
+		WrenHandle* pMakeFiber =
+			wrenMakeCallHandle(pVM, pMakeFibers[attempt]);
 		bool madeFiber = (wrenCall(pVM, pMakeFiber) == WREN_RESULT_SUCCESS);
 		wrenReleaseHandle(pVM, pMakeFiber);
 
-		if (madeFiber)
+		if (!madeFiber)
 		{
-			CWrenHandle hFiber(pVM, wrenGetSlotHandle(pVM, 0));
+			Error("[CWrenManager] Failed to create shutdown fiber\n");
 
-			WrenHandle* pTry = wrenMakeCallHandle(pVM, "try()");
-			wrenEnsureSlots(pVM, 1);
-			wrenSetSlotHandle(pVM, 0, hFiber);
-			WrenInterpretResult result = wrenCall(pVM, pTry);
-			wrenReleaseHandle(pVM, pTry);
+			return;
+		}
 
-			if (result != WREN_RESULT_SUCCESS)
+		CWrenHandle hFiber(pVM, wrenGetSlotHandle(pVM, 0));
+
+		WrenHandle* pTry = wrenMakeCallHandle(pVM, "try()");
+		wrenEnsureSlots(pVM, 1);
+		wrenSetSlotHandle(pVM, 0, hFiber);
+		WrenInterpretResult result = wrenCall(pVM, pTry);
+		wrenReleaseHandle(pVM, pTry);
+
+		if (result != WREN_RESULT_SUCCESS)
+		{
+			Error("[CWrenManager] Failed to shutdown probe\n");
+
+			return;
+		}
+
+		if (wrenGetSlotType(pVM, 0) == WREN_TYPE_NULL)
+		{
+			if (attempt == 1)
 			{
-				Error("[CWrenManager] Failed to shutdown\n");
-			}
-			else if (wrenGetSlotType(pVM, 0) == WREN_TYPE_STRING)
-			{
-				const char* pMessage = wrenGetSlotString(pVM, 0);
-				if (!strstr(pMessage, "does not implement 'shutdown()'"))
-				{
-					Error("[CWrenManager] Failed to shutdown: %s\n",
-						pMessage);
-				}
-			}
-			else if (wrenGetSlotType(pVM, 0) != WREN_TYPE_NULL)
-			{
-				Error("[CWrenManager] Failed to shutdown\n");
+				Error(
+					"[CWrenManager] shutdown(_) defined, but shutdown() expected\n");
 			}
 
 			return;
 		}
-	}
 
-	wrenEnsureSlots(pVM, 1);
-	wrenSetSlotHandle(pVM, 0, m_pInstance);
-	if (wrenCall(pVM, m_pShutdownHandle) != WREN_RESULT_SUCCESS)
-	{
-		Error("[CWrenManager] Failed to shutdown\n");
+		const char* pMessage = wrenGetSlotType(pVM, 0) == WREN_TYPE_STRING
+			? wrenGetSlotString(pVM, 0)
+			: CF_NULL;
+		if (pMessage && strstr(pMessage, pWording[attempt]))
+		{
+			continue;
+		}
+
+		if (attempt == 1)
+		{
+			Error(
+				"[CWrenManager] shutdown(_) defined, but shutdown() expected\n");
+		}
+		else if (pMessage)
+		{
+			Error("[CWrenManager] Failed to shutdown: %s\n", pMessage);
+		}
+		else
+		{
+			Error("[CWrenManager] Failed to shutdown\n");
+		}
+
+		return;
 	}
 }
-
 WrenLoadModuleResult CWrenManager::LoadScriptModule(
 	WrenVM* pVM,
 	const char* pName)
@@ -281,12 +320,6 @@ WrenLoadModuleResult CWrenManager::LoadScriptModule(
 
 void CWrenManager::ReleaseHandles()
 {
-	if (m_pShutdownHandle)
-	{
-		wrenReleaseHandle(m_pVM, m_pShutdownHandle);
-		m_pShutdownHandle = CF_NULL;
-	}
-
 	if (m_pUpdateHandle)
 	{
 		wrenReleaseHandle(m_pVM, m_pUpdateHandle);
