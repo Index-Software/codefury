@@ -10,6 +10,7 @@
 #include "renderer/ibl/EnvironmentData.h"
 #include "mathsfury/Maths.h"
 #include "utils/ByteStream.h"
+#include "dbg.h"
 #include <string.h>
 
 static const uint32 s_FileMagic =
@@ -99,11 +100,26 @@ bool CEnvironmentSerializer::Deserialize(
 		!reader.ReadUint32(size) ||
 		!reader.ReadUint32(mipCount))
 	{
+		Error(
+			"[CEnvironmentSerializer] field \"header\": expected at "
+			"least %d bytes, got %d\n",
+			4 * 4,
+			bytes.Count());
+
 		return false;
 	}
 
 	if (magic != s_FileMagic || version != s_FileVersion)
 	{
+		Error(
+			"[CEnvironmentSerializer] field \"magic\": expected "
+			"0x%08x, got 0x%08x; field \"version\": expected %u, "
+			"got %u\n",
+			s_FileMagic,
+			magic,
+			static_cast<unsigned int>(s_FileVersion),
+			static_cast<unsigned int>(version));
+
 		return false;
 	}
 
@@ -111,6 +127,14 @@ bool CEnvironmentSerializer::Deserialize(
 		mipCount == 0 || mipCount > CMaths::Log2(size) + 1 ||
 		!CMaths::IsPowerOfTwo(size))
 	{
+		Error(
+			"[CEnvironmentSerializer] field \"size\": expected a "
+			"power of two between 1 and %d, got %u; field "
+			"\"mipCount\": got %u\n",
+			s_EnvironmentSpecularMaxSize,
+			size,
+			mipCount);
+
 		return false;
 	}
 
@@ -130,6 +154,12 @@ bool CEnvironmentSerializer::Deserialize(
 	parsed.m_SpecularMipCount = int32(mipCount);
 	if (reader.m_Offset + parsed.GetFacesBytes() != reader.m_Size)
 	{
+		Error(
+			"[CEnvironmentSerializer] field \"size\": expected %d "
+			"bytes, got %d\n",
+			reader.m_Offset + parsed.GetFacesBytes(),
+			reader.m_Size);
+
 		return false;
 	}
 

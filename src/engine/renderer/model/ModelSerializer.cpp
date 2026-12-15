@@ -9,6 +9,7 @@
 #include "renderer/model/ModelSerializer.h"
 #include "renderer/model/ModelData.h"
 #include "utils/ByteStream.h"
+#include "dbg.h"
 #include <string.h>
 
 static const uint32 s_FileMagic =
@@ -619,6 +620,11 @@ static bool ParseModelFromReader(
 	const int32 fileLength = reader.GetSize();
 	if (fileLength <= 0)
 	{
+		Error(
+			"[CModelSerializer] field \"header\": expected a "
+			"positive file size, got %d\n",
+			fileLength);
+
 		return false;
 	}
 
@@ -626,6 +632,12 @@ static bool ParseModelFromReader(
 	headerBytes.SetCount(s_FileHeaderSize);
 	if (!reader.ReadRange(0, headerBytes.Base(), headerBytes.Count()))
 	{
+		Error(
+			"[CModelSerializer] field \"header\": expected at "
+			"least %d bytes, got %d\n",
+			s_FileHeaderSize,
+			fileLength);
+
 		return false;
 	}
 
@@ -641,6 +653,15 @@ static bool ParseModelFromReader(
 		header.m_LodCount == 0 ||
 		header.m_LodCount > uint16(s_MaxModelLods))
 	{
+		Error(
+			"[CModelSerializer] field \"header\": expected "
+			"magic 0x%08x, version %u and fileSize %d, got "
+			"a %d-byte file\n",
+			s_FileMagic,
+			static_cast<unsigned int>(s_ModelVersion),
+			fileLength,
+			fileLength);
+
 		return false;
 	}
 
@@ -667,6 +688,18 @@ static bool ParseModelFromReader(
 		header.m_VertexOffset + vertexBytes > fileSize ||
 		header.m_IndexOffset + indexBytes > fileSize)
 	{
+		Error(
+			"[CModelSerializer] field \"header\": expected "
+			"offsets and counts within %u bytes, got "
+			"vertexCount %u, indexCount %u, subMeshCount "
+			"%u, materialCount %u, lodCount %u\n",
+			header.m_FileSize,
+			header.m_VertexCount,
+			header.m_IndexCount,
+			static_cast<unsigned int>(header.m_SubMeshCount),
+			static_cast<unsigned int>(header.m_MaterialCount),
+			static_cast<unsigned int>(header.m_LodCount));
+
 		return false;
 	}
 

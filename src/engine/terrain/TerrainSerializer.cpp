@@ -11,6 +11,7 @@
 #include "renderer/texture/TextureData.h"
 #include "renderer/TextureLayout.h"
 #include "utils/ByteStream.h"
+#include "dbg.h"
 #include <float.h>
 #include <string.h>
 
@@ -520,6 +521,12 @@ static bool ParseWorld(
 {
 	if (bytes.Count() < s_WorldFixedHeaderSize)
 	{
+		Error(
+			"[CTerrainSerializer] field \"header\": expected "
+			"at least %d bytes, got %d\n",
+			s_WorldFixedHeaderSize,
+			bytes.Count());
+
 		return false;
 	}
 
@@ -542,6 +549,12 @@ static bool ParseWorld(
 		!reader.ReadBytes(&outData.m_WeightsSizeLog2, 1) ||
 		!reader.ReadBytes(&outData.m_BaseColorTileSizeLog2, 1))
 	{
+		Error(
+			"[CTerrainSerializer] field \"header\": expected "
+			"at least %d bytes, got %d\n",
+			s_WorldFixedHeaderSize,
+			bytes.Count());
+
 		return false;
 	}
 
@@ -552,6 +565,20 @@ static bool ParseWorld(
 		flags != 0 ||
 		uint32(paletteCount) > s_TerrainMaxPalette)
 	{
+		Error(
+			"[CTerrainSerializer] field \"magic\": expected "
+			"0x%08x, got 0x%08x; field \"version\": expected "
+			"1 or %u, got %u; field \"flags\": expected 0, "
+			"got %u; field \"paletteCount\": expected at "
+			"most %u, got %u\n",
+			s_WorldMagic,
+			magic,
+			static_cast<unsigned int>(s_TerrainWorldVersion),
+			static_cast<unsigned int>(version),
+			static_cast<unsigned int>(flags),
+			static_cast<unsigned int>(s_TerrainMaxPalette),
+			static_cast<unsigned int>(paletteCount));
+
 		return false;
 	}
 
@@ -672,6 +699,12 @@ static bool ParseRegion(
 {
 	if (bytes.Count() < s_RegionHeaderSize)
 	{
+		Error(
+			"[CTerrainSerializer] field \"header\": expected "
+			"at least %d bytes, got %d\n",
+			s_RegionHeaderSize,
+			bytes.Count());
+
 		return false;
 	}
 
@@ -691,6 +724,19 @@ static bool ParseRegion(
 		version != s_TerrainRegionVersion || flags != 0 ||
 		nodeCount == 0)
 	{
+		Error(
+			"[CTerrainSerializer] field \"magic\": expected "
+			"0x%08x, got 0x%08x; field \"version\": expected "
+			"%u, got %u; field \"flags\": expected 0, got "
+			"%u; field \"nodeCount\": expected at least 1, "
+			"got %u\n",
+			s_RegionMagic,
+			magic,
+			static_cast<unsigned int>(s_TerrainRegionVersion),
+			static_cast<unsigned int>(version),
+			static_cast<unsigned int>(flags),
+			nodeCount);
+
 		return false;
 	}
 

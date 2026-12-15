@@ -9,6 +9,7 @@
 #include "scene/SceneSerializer.h"
 #include "renderer/model/ModelData.h"
 #include "utils/ByteStream.h"
+#include "dbg.h"
 #include <float.h>
 #include <string.h>
 
@@ -190,6 +191,12 @@ static bool ParseScene(
 {
 	if (bytes.Count() < s_HeaderSize)
 	{
+		Error(
+			"[CSceneSerializer] field \"header\": expected at "
+			"least %d bytes, got %d\n",
+			s_HeaderSize,
+			bytes.Count());
+
 		return false;
 	}
 
@@ -211,6 +218,18 @@ static bool ParseScene(
 			uint32(bytes.Count() - s_HeaderSize) /
 				uint32(s_MinimumEntitySize))
 	{
+		Error(
+			"[CSceneSerializer] field \"magic\": expected "
+			"0x%08x, got 0x%08x; field \"version\": expected "
+			"%u, got %u; field \"entityCount\": got %u for "
+			"%d bytes\n",
+			s_FileMagic,
+			magic,
+			s_SceneVersion,
+			version,
+			entityCount,
+			bytes.Count());
+
 		return false;
 	}
 

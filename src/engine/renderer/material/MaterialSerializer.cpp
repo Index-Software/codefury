@@ -10,6 +10,7 @@
 #include "renderer/material/MaterialData.h"
 #include "renderer/model/ModelData.h"
 #include "utils/ByteStream.h"
+#include "dbg.h"
 #include <string.h>
 
 static const int32 s_MaterialHeaderSize = 11;
@@ -265,6 +266,12 @@ static bool ParseMaterial(
 		!reader.ReadBytes(&propertyCount, 1) ||
 		!reader.ReadBytes(&textureCount, 1))
 	{
+		Error(
+			"[CMaterialSerializer] field \"header\": expected at "
+			"least %d bytes, got %d\n",
+			s_MaterialHeaderSize,
+			bytes.Count());
+
 		return false;
 	}
 
@@ -276,6 +283,22 @@ static bool ParseMaterial(
 		textureCount > s_MaterialMaxTextures ||
 		!ReadString(reader, outData.m_Shader))
 	{
+		Error(
+			"[CMaterialSerializer] field \"magic\": expected "
+			"0x%08x, got 0x%08x; field \"version\": expected %u, "
+			"got %u; field \"propertyCount\": expected at most "
+			"%d, got %u; field \"textureCount\": expected at "
+			"most %d, got %u; field \"shader\": expected a "
+			"non-empty string\n",
+			s_FileMagic,
+			magic,
+			static_cast<unsigned int>(s_MaterialVersion),
+			static_cast<unsigned int>(version),
+			s_MaterialMaxProperties,
+			static_cast<unsigned int>(propertyCount),
+			s_MaterialMaxTextures,
+			static_cast<unsigned int>(textureCount));
+
 		return false;
 	}
 

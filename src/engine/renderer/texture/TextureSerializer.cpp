@@ -11,6 +11,7 @@
 #include "renderer/TextureLayout.h"
 #include "mathsfury/Maths.h"
 #include "utils/ByteStream.h"
+#include "dbg.h"
 
 static const uint32 s_FileMagic =
 	uint32('T') |
@@ -172,11 +173,26 @@ static bool ReadHeaderFields(
 		!reader.ReadBytes(&wrapMode, 1) ||
 		!reader.ReadUint16(reserved1))
 	{
+		Error(
+			"[CTextureSerializer] field \"header\": expected at "
+			"least %d bytes, got %d\n",
+			s_FileHeaderSize,
+			bytes.Count());
+
 		return false;
 	}
 
 	if (magic != s_FileMagic || version != s_TextureVersion)
 	{
+		Error(
+			"[CTextureSerializer] field \"magic\": expected "
+			"0x%08x, got 0x%08x; field \"version\": expected %u, "
+			"got %u\n",
+			s_FileMagic,
+			magic,
+			static_cast<unsigned int>(s_TextureVersion),
+			static_cast<unsigned int>(version));
+
 		return false;
 	}
 
