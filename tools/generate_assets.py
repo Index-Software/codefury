@@ -76,10 +76,10 @@ class GenerateAssets:
             project_root / "thirdparty" / "meshoptimizer" / "src"
         )
         self._gcmgl_utils_dir: Path = (
-            project_root / "thirdparty" / "gcmgl" / "src" / "utils"
+            project_root / "thirdparty" / "gcmgl" / "public" / "utils"
         )
         self._gcmgl_renderer_dir: Path = (
-            project_root / "thirdparty" / "gcmgl" / "src" / "renderer"
+            project_root / "thirdparty" / "gcmgl" / "public" / "renderer"
         )
         self._rgbcx_dir: Path = project_root / "thirdparty" / "rgbcx"
         self._stb_dir: Path = project_root / "thirdparty" / "stb"
@@ -93,7 +93,12 @@ class GenerateAssets:
 
     def _get_support_sources(self) -> list[Path]:
         return [
-            self._engine_dir / "debug" / "Dbg.cpp",
+            self._project_root
+            / "thirdparty"
+            / "gcmgl"
+            / "src"
+            / "utils"
+            / "Dbg.cpp",
             self._engine_dir / "config" / "ConsoleLog.cpp",
             self._engine_dir / "thread" / "pthread" / "ThreadMutexPthread.cpp",
         ]
@@ -288,10 +293,10 @@ class GenerateAssets:
             "src",
             "src/engine",
             "thirdparty",
-            "thirdparty/mathsfury",
             "thirdparty/simde",
             "thirdparty/gcmgl/public",
             "thirdparty/gcmgl/src",
+            "thirdparty/mathsfury",
             "thirdparty/wrenbind/include",
         ]
         command = [

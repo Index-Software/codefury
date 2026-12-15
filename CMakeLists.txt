@@ -16,9 +16,11 @@ endif()
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/../obj/linux-x86_64)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/../obj/linux-x86_64)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/../bin/linux-x86_64)
-set(CMAKE_CXX_STANDARD 98)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -frtti")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(GCMGL_STATS "Renderer stats" ON)
 
 if(GCMGL_STATS)
 	add_definitions(-DGCMGL_STATS)
@@ -99,10 +101,11 @@ set(ENGINE_SRCS
 	src/engine/utils/UniqueID.cpp
 	src/engine/utils/KeyValueLine.cpp
 	thirdparty/gcmgl/src/utils/Time.cpp
-	src/engine/debug/Dbg.cpp
+	thirdparty/gcmgl/src/utils/Dbg.cpp
 	src/engine/debug/Debug.cpp
 	src/engine/debug/Profiler.cpp
 	src/engine/debug/ConsoleScreen.cpp
+	src/engine/debug/Logging.cpp
 	thirdparty/mathsfury/Maths.cpp
 	thirdparty/mathsfury/Vector2.cpp
 	thirdparty/mathsfury/Vector3.cpp
@@ -201,9 +204,9 @@ add_custom_command(
 		--include ${CMAKE_SOURCE_DIR}/src
 		--include ${CMAKE_SOURCE_DIR}/src/engine
 		--include ${CMAKE_SOURCE_DIR}/thirdparty
-		--include ${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
 		--include ${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/src
 		--include ${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/public
+		--include ${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
 		--include ${CMAKE_SOURCE_DIR}/thirdparty/simde
 		--include ${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
 		--include ${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/include
@@ -233,6 +236,11 @@ set_source_files_properties(
 	PROPERTIES GENERATED TRUE
 )
 
+set_source_files_properties(
+	thirdparty/wrenbind/src/Runtime.cpp
+	PROPERTIES COMPILE_OPTIONS "-std=gnu++98"
+)
+
 if(APP STREQUAL "Demo")
 	list(APPEND ENGINE_SRCS src/app/examples/example_demo/Demo.cpp)
 else()
@@ -258,9 +266,9 @@ if(BUILD_PS3)
 		${CMAKE_SOURCE_DIR}/src
 		${CMAKE_SOURCE_DIR}/src/engine
 		${CMAKE_SOURCE_DIR}/thirdparty
-		${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
 		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/src
 		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/public
+		${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
 		${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
 		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/include
 		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/public
@@ -376,9 +384,9 @@ else()
 		${CMAKE_SOURCE_DIR}/src
 		${CMAKE_SOURCE_DIR}/src/engine
 		${CMAKE_SOURCE_DIR}/thirdparty
-		${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
 		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/src
 		${CMAKE_SOURCE_DIR}/thirdparty/gcmgl/public
+		${CMAKE_SOURCE_DIR}/thirdparty/mathsfury
 		${CMAKE_SOURCE_DIR}/thirdparty/simde
 		${CMAKE_SOURCE_DIR}/thirdparty/wren/src/include
 		${CMAKE_SOURCE_DIR}/thirdparty/wrenbind/include

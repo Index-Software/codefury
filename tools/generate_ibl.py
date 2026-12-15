@@ -50,7 +50,7 @@ class GenerateEnvironment:
             self._ibl_dir / "EnvironmentSerializer.cpp",
             self._texture_dir / "ColorSpace.cpp",
             self._project_root / "src" / "engine" / "config" / "ConsoleLog.cpp",
-            self._project_root / "src" / "engine" / "debug" / "Dbg.cpp",
+            self._project_root / "thirdparty" / "gcmgl" / "src" / "utils" / "Dbg.cpp",
             self._project_root
             / "src"
             / "engine"
@@ -85,10 +85,10 @@ class GenerateEnvironment:
             "src",
             "src/engine",
             "thirdparty",
-            "thirdparty/mathsfury",
             "thirdparty/simde",
             "thirdparty/gcmgl/public",
             "thirdparty/gcmgl/src",
+            "thirdparty/mathsfury",
         ]
         command = [
             compiler,

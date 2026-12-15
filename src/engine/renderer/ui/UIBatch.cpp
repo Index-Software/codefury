@@ -102,7 +102,7 @@ void CUIBatch::Shutdown()
 	if (m_hUnlitUniformBuffer)
 	{
 		m_pRenderer->DestroyBuffer(m_hUnlitUniformBuffer);
-		m_hUnlitUniformBuffer = CF_NULL;
+		m_hUnlitUniformBuffer = 0;
 	}
 
 	if (m_hUnlitUniformLayout)

@@ -31,7 +31,7 @@ SOURCES := src/app src/engine src/engine/config src/engine/ecs src/engine/ecs/co
             thirdparty/gcmgl/src/utils \
             thirdparty/gcmgl/thirdparty/OffsetAllocator
 INCLUDES := . src src/engine public \
-            thirdparty/gcmgl/public thirdparty/gcmgl/src \
+            thirdparty/gcmgl/public thirdparty/gcmgl/public/utils thirdparty/gcmgl/src \
             thirdparty thirdparty/gcmgl/thirdparty thirdparty/mathsfury \
             thirdparty/gcmgl/src/renderer/gcm/spu \
             thirdparty/wrenbind thirdparty/wrenbind/include
@@ -54,7 +54,7 @@ else
 endif
 
 CFLAGS = $(OPT_FLAGS) -Wall -Wno-unused-but-set-variable -mcpu=cell -maltivec $(MACHDEP) $(INCLUDE) -DPLATFORM_PS3
-CXXFLAGS = $(CFLAGS) -std=gnu++98
+CXXFLAGS = $(CFLAGS) -std=gnu++17
 
 GCMGL_STATS ?= 0
 ifeq ($(GCMGL_STATS),1)
@@ -81,12 +81,11 @@ LIBS := -lgcm_sys -lrsx -llv2 -lsysutil -lsysmodule -lio -laudio -lm -lrt -lnet 
 CFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CFILES := $(filter-out SPUBatchTransformJob.c,$(CFILES))
 CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-CPPFILES := $(filter-out GLRenderer.cpp GLBatchRenderer.cpp WindowGLFW.cpp imgui.cpp imgui_demo.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp imgui_impl_glfw.cpp imgui_impl_opengl2.cpp Main.cpp RSXHeap.cpp offsetAllocator.cpp offsetAllocatorTests.cpp,$(CPPFILES))
+CPPFILES := $(filter-out GLRenderer.cpp GLBatchRenderer.cpp WindowGLFW.cpp imgui.cpp imgui_demo.cpp imgui_draw.cpp imgui_tables.cpp imgui_widgets.cpp imgui_impl_glfw.cpp imgui_impl_opengl2.cpp Main.cpp Runtime.cpp offsetAllocatorTests.cpp,$(CPPFILES))
 CPPFILES += $(APP_SRCS)
 CPPFILES := $(sort $(CPPFILES))
 
-# OffsetAllocator uses constexpr/member-init/rvalue-refs
-CXX11OFILES := $(OBJDIR)/offsetAllocator.o $(OBJDIR)/RSXHeap.o
+WB98OFILES := $(OBJDIR)/Runtime.o
 MAIN_OBJ := $(OBJDIR)/Main.$(APP).o
 
 export OUTPUT := $(BUILD)/$(TARGET)
@@ -96,7 +95,7 @@ export LD := $(CXX)
 
 export INCLUDE := $(foreach dir,$(INCLUDES),-I$(dir)) $(LIBPSL1GHT_INC) -I$(OBJDIR)
 export LIBPATHS := $(LIBPSL1GHT_LIB)
-export OFILES := $(addprefix $(OBJDIR)/,$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)) $(MAIN_OBJ) $(CXX11OFILES) $(SPU_BATCH_TRANSFORM_JOB_OBJ)
+export OFILES := $(addprefix $(OBJDIR)/,$(CPPFILES:.cpp=.o) $(CFILES:.c=.o)) $(MAIN_OBJ) $(WB98OFILES) $(SPU_BATCH_TRANSFORM_JOB_OBJ)
 
 .PHONY: all clean run pkg
 
@@ -120,13 +119,9 @@ $(MAIN_OBJ): src/app/Main.cpp | $(OBJDIR)
 	@echo $(notdir $<)
 	@$(CXX) -MD -MP -MF $(BUILDDIR)/Main.$(APP).d $(CXXFLAGS) -c $< -o $@
 
-$(BUILDDIR)/offsetAllocator.o: offsetAllocator.cpp | $(OBJDIR)
+$(BUILDDIR)/Runtime.o: Runtime.cpp | $(OBJDIR)
 	@echo $(notdir $<)
-	@$(CXX) -MD -MP -MF $(BUILDDIR)/offsetAllocator.d $(filter-out -std=c++98 -std=gnu++98,$(CXXFLAGS)) -std=c++11 -c $< -o $@
-
-$(BUILDDIR)/RSXHeap.o: RSXHeap.cpp | $(OBJDIR)
-	@echo $(notdir $<)
-	@$(CXX) -MD -MP -MF $(BUILDDIR)/RSXHeap.d $(filter-out -std=c++98 -std=gnu++98,$(CXXFLAGS)) -std=c++11 -c $< -o $@
+	@$(CXX) -MD -MP -MF $(BUILDDIR)/Runtime.d $(filter-out -std=gnu++17,$(CXXFLAGS)) -std=gnu++98 -c $< -o $@
 
 $(BUILDDIR)/%.o: %.c | $(OBJDIR)
 	@echo $(notdir $<)

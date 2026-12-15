@@ -13,6 +13,7 @@
 #include "config/ConfigVar.h"
 #include "debug/ConsoleScreen.h"
 #include "debug/Debug.h"
+#include "debug/Logging.h"
 #include "debug/Profiler.h"
 #include "ecs/EntityRegistry.h"
 #include "engine/wren/WrenManager.h"
@@ -88,6 +89,8 @@ CEngine::~CEngine()
 
 bool CEngine::Init()
 {
+	CLogging::Init();
+
 #ifdef PLATFORM_PS3
 	CUtils::SetContentRoot("/dev_hdd0/game/CODF00001/USRDIR/");
 #endif // PLATFORM_PS3
