@@ -67,6 +67,7 @@ private:
 	static const int32 s_MaxDepth = 8;
 
 	static IRenderer* s_pRenderer;
+	static bool s_Enabled;
 	static Section_t s_Sections[s_MaxSections];
 	static Scope_t s_Scopes[s_MaxDepth];
 	static int32 s_SnapshotOrder[s_MaxSections];

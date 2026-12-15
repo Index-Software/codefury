@@ -17,6 +17,11 @@
 #include <string.h>
 
 static CConfigVar s_clShowProfile("cl_showprofile", false, ConfigVarArchive);
+static CConfigVar s_profileEnable(
+	"profile_enable",
+	true,
+	ConfigVarArchive,
+	"Enable profiler scope timing and overlay");
 
 static const uint64 s_WindowLengthUs = 1000000;
 
@@ -60,6 +65,7 @@ const int32 CProfiler::s_MaxSections;
 const int32 CProfiler::s_MaxDepth;
 
 IRenderer* CProfiler::s_pRenderer = CF_NULL;
+bool CProfiler::s_Enabled = true;
 CProfiler::Section_t CProfiler::s_Sections[s_MaxSections];
 CProfiler::Scope_t CProfiler::s_Scopes[s_MaxDepth];
 int32 CProfiler::s_SnapshotOrder[s_MaxSections];
@@ -133,7 +139,9 @@ void CProfiler::Shutdown()
 
 void CProfiler::BeginFrame()
 {
-	if (!s_pRenderer)
+	s_Enabled = s_profileEnable.GetBool();
+
+	if (!s_pRenderer || !s_Enabled)
 	{
 		return;
 	}
@@ -147,7 +155,7 @@ void CProfiler::BeginFrame()
 
 void CProfiler::EndFrame()
 {
-	if (!s_pRenderer)
+	if (!s_pRenderer || !s_Enabled)
 	{
 		return;
 	}
@@ -168,7 +176,7 @@ void CProfiler::EndFrame()
 
 void CProfiler::BeginScope(const char* pName)
 {
-	if (!s_pRenderer || !pName || s_IgnoredDepth > 0)
+	if (!s_pRenderer || !s_Enabled || !pName || s_IgnoredDepth > 0)
 	{
 		s_IgnoredDepth++;
 
@@ -240,7 +248,7 @@ void CProfiler::EndScope()
 
 void CProfiler::Render(CUI& gui)
 {
-	if (!s_clShowProfile.GetBool())
+	if (!s_Enabled || !s_clShowProfile.GetBool())
 	{
 		return;
 	}
