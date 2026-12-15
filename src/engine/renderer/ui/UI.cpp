@@ -336,6 +336,19 @@ void CUI::DrawFilledRect(int32 x0, int32 y0, int32 x1, int32 y1)
 	m_Batch.AddShape(vertices);
 }
 
+void CUI::DrawTexturedRect(
+	CMaterial* pMaterial,
+	int32 x0,
+	int32 y0,
+	int32 x1,
+	int32 y1)
+{
+	CMaterial* pPreviousMaterial = m_Batch.GetMaterial();
+	SetMaterial(pMaterial);
+	DrawFilledRect(x0, y0, x1, y1);
+	SetMaterial(pPreviousMaterial);
+}
+
 void CUI::DrawOutlinedRect(int32 x0, int32 y0, int32 x1, int32 y1)
 {
 	DrawFilledRect(x0, y0, x1, y0 + 2);
@@ -419,6 +432,139 @@ void CUI::DrawTextOutline(
 			outlineColor,
 			outlineWidth,
 			m_pTextRenderer->GetTextSoftness() / m_Scale);
+	}
+}
+
+void CUI::DrawTextAligned(
+	const char* pText,
+	float32 x,
+	float32 y,
+	float32 align)
+{
+	if (!pText)
+	{
+		return;
+	}
+
+	DrawText(pText, x - align * MeasureTextWidth(pText), y);
+}
+
+void CUI::DrawTextRight(const char* pText, float32 x, float32 y)
+{
+	DrawTextAligned(pText, x, y, 1.0f);
+}
+
+void CUI::DrawTextCentered(const char* pText, float32 x, float32 y)
+{
+	DrawTextAligned(pText, x, y, 0.5f);
+}
+
+float32 CUI::FitTextSize(const char* pText, float32 size, float32 maxWidth)
+{
+	float32 previousSize = GetFontSize();
+	float32 fittedSize = size;
+
+	SetFontSize(size);
+	if (maxWidth <= 0.0f)
+	{
+		fittedSize = 0.0f;
+	}
+	else
+	{
+		float32 width = MeasureTextWidth(pText);
+		if (width > maxWidth && width > 0.0f)
+		{
+			fittedSize = size * maxWidth / width;
+		}
+	}
+	SetFontSize(previousSize);
+
+	return fittedSize;
+}
+
+void CUI::DrawTextWrapped(
+	const char* pText,
+	float32 x,
+	float32 y,
+	float32 maxWidth)
+{
+	if (!pText || maxWidth <= 0.0f || pText[0] == '\0')
+	{
+		return;
+	}
+
+	float32 lineHeight = MeasureTextHeight(" ");
+	if (lineHeight <= 0.0f)
+	{
+		lineHeight = GetFontSize();
+	}
+
+	CFixedString line;
+	float32 lineY = y;
+	const char* pCursor = pText;
+
+	while (true)
+	{
+		const char* pWordStart = pCursor;
+		while (*pCursor != '\0' && *pCursor != ' ')
+		{
+			pCursor++;
+		}
+
+		const char* pRest = pWordStart;
+		int32 restLength = int32(pCursor - pWordStart);
+
+		while (restLength > 0)
+		{
+			CFixedString segment;
+			segment.Assign(pRest, size_t(restLength));
+
+			CFixedString candidate =
+				line.IsEmpty() ? segment : line + " " + segment;
+			if (MeasureTextWidth(candidate.c_str()) <= maxWidth)
+			{
+				line = candidate.c_str();
+				restLength = 0;
+			}
+			else if (!line.IsEmpty())
+			{
+				DrawText(line.c_str(), x, lineY);
+				lineY += lineHeight;
+				line.Clear();
+			}
+			else
+			{
+				int32 fit = 1;
+				while (fit < restLength)
+				{
+					CFixedString prefix;
+					prefix.Assign(pRest, size_t(fit + 1));
+					if (MeasureTextWidth(prefix.c_str()) > maxWidth)
+					{
+						break;
+					}
+					fit++;
+				}
+
+				CFixedString drawn;
+				drawn.Assign(pRest, size_t(fit));
+				DrawText(drawn.c_str(), x, lineY);
+				lineY += lineHeight;
+				pRest += fit;
+				restLength -= fit;
+			}
+		}
+
+		if (*pCursor == '\0')
+		{
+			break;
+		}
+		pCursor++;
+	}
+
+	if (!line.IsEmpty())
+	{
+		DrawText(line.c_str(), x, lineY);
 	}
 }
 

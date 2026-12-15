@@ -12,8 +12,11 @@ foreign class CCamera {
   foreign getPosition
 
   foreign getAspect
+  foreign setAspect(aspect)
 
   foreign getFOV
+  foreign getNearPlane
+  foreign getFarPlane
 
   foreign setAntialiasing(mode)
 

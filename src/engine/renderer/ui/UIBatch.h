@@ -63,6 +63,10 @@ public:
 	void SetDrawColor(const CColor& color);
 	const CColor& GetDrawColor() const;
 	void SetMaterial(CMaterial* pMaterial);
+	CMaterial* GetMaterial() const
+	{
+		return m_pCurrentMaterial;
+	}
 	void SetClipRect(int32 x0, int32 y0, int32 x1, int32 y1);
 	void ResetClipRect();
 

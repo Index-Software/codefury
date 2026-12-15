@@ -275,6 +275,11 @@ int32 CInputGLFW::GetTextEventCount()
 
 TextEvent_t CInputGLFW::GetTextEvent(int32 index)
 {
+	if (index < 0 || index >= m_TextEventCount)
+	{
+		return TextEvent_t();
+	}
+
 	return m_TextEvents[index];
 }
 

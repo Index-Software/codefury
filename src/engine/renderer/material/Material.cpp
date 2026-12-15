@@ -15,7 +15,7 @@
 #include "mathsfury/Vector4.h"
 #include "utils/UniqueID.h"
 
-static void CreatePropertyBuffer(
+static bool CreatePropertyBuffer(
 	IRenderer* pRenderer,
 	const CRef<CShader>& pShader,
 	const char* pName,
@@ -38,6 +38,8 @@ static void CreatePropertyBuffer(
 	outProp.m_hBuffer = pRenderer->CreateConstantBuffer(
 		size,
 		BufferUsage_t::Dynamic);
+
+	return binding >= 0;
 }
 
 CMaterial::CMaterial(IRenderer* pRenderer)
@@ -211,13 +213,18 @@ void CMaterial::SetFloat(const char* pName, float32 value)
 	MaterialProperty_t prop;
 	prop.m_Type = MaterialProperty_t::Float;
 	prop.m_Value = CVector4(value, 0.0f, 0.0f, 0.0f);
-	CreatePropertyBuffer(
+	if (!CreatePropertyBuffer(
 		m_pRenderer,
 		m_pShader,
 		pName,
 		sizeof(float32),
 		m_Properties.Count(),
-		prop);
+		prop))
+	{
+		WarningOnce(
+			"[CMaterial] Unknown property '%s', using fallback binding\n",
+			pName);
+	}
 
 	m_Properties.Insert(CFixedString(pName), prop);
 }
@@ -242,13 +249,18 @@ void CMaterial::SetVector(const char* pName, const CVector4& value)
 	MaterialProperty_t prop;
 	prop.m_Type = MaterialProperty_t::Vector;
 	prop.m_Value = value;
-	CreatePropertyBuffer(
+	if (!CreatePropertyBuffer(
 		m_pRenderer,
 		m_pShader,
 		pName,
 		sizeof(CVector4),
 		m_Properties.Count(),
-		prop);
+		prop))
+	{
+		WarningOnce(
+			"[CMaterial] unknown property '%s', using fallback binding\n",
+			pName);
+	}
 
 	m_Properties.Insert(CFixedString(pName), prop);
 }
@@ -263,6 +275,43 @@ float32 CMaterial::GetFloat(const char* pName, float32 defaultValue) const
 	}
 
 	return m_Properties.Element(index).m_Value.m_X;
+}
+
+CRef<CMaterial> CMaterial::Clone()
+{
+	CRef<CMaterial> clone = CRef<CMaterial>::Create(m_pRenderer);
+	if (!clone.IsValid())
+	{
+		return clone;
+	}
+
+	clone->m_pShader = m_pShader;
+	for (uint32 i = 0; i < s_MaterialMaxTextureSlots; i++)
+	{
+		clone->m_pTextures[i] = m_pTextures[i];
+	}
+
+	clone->m_RenderQueue = m_RenderQueue;
+	clone->m_CullMode = m_CullMode;
+	clone->m_BlendState = m_BlendState;
+
+	for (int32 i = m_Properties.FirstInorder();
+		m_Properties.IsValidIndex(i);
+		i = m_Properties.NextInorder(i))
+	{
+		const MaterialProperty_t& prop = m_Properties.Element(i);
+		const char* pName = m_Properties.Key(i).c_str();
+		if (prop.m_Type == MaterialProperty_t::Float)
+		{
+			clone->SetFloat(pName, prop.m_Value.m_X);
+		}
+		else
+		{
+			clone->SetVector(pName, prop.m_Value);
+		}
+	}
+
+	return clone;
 }
 
 void CMaterial::FlushProperties() const

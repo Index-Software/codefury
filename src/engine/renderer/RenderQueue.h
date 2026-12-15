@@ -144,8 +144,7 @@ public:
 	void Render(
 		IRenderer& renderer,
 		const CMatrix4& viewProjection,
-		const CCamera* pCamera = CF_NULL)
-		WREN_BIND_FWD("render(_)", "WrenFwd_CRenderQueueManager_Render");
+		const CCamera* pCamera = CF_NULL);
 
 	void UpdateGlobalBuffers(
 		const CMatrix4& lightSpaceMatrix,

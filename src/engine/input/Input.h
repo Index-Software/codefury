@@ -74,8 +74,26 @@ public:
 	virtual float64 GetKeyEventTime(int32 index)
 		WREN_BIND_SINGLETON("getKeyEventTime(_)", s_pInput) = 0;
 
-	virtual int32 GetTextEventCount() = 0;
+	virtual int32 GetTextEventCount()
+		WREN_BIND_SINGLETON("getTextEventCount()", s_pInput) = 0;
 	virtual TextEvent_t GetTextEvent(int32 index) = 0;
+	virtual uint32 GetTextEventCodepoint(int32 index)
+		WREN_BIND_SINGLETON("getTextEventCodepoint(_)", s_pInput)
+	{
+		return GetTextEvent(index).m_Codepoint;
+	}
+
+	virtual int32 GetTextEventKey(int32 index)
+		WREN_BIND_SINGLETON("getTextEventKey(_)", s_pInput)
+	{
+		return GetTextEvent(index).m_Key;
+	}
+
+	virtual bool GetTextEventRepeat(int32 index)
+		WREN_BIND_SINGLETON("getTextEventRepeat(_)", s_pInput)
+	{
+		return GetTextEvent(index).m_IsRepeat;
+	}
 	virtual void DiscardInput() = 0;
 };
 

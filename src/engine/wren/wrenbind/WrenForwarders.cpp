@@ -17,6 +17,7 @@ extern "C" {
 #include "ecs/components/Transform.h"
 #include "renderer/Renderer.h"
 #include "renderer/RenderQueue.h"
+#include "renderer/material/Material.h"
 #include "terrain/CTerrain.h"
 #include "Maths.h"
 #include "wren/wrenbind/generated/WrenBindGenerated.h"
@@ -66,21 +67,27 @@ void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM)
 				CWrenBindArg<CVector3>::Get(pVM, 3)).GetID()));
 }
 
+void WrenFwd_CMaterial_SetTexture(WrenVM* pVM)
+{
+	CMaterial* pMaterial = static_cast<CMaterial*>(HandleToPtr(
+		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
+	CTexture* pTexture = CF_NULL;
+	if (wrenGetSlotType(pVM, 2) == WREN_TYPE_FOREIGN)
+	{
+		pTexture = static_cast<CTexture*>(HandleToPtr(
+			*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))));
+	}
+
+	pMaterial->SetTexture(
+		static_cast<uint32>(wrenGetSlotDouble(pVM, 1)),
+		pTexture);
+}
+
 void WrenFwd_CTransform_LookAt(WrenVM* pVM)
 {
 	CTransform* pTransform = static_cast<CTransform*>(HandleToPtr(
 		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0))));
 	pTransform->LookAt(CWrenBindArg<CVector3d>::Get(pVM, 1));
-}
-
-void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM)
-{
-	CCamera* pCamera = static_cast<CCamera*>(HandleToPtr(
-		*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))));
-	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->Render(
-		*CWrenBindSingleton<IRenderer>::s_pInstance,
-		pCamera->GetViewProjectionMatrix(),
-		pCamera);
 }
 
 void WrenFwd_CTerrain_GetHeight(WrenVM* pVM)

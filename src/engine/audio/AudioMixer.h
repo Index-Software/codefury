@@ -28,6 +28,7 @@ static const uint32 s_AudioDecodeChunk = 4096;
 static const uint32 s_AudioDecodeLead = 2;
 static const uint32 s_AudioStreamThreshold = 10;
 static const uint32 s_AudioStreamBuffer = 4;
+static const uint32 s_AudioBusCount = 4;
 
 struct stb_vorbis;
 
@@ -51,6 +52,7 @@ struct AudioCommand_t
 	uint32 m_SoundIndex;
 	uint32 m_ChannelIndex;
 	uint16 m_ChannelCount;
+	uint8 m_Bus;
 	uint8 m_Type;
 };
 
@@ -97,6 +99,7 @@ struct SoundSlot_t
 	volatile uint8 m_State;
 	uint8 m_ZeroDecodes;
 	volatile bool m_IsUnloadRequested;
+	uint8 m_Bus;
 
 	SoundSlot_t() :
 		m_pDecoder(CF_NULL),
@@ -109,7 +112,8 @@ struct SoundSlot_t
 		m_Generation(0),
 		m_State(SoundState_t::Free),
 		m_ZeroDecodes(0),
-		m_IsUnloadRequested(false)
+		m_IsUnloadRequested(false),
+		m_Bus(0)
 	{
 		memset(m_Path, 0, sizeof(m_Path));
 	}
@@ -135,6 +139,7 @@ struct MixerChannel_t
 	uint32 m_BufferMask;
 	uint32 m_SoundIndex;
 	uint16 m_ChannelCount;
+	uint8 m_Bus;
 	bool m_IsPlaying;
 };
 
@@ -157,6 +162,14 @@ public:
 	float64 GetSoundTime(SoundInstanceHandle hInstance) const;
 	void SetSoundPaused(SoundInstanceHandle hInstance, bool isPaused);
 	void SetSoundVolume(SoundInstanceHandle hInstance, float32 volume);
+	void SetMasterVolume(float32 volume);
+	float32 GetMasterVolume();
+	void SetBusVolume(int32 bus, float32 volume);
+	float32 GetBusVolume(int32 bus);
+	void SetSoundBus(SoundHandle hSound, int32 bus);
+	int32 GetSoundBus(SoundHandle hSound);
+	void SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping);
+	bool GetSoundLooping(SoundInstanceHandle hInstance);
 	void Update();
 
 	void Mix(float32* pOutput, uint32 frameCount);
@@ -185,6 +198,7 @@ private:
 		MixerChannel_t& channel,
 		uint32 decodedEnd,
 		float32 volume,
+		bool isLooping,
 		float32* pOutput,
 		uint32 frameCount);
 	void StopChannel(uint32 channelIndex);
@@ -198,6 +212,9 @@ private:
 	volatile uint32 m_ChannelFrames[s_AudioMaxChannels];
 	volatile bool m_ChannelPaused[s_AudioMaxChannels];
 	volatile float32 m_ChannelVolume[s_AudioMaxChannels];
+	volatile float32 m_MasterVolume;
+	volatile float32 m_BusVolumes[s_AudioBusCount];
+	volatile bool m_ChannelLooping[s_AudioMaxChannels];
 	CAudioLoader m_Loader;
 };
 

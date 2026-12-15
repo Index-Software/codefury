@@ -7,6 +7,7 @@ foreign class CMaterial {
   foreign setShader(shader)
   foreign getShader
   foreign setTexture(texture)
+  foreign setTexture(slot, texture)
   foreign getTexture
   foreign setRenderQueue(queue)
   foreign getRenderQueue
@@ -16,8 +17,9 @@ foreign class CMaterial {
   foreign getHandle
 
   foreign setFloat(name, value)
-  foreign setVector(name, value)
+  foreign getFloat(name, fallback)
   foreign flushProperties()
+  foreign clone()
 
   foreign getProperties
 }

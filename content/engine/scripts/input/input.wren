@@ -16,4 +16,8 @@ class IInput {
   foreign static wasKeyEventPressed(index)
   foreign static wasKeyEventReleased(index)
   foreign static getKeyEventTime(index)
+  foreign static getTextEventCount()
+  foreign static getTextEventCodepoint(index)
+  foreign static getTextEventKey(index)
+  foreign static getTextEventRepeat(index)
 }

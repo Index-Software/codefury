@@ -58,7 +58,8 @@ public:
 	void SetShader(CShader* pShader) WREN_BIND("setShader(_)");
 	CRef<CShader> GetShader() const WREN_BIND("getShader");
 	void SetTexture(CTexture* pTexture) WREN_BIND("setTexture(_)");
-	void SetTexture(uint32 slot, CTexture* pTexture);
+	void SetTexture(uint32 slot, CTexture* pTexture)
+		WREN_BIND_FWD("setTexture(_,_)", "WrenFwd_CMaterial_SetTexture");
 	CRef<CTexture> GetTexture() const WREN_BIND("getTexture");
 	const CRef<CTexture>& GetTexture(uint32 slot) const;
 	void SetRenderQueue(int32 queue) WREN_BIND("setRenderQueue(_)");
@@ -72,10 +73,10 @@ public:
 	MaterialHandle GetHandle() const WREN_BIND("getHandle");
 
 	void SetFloat(const char* pName, float32 value) WREN_BIND("setFloat(_,_)");
-	void SetVector(
-		const char* pName,
-		const CVector4& value) WREN_BIND("setVector(_,_)");
-	float32 GetFloat(const char* pName, float32 defaultValue) const;
+	void SetVector(const char* pName, const CVector4& value);
+	float32 GetFloat(const char* pName, float32 defaultValue) const
+		WREN_BIND("getFloat(_,_)");
+	CRef<CMaterial> Clone() WREN_BIND("clone()");
 	void FlushProperties() const WREN_BIND("flushProperties()");
 
 	const CUtlMap<CFixedString, MaterialProperty_t>& GetProperties() const

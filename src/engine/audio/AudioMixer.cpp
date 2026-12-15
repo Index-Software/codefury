@@ -113,11 +113,18 @@ CAudioMixer::CAudioMixer()
 {
 	memset(m_MixerChannels, 0, sizeof(m_MixerChannels));
 	memset(m_Channels, 0, sizeof(m_Channels));
+	m_MasterVolume = 1.0f;
+	for (uint32 i = 0; i < s_AudioBusCount; ++i)
+	{
+		m_BusVolumes[i] = 1.0f;
+	}
+
 	for (uint32 i = 0; i < s_AudioMaxChannels; ++i)
 	{
 		m_ChannelFrames[i] = 0;
 		m_ChannelPaused[i] = false;
 		m_ChannelVolume[i] = 1.0f;
+		m_ChannelLooping[i] = false;
 	}
 }
 
@@ -320,6 +327,7 @@ SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 	m_ChannelFrames[channelIndex] = startFrame;
 	m_ChannelPaused[channelIndex] = false;
 	m_ChannelVolume[channelIndex] = 1.0f;
+	m_ChannelLooping[channelIndex] = false;
 	if (!isPending)
 	{
 		if (!PrepareChannel(channelIndex))
@@ -400,6 +408,85 @@ void CAudioMixer::SetSoundVolume(SoundInstanceHandle hInstance, float32 volume)
 	}
 
 	m_ChannelVolume[GetHandleIndex(hInstance)] = volume;
+}
+
+void CAudioMixer::SetMasterVolume(float32 volume)
+{
+	m_MasterVolume = volume < 0.0f ? 0.0f : volume;
+}
+
+float32 CAudioMixer::GetMasterVolume()
+{
+	return m_MasterVolume;
+}
+
+void CAudioMixer::SetBusVolume(int32 bus, float32 volume)
+{
+	if (bus < 0 || bus >= int32(s_AudioBusCount))
+	{
+		WarningOnce("[CAudioMixer] Invalid bus %d\n", bus);
+
+		return;
+	}
+
+	m_BusVolumes[bus] = volume < 0.0f ? 0.0f : volume;
+}
+
+float32 CAudioMixer::GetBusVolume(int32 bus)
+{
+	if (bus < 0 || bus >= int32(s_AudioBusCount))
+	{
+		WarningOnce("[CAudioMixer] Invalid bus %d\n", bus);
+
+		return 1.0f;
+	}
+
+	return m_BusVolumes[bus];
+}
+
+void CAudioMixer::SetSoundBus(SoundHandle hSound, int32 bus)
+{
+	SoundSlot_t* pSlot = FindSoundSlot(hSound);
+	if (!pSlot)
+	{
+		return;
+	}
+
+	if (bus < 0 || bus >= int32(s_AudioBusCount))
+	{
+		WarningOnce("[CAudioMixer] Invalid bus %d\n", bus);
+
+		return;
+	}
+
+	pSlot->m_Bus = uint8(bus);
+}
+
+int32 CAudioMixer::GetSoundBus(SoundHandle hSound)
+{
+	SoundSlot_t* pSlot = FindSoundSlot(hSound);
+
+	return pSlot ? int32(pSlot->m_Bus) : 0;
+}
+
+void CAudioMixer::SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping)
+{
+	if (!GetChannelSlot(hInstance))
+	{
+		return;
+	}
+
+	m_ChannelLooping[GetHandleIndex(hInstance)] = isLooping;
+}
+
+bool CAudioMixer::GetSoundLooping(SoundInstanceHandle hInstance)
+{
+	if (!GetChannelSlot(hInstance))
+	{
+		return false;
+	}
+
+	return m_ChannelLooping[GetHandleIndex(hInstance)];
 }
 
 void CAudioMixer::Update()
@@ -497,7 +584,8 @@ void CAudioMixer::Mix(float32* pOutput, uint32 frameCount)
 		const bool isPlaying = MixChannel(
 			channel,
 			decodedEnd,
-			m_ChannelVolume[i],
+			m_ChannelVolume[i] * m_BusVolumes[channel.m_Bus],
+			m_ChannelLooping[i],
 			pOutput,
 			frameCount);
 
@@ -509,9 +597,10 @@ void CAudioMixer::Mix(float32* pOutput, uint32 frameCount)
 		}
 	}
 
+	const float32 masterVolume = m_MasterVolume;
 	for (uint32 i = 0; i < sampleCount; ++i)
 	{
-		const float32 sample = pOutput[i];
+		const float32 sample = pOutput[i] * masterVolume;
 		pOutput[i] = sample > 1.0f ? 1.0f : (sample < -1.0f ? -1.0f : sample);
 	}
 }
@@ -575,6 +664,7 @@ uint32 CAudioMixer::ReserveSound(const char* pPath)
 
 		memcpy(slot.m_Path, pPath, length + 1);
 		slot.m_IsUnloadRequested = false;
+		slot.m_Bus = 0;
 		slot.m_State = SoundState_t::Loading;
 
 		return i;
@@ -917,6 +1007,7 @@ bool CAudioMixer::StartChannel(uint32 channelIndex)
 	command.m_SoundIndex = soundIndex;
 	command.m_ChannelIndex = channelIndex;
 	command.m_ChannelCount = sound.m_ChannelCount;
+	command.m_Bus = slot.m_Bus;
 	command.m_Type = AudioCommandType_t::Play;
 
 	return m_Commands.Push(command);
@@ -967,6 +1058,7 @@ bool CAudioMixer::MixChannel(
 	MixerChannel_t& channel,
 	uint32 decodedEnd,
 	float32 volume,
+	bool isLooping,
 	float32* pOutput,
 	uint32 frameCount)
 {
@@ -977,14 +1069,20 @@ bool CAudioMixer::MixChannel(
 	const uint32 bufferMask = channel.m_BufferMask;
 	const int16* pSamples = channel.m_pSamples;
 	uint64 position = channel.m_Position;
+	const bool isStreaming = bufferMask != 0xFFFFFFFFu;
 
 	for (uint32 i = 0; i < frameCount; ++i)
 	{
 		if (position >= endPosition)
 		{
-			channel.m_Position = position;
+			if (!isLooping || isStreaming || channel.m_FrameCount == 0)
+			{
+				channel.m_Position = position;
 
-			return false;
+				return false;
+			}
+
+			position %= endPosition;
 		}
 
 		const uint32 frame = uint32(position >> 32);
@@ -1055,6 +1153,7 @@ void CAudioMixer::ProcessCommands()
 			channel.m_BufferMask = command.m_BufferMask;
 			channel.m_SoundIndex = command.m_SoundIndex;
 			channel.m_ChannelCount = command.m_ChannelCount;
+			channel.m_Bus = command.m_Bus;
 			channel.m_IsPlaying = true;
 		}
 		else if (command.m_Type == AudioCommandType_t::Stop)

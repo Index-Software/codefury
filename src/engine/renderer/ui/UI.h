@@ -111,9 +111,19 @@ public:
 		float32 size) WREN_BIND_SINGLETON("setFontSize(_)", s_pGUI);
 	float32 GetFontSize() const WREN_BIND_SINGLETON("getFontSize()", s_pGUI);
 	float32 GetBaseFontSize() const;
-	float32 GetScale() const
+	float32 GetScale() const WREN_BIND_SINGLETON("getScale()", s_pGUI)
 	{
 		return m_Scale;
+	}
+
+	float32 GetOffsetX() const WREN_BIND_SINGLETON("getOffsetX()", s_pGUI)
+	{
+		return m_OffsetX;
+	}
+
+	float32 GetOffsetY() const WREN_BIND_SINGLETON("getOffsetY()", s_pGUI)
+	{
+		return m_OffsetY;
 	}
 
 	void SetTextSoftness(
@@ -142,6 +152,12 @@ public:
 		WREN_BIND_SINGLETON("drawOutlinedRect(_,_,_,_)", s_pGUI);
 	void DrawLine(int32 x0, int32 y0, int32 x1, int32 y1)
 		WREN_BIND_SINGLETON("drawLine(_,_,_,_)", s_pGUI);
+	void DrawTexturedRect(
+		CMaterial* pMaterial,
+		int32 x0,
+		int32 y0,
+		int32 x1,
+		int32 y1) WREN_BIND_SINGLETON("drawTexturedRect(_,_,_,_,_)", s_pGUI);
 
 	void DrawText(const char* pText, float32 x, float32 y)
 		WREN_BIND_SINGLETON("drawText(_,_,_)", s_pGUI);
@@ -165,6 +181,25 @@ public:
 		const CColor& outlineColor,
 		float32 outlineWidth)
 		WREN_BIND_SINGLETON("drawTextAnchoredOutline(_,_,_,_,_,_)", s_pGUI);
+
+	void DrawTextAligned(
+		const char* pText,
+		float32 x,
+		float32 y,
+		float32 align)
+		WREN_BIND_SINGLETON("drawTextAligned(_,_,_,_)", s_pGUI);
+	void DrawTextRight(const char* pText, float32 x, float32 y)
+		WREN_BIND_SINGLETON("drawTextRight(_,_,_)", s_pGUI);
+	void DrawTextCentered(const char* pText, float32 x, float32 y)
+		WREN_BIND_SINGLETON("drawTextCentered(_,_,_)", s_pGUI);
+	float32 FitTextSize(const char* pText, float32 size, float32 maxWidth)
+		WREN_BIND_SINGLETON("fitTextSize(_,_,_)", s_pGUI);
+	void DrawTextWrapped(
+		const char* pText,
+		float32 x,
+		float32 y,
+		float32 maxWidth)
+		WREN_BIND_SINGLETON("drawTextWrapped(_,_,_,_)", s_pGUI);
 
 	void BeginDraw() WREN_BIND_SINGLETON("beginDraw()", s_pGUI);
 	void EndDraw() WREN_BIND_SINGLETON("endDraw()", s_pGUI);

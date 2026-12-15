@@ -42,6 +42,14 @@ public:
 	void SetSoundVolume(
 		SoundInstanceHandle hInstance,
 		float32 volume) CF_OVERRIDE;
+	void SetMasterVolume(float32 volume) CF_OVERRIDE;
+	float32 GetMasterVolume() CF_OVERRIDE;
+	void SetBusVolume(int32 bus, float32 volume) CF_OVERRIDE;
+	float32 GetBusVolume(int32 bus) CF_OVERRIDE;
+	void SetSoundBus(SoundHandle hSound, int32 bus) CF_OVERRIDE;
+	int32 GetSoundBus(SoundHandle hSound) CF_OVERRIDE;
+	void SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping) CF_OVERRIDE;
+	bool GetSoundLooping(SoundInstanceHandle hInstance) CF_OVERRIDE;
 private:
 	static void DataCallback(
 		ma_device* pDevice,

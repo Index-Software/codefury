@@ -130,6 +130,46 @@ void CAudioMiniaudio::SetSoundVolume(
 	m_Mixer.SetSoundVolume(hInstance, volume);
 }
 
+void CAudioMiniaudio::SetMasterVolume(float32 volume)
+{
+	m_Mixer.SetMasterVolume(volume);
+}
+
+float32 CAudioMiniaudio::GetMasterVolume()
+{
+	return m_Mixer.GetMasterVolume();
+}
+
+void CAudioMiniaudio::SetBusVolume(int32 bus, float32 volume)
+{
+	m_Mixer.SetBusVolume(bus, volume);
+}
+
+float32 CAudioMiniaudio::GetBusVolume(int32 bus)
+{
+	return m_Mixer.GetBusVolume(bus);
+}
+
+void CAudioMiniaudio::SetSoundBus(SoundHandle hSound, int32 bus)
+{
+	m_Mixer.SetSoundBus(hSound, bus);
+}
+
+int32 CAudioMiniaudio::GetSoundBus(SoundHandle hSound)
+{
+	return m_Mixer.GetSoundBus(hSound);
+}
+
+void CAudioMiniaudio::SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping)
+{
+	m_Mixer.SetSoundLooping(hInstance, isLooping);
+}
+
+bool CAudioMiniaudio::GetSoundLooping(SoundInstanceHandle hInstance)
+{
+	return m_Mixer.GetSoundLooping(hInstance);
+}
+
 void CAudioMiniaudio::DataCallback(
 	ma_device* pDevice,
 	void* pOutput,

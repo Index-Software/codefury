@@ -51,6 +51,22 @@ public:
 		WREN_BIND_SINGLETON("setSoundPaused(_,_)", s_pAudio) = 0;
 	virtual void SetSoundVolume(SoundInstanceHandle hInstance, float32 volume)
 		WREN_BIND_SINGLETON("setSoundVolume(_,_)", s_pAudio) = 0;
+	virtual void SetMasterVolume(float32 volume)
+		WREN_BIND_SINGLETON("setMasterVolume(_)", s_pAudio) = 0;
+	virtual float32 GetMasterVolume()
+		WREN_BIND_SINGLETON("getMasterVolume()", s_pAudio) = 0;
+	virtual void SetBusVolume(int32 bus, float32 volume)
+		WREN_BIND_SINGLETON("setBusVolume(_,_)", s_pAudio) = 0;
+	virtual float32 GetBusVolume(int32 bus)
+		WREN_BIND_SINGLETON("getBusVolume(_)", s_pAudio) = 0;
+	virtual void SetSoundBus(SoundHandle hSound, int32 bus)
+		WREN_BIND_SINGLETON("setSoundBus(_,_)", s_pAudio) = 0;
+	virtual int32 GetSoundBus(SoundHandle hSound)
+		WREN_BIND_SINGLETON("getSoundBus(_)", s_pAudio) = 0;
+	virtual void SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping)
+		WREN_BIND_SINGLETON("setSoundLooping(_,_)", s_pAudio) = 0;
+	virtual bool GetSoundLooping(SoundInstanceHandle hInstance)
+		WREN_BIND_SINGLETON("getSoundLooping(_)", s_pAudio) = 0;
 };
 
 IAudio* CreateAudio();

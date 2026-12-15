@@ -228,6 +228,46 @@ void CAudioPS3::SetSoundVolume(SoundInstanceHandle hInstance, float32 volume)
 	m_Mixer.SetSoundVolume(hInstance, volume);
 }
 
+void CAudioPS3::SetMasterVolume(float32 volume)
+{
+	m_Mixer.SetMasterVolume(volume);
+}
+
+float32 CAudioPS3::GetMasterVolume()
+{
+	return m_Mixer.GetMasterVolume();
+}
+
+void CAudioPS3::SetBusVolume(int32 bus, float32 volume)
+{
+	m_Mixer.SetBusVolume(bus, volume);
+}
+
+float32 CAudioPS3::GetBusVolume(int32 bus)
+{
+	return m_Mixer.GetBusVolume(bus);
+}
+
+void CAudioPS3::SetSoundBus(SoundHandle hSound, int32 bus)
+{
+	m_Mixer.SetSoundBus(hSound, bus);
+}
+
+int32 CAudioPS3::GetSoundBus(SoundHandle hSound)
+{
+	return m_Mixer.GetSoundBus(hSound);
+}
+
+void CAudioPS3::SetSoundLooping(SoundInstanceHandle hInstance, bool isLooping)
+{
+	m_Mixer.SetSoundLooping(hInstance, isLooping);
+}
+
+bool CAudioPS3::GetSoundLooping(SoundInstanceHandle hInstance)
+{
+	return m_Mixer.GetSoundLooping(hInstance);
+}
+
 void CAudioPS3::AudioThread(void* pArg)
 {
 	CAudioPS3* pAudio = static_cast<CAudioPS3*>(pArg);

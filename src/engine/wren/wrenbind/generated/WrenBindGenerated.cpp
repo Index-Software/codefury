@@ -62,7 +62,7 @@
 #include "wren/bindings/FaceOrientation.h"
 #include "wren/bindings/TextureWrapMode.h"
 
-extern void WrenFwd_CRenderQueueManager_Render(WrenVM* pVM);
+extern void WrenFwd_CMaterial_SetTexture(WrenVM* pVM);
 extern void WrenFwd_CTransform_LookAt(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity2(WrenVM* pVM);
 extern void WrenFwd_CEntityRegistry_CreateEntity3(WrenVM* pVM);
@@ -272,6 +272,21 @@ static void WrenBindForward_CUI_getFontSize_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUI>::s_pInstance->GetFontSize()));
 }
 
+static void WrenBindForward_CUI_getScale_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUI>::s_pInstance->GetScale()));
+}
+
+static void WrenBindForward_CUI_getOffsetX_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUI>::s_pInstance->GetOffsetX()));
+}
+
+static void WrenBindForward_CUI_getOffsetY_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUI>::s_pInstance->GetOffsetY()));
+}
+
 static void WrenBindForward_CUI_setSoftness_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -333,6 +348,12 @@ static void WrenBindForward_CUI_drawLine_4param(WrenVM* pVM)
 	CWrenBindSingleton<CUI>::s_pInstance->DrawLine(static_cast<int32>(wrenGetSlotDouble(pVM, 1)), static_cast<int32>(wrenGetSlotDouble(pVM, 2)), static_cast<int32>(wrenGetSlotDouble(pVM, 3)), static_cast<int32>(wrenGetSlotDouble(pVM, 4)));
 }
 
+static void WrenBindForward_CUI_drawTexturedRect_5param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CUI>::s_pInstance->DrawTexturedRect(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))), static_cast<int32>(wrenGetSlotDouble(pVM, 2)), static_cast<int32>(wrenGetSlotDouble(pVM, 3)), static_cast<int32>(wrenGetSlotDouble(pVM, 4)), static_cast<int32>(wrenGetSlotDouble(pVM, 5)));
+}
+
 static void WrenBindForward_CUI_drawText_3param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -357,6 +378,35 @@ static void WrenBindForward_CUI_drawTextAnchoredOutline_6param(WrenVM* pVM)
 	CWrenBindSingleton<CUI>::s_pInstance->DrawTextAnchoredOutline(wrenGetSlotString(pVM, 1), static_cast<Anchor_t::Enum>(static_cast<int32>(wrenGetSlotDouble(pVM, 2))), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<float32>(wrenGetSlotDouble(pVM, 4)), ( *static_cast<CColor*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 5))))), static_cast<float32>(wrenGetSlotDouble(pVM, 6)));
 }
 
+static void WrenBindForward_CUI_drawTextAligned_4param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CUI>::s_pInstance->DrawTextAligned(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<float32>(wrenGetSlotDouble(pVM, 4)));
+}
+
+static void WrenBindForward_CUI_drawTextRight_3param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CUI>::s_pInstance->DrawTextRight(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)));
+}
+
+static void WrenBindForward_CUI_drawTextCentered_3param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CUI>::s_pInstance->DrawTextCentered(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)));
+}
+
+static void WrenBindForward_CUI_fitTextSize_3param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUI>::s_pInstance->FitTextSize(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)))));
+}
+
+static void WrenBindForward_CUI_drawTextWrapped_4param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CUI>::s_pInstance->DrawTextWrapped(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<float32>(wrenGetSlotDouble(pVM, 4)));
+}
+
 static void WrenBindForward_CUI_beginDraw_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -367,18 +417,6 @@ static void WrenBindForward_CUI_endDraw_0param(WrenVM* pVM)
 {
 	(void)pVM;
 	CWrenBindSingleton<CUI>::s_pInstance->EndDraw();
-}
-
-static void WrenBindForward_CDebug_update_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CDebug>::s_pInstance->Update();
-}
-
-static void WrenBindForward_CDebug_render_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CDebug>::s_pInstance->Render();
 }
 
 static void WrenBindForward_CDebug_setEnabled_1param(WrenVM* pVM)
@@ -538,10 +576,14 @@ static void WrenBindForward_CMaterial_setFloat_2param(WrenVM* pVM)
 	static_cast<CMaterial*>(HandleToPtr(GetForeign(pVM, 0)))->SetFloat(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
 }
 
-static void WrenBindForward_CMaterial_setVector_2param(WrenVM* pVM)
+static void WrenBindForward_CMaterial_getFloat_2param(WrenVM* pVM)
 {
-	(void)pVM;
-	static_cast<CMaterial*>(HandleToPtr(GetForeign(pVM, 0)))->SetVector(wrenGetSlotString(pVM, 1), ( *static_cast<CVector4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))));
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CMaterial*>(HandleToPtr(GetForeign(pVM, 0)))->GetFloat(wrenGetSlotString(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)))));
+}
+
+static void WrenBindForward_CMaterial_clone_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CRef<CMaterial> >::Set(pVM, static_cast<CMaterial*>(HandleToPtr(GetForeign(pVM, 0)))->Clone());
 }
 
 static void WrenBindForward_CMaterial_flushProperties_0param(WrenVM* pVM)
@@ -979,6 +1021,26 @@ static void WrenBindForward_IInput_getKeyEventTime_1param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, CWrenBindSingleton<IInput>::s_pInstance->GetKeyEventTime(static_cast<int32>(wrenGetSlotDouble(pVM, 1))));
 }
 
+static void WrenBindForward_IInput_getTextEventCount_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IInput>::s_pInstance->GetTextEventCount()));
+}
+
+static void WrenBindForward_IInput_getTextEventCodepoint_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IInput>::s_pInstance->GetTextEventCodepoint(static_cast<int32>(wrenGetSlotDouble(pVM, 1)))));
+}
+
+static void WrenBindForward_IInput_getTextEventKey_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IInput>::s_pInstance->GetTextEventKey(static_cast<int32>(wrenGetSlotDouble(pVM, 1)))));
+}
+
+static void WrenBindForward_IInput_getTextEventRepeat_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<IInput>::s_pInstance->GetTextEventRepeat(static_cast<int32>(wrenGetSlotDouble(pVM, 1))));
+}
+
 static void WrenBindForward_CInputActions_bind_3param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, CInputActions::Bind(wrenGetSlotString(pVM, 1), static_cast<int32>(wrenGetSlotDouble(pVM, 2)), static_cast<int32>(wrenGetSlotDouble(pVM, 3))));
@@ -1094,6 +1156,50 @@ static void WrenBindForward_IAudio_setSoundVolume_2param(WrenVM* pVM)
 	CWrenBindSingleton<IAudio>::s_pInstance->SetSoundVolume(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
 }
 
+static void WrenBindForward_IAudio_setMasterVolume_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetMasterVolume(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_IAudio_getMasterVolume_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IAudio>::s_pInstance->GetMasterVolume()));
+}
+
+static void WrenBindForward_IAudio_setBusVolume_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetBusVolume(static_cast<int32>(wrenGetSlotDouble(pVM, 1)), static_cast<float32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_IAudio_getBusVolume_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IAudio>::s_pInstance->GetBusVolume(static_cast<int32>(wrenGetSlotDouble(pVM, 1)))));
+}
+
+static void WrenBindForward_IAudio_setSoundBus_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetSoundBus(CWrenBindArg<SoundHandle>::Get(pVM, 1), static_cast<int32>(wrenGetSlotDouble(pVM, 2)));
+}
+
+static void WrenBindForward_IAudio_getSoundBus_1param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<IAudio>::s_pInstance->GetSoundBus(CWrenBindArg<SoundHandle>::Get(pVM, 1))));
+}
+
+static void WrenBindForward_IAudio_setSoundLooping_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<IAudio>::s_pInstance->SetSoundLooping(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1), wrenGetSlotBool(pVM, 2));
+}
+
+static void WrenBindForward_IAudio_getSoundLooping_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<IAudio>::s_pInstance->GetSoundLooping(CWrenBindArg<SoundInstanceHandle>::Get(pVM, 1)));
+}
+
 static void WrenBindForward_CFreeCamera_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -1188,9 +1294,25 @@ static void WrenBindForward_CCamera_getAspect_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetAspect()));
 }
 
+static void WrenBindForward_CCamera_setAspect_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->SetAspect(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
 static void WrenBindForward_CCamera_getFOV_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetFOV()));
+}
+
+static void WrenBindForward_CCamera_getNearPlane_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetNearPlane()));
+}
+
+static void WrenBindForward_CCamera_getFarPlane_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CCamera*>(HandleToPtr(GetForeign(pVM, 0)))->GetFarPlane()));
 }
 
 static void WrenBindForward_CCamera_setAntialiasing_1param(WrenVM* pVM)
@@ -2215,28 +2337,10 @@ static void WrenBindForward_CMaths_scale_2param(WrenVM* pVM)
 	CWrenBindArg<CMatrix4>::Set(pVM, CMaths::Scale(( *static_cast<CMatrix4*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))), CWrenBindArg<CVector3>::Get(pVM, 2)));
 }
 
-static void WrenBindForward_IRenderer_beginFrame_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<IRenderer>::s_pInstance->BeginFrame();
-}
-
-static void WrenBindForward_IRenderer_endFrame_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<IRenderer>::s_pInstance->EndFrame();
-}
-
 static void WrenBindForward_IRenderer_clear_4param(WrenVM* pVM)
 {
 	(void)pVM;
 	CWrenBindSingleton<IRenderer>::s_pInstance->Clear(static_cast<uint32>(wrenGetSlotDouble(pVM, 1)), ( *static_cast<CColor*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 2))))), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), static_cast<uint32>(wrenGetSlotDouble(pVM, 4)));
-}
-
-static void WrenBindForward_IRenderer_setFullViewport_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<IRenderer>::s_pInstance->SetFullViewport();
 }
 
 static void WrenBindForward_IRenderer_getAspectRatio_0param(WrenVM* pVM)
@@ -2533,6 +2637,9 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CUI", "getCurrentFont()", WrenBindForward_CUI_getCurrentFont_0param, true),
 	BIND("CUI", "setFontSize(_)", WrenBindForward_CUI_setFontSize_1param, true),
 	BIND("CUI", "getFontSize()", WrenBindForward_CUI_getFontSize_0param, true),
+	BIND("CUI", "getScale()", WrenBindForward_CUI_getScale_0param, true),
+	BIND("CUI", "getOffsetX()", WrenBindForward_CUI_getOffsetX_0param, true),
+	BIND("CUI", "getOffsetY()", WrenBindForward_CUI_getOffsetY_0param, true),
 	BIND("CUI", "setSoftness(_)", WrenBindForward_CUI_setSoftness_1param, true),
 	BIND("CUI", "getSoftness()", WrenBindForward_CUI_getSoftness_0param, true),
 	BIND("CUI", "setLetterSpacing(_)", WrenBindForward_CUI_setLetterSpacing_1param, true),
@@ -2544,19 +2651,22 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CUI", "drawFilledRect(_,_,_,_)", WrenBindForward_CUI_drawFilledRect_4param, true),
 	BIND("CUI", "drawOutlinedRect(_,_,_,_)", WrenBindForward_CUI_drawOutlinedRect_4param, true),
 	BIND("CUI", "drawLine(_,_,_,_)", WrenBindForward_CUI_drawLine_4param, true),
+	BIND("CUI", "drawTexturedRect(_,_,_,_,_)", WrenBindForward_CUI_drawTexturedRect_5param, true),
 	BIND("CUI", "drawText(_,_,_)", WrenBindForward_CUI_drawText_3param, true),
 	BIND("CUI", "drawTextOutline(_,_,_,_,_)", WrenBindForward_CUI_drawTextOutline_5param, true),
 	BIND("CUI", "drawTextAnchored(_,_,_,_)", WrenBindForward_CUI_drawTextAnchored_4param, true),
 	BIND("CUI", "drawTextAnchoredOutline(_,_,_,_,_,_)", WrenBindForward_CUI_drawTextAnchoredOutline_6param, true),
+	BIND("CUI", "drawTextAligned(_,_,_,_)", WrenBindForward_CUI_drawTextAligned_4param, true),
+	BIND("CUI", "drawTextRight(_,_,_)", WrenBindForward_CUI_drawTextRight_3param, true),
+	BIND("CUI", "drawTextCentered(_,_,_)", WrenBindForward_CUI_drawTextCentered_3param, true),
+	BIND("CUI", "fitTextSize(_,_,_)", WrenBindForward_CUI_fitTextSize_3param, true),
+	BIND("CUI", "drawTextWrapped(_,_,_,_)", WrenBindForward_CUI_drawTextWrapped_4param, true),
 	BIND("CUI", "beginDraw()", WrenBindForward_CUI_beginDraw_0param, true),
 	BIND("CUI", "endDraw()", WrenBindForward_CUI_endDraw_0param, true),
-	BIND("CDebug", "update()", WrenBindForward_CDebug_update_0param, true),
-	BIND("CDebug", "render()", WrenBindForward_CDebug_render_0param, true),
 	BIND("CDebug", "setEnabled(_)", WrenBindForward_CDebug_setEnabled_1param, true),
 	BIND("CDebug", "isEnabled()", WrenBindForward_CDebug_isEnabled_0param, true),
 	BIND("CRenderQueueManager", "clear()", WrenBindForward_CRenderQueueManager_clear_0param, true),
 	BIND("CRenderQueueManager", "setGlobalEnvironmentMap(_)", WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param, true),
-	BIND("CRenderQueueManager", "render(_)", WrenFwd_CRenderQueueManager_Render, true),
 	BIND("CShader", "init new()", WrenBindForward_CShader_init_new_0param, false),
 	BIND("CShader", "loadFromFile(_,_)", WrenBindForward_CShader_loadFromFile_2param, false),
 	BIND("CShader", "createFromSource(_)", WrenBindForward_CShader_createFromSource_1param, false),
@@ -2573,6 +2683,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMaterial", "setShader(_)", WrenBindForward_CMaterial_setShader_1param, false),
 	BIND("CMaterial", "getShader", WrenBindForward_CMaterial_getShader_0param, false),
 	BIND("CMaterial", "setTexture(_)", WrenBindForward_CMaterial_setTexture_1param, false),
+	BIND("CMaterial", "setTexture(_,_)", WrenFwd_CMaterial_SetTexture, false),
 	BIND("CMaterial", "getTexture", WrenBindForward_CMaterial_getTexture_0param, false),
 	BIND("CMaterial", "setRenderQueue(_)", WrenBindForward_CMaterial_setRenderQueue_1param, false),
 	BIND("CMaterial", "getRenderQueue", WrenBindForward_CMaterial_getRenderQueue_0param, false),
@@ -2581,7 +2692,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMaterial", "setAdditive(_)", WrenBindForward_CMaterial_setAdditive_1param, false),
 	BIND("CMaterial", "getHandle", WrenBindForward_CMaterial_getHandle_0param, false),
 	BIND("CMaterial", "setFloat(_,_)", WrenBindForward_CMaterial_setFloat_2param, false),
-	BIND("CMaterial", "setVector(_,_)", WrenBindForward_CMaterial_setVector_2param, false),
+	BIND("CMaterial", "getFloat(_,_)", WrenBindForward_CMaterial_getFloat_2param, false),
+	BIND("CMaterial", "clone()", WrenBindForward_CMaterial_clone_0param, false),
 	BIND("CMaterial", "flushProperties()", WrenBindForward_CMaterial_flushProperties_0param, false),
 	BIND("CMaterial", "getProperties", WrenBindForward_CMaterial_getProperties_0param, false),
 	BIND("CModel", "loadFromFile(_)", WrenBindForward_CModel_loadFromFile_1param, true),
@@ -2664,6 +2776,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("IInput", "wasKeyEventPressed(_)", WrenBindForward_IInput_wasKeyEventPressed_1param, true),
 	BIND("IInput", "wasKeyEventReleased(_)", WrenBindForward_IInput_wasKeyEventReleased_1param, true),
 	BIND("IInput", "getKeyEventTime(_)", WrenBindForward_IInput_getKeyEventTime_1param, true),
+	BIND("IInput", "getTextEventCount()", WrenBindForward_IInput_getTextEventCount_0param, true),
+	BIND("IInput", "getTextEventCodepoint(_)", WrenBindForward_IInput_getTextEventCodepoint_1param, true),
+	BIND("IInput", "getTextEventKey(_)", WrenBindForward_IInput_getTextEventKey_1param, true),
+	BIND("IInput", "getTextEventRepeat(_)", WrenBindForward_IInput_getTextEventRepeat_1param, true),
 	BIND("CInputActions", "bind(_,_,_)", WrenBindForward_CInputActions_bind_3param, true),
 	BIND("CInputActions", "setBinding(_,_,_,_)", WrenBindForward_CInputActions_setBinding_4param, true),
 	BIND("CInputActions", "clearBindings(_)", WrenBindForward_CInputActions_clearBindings_1param, true),
@@ -2686,6 +2802,14 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("IAudio", "getSoundTime(_)", WrenBindForward_IAudio_getSoundTime_1param, true),
 	BIND("IAudio", "setSoundPaused(_,_)", WrenBindForward_IAudio_setSoundPaused_2param, true),
 	BIND("IAudio", "setSoundVolume(_,_)", WrenBindForward_IAudio_setSoundVolume_2param, true),
+	BIND("IAudio", "setMasterVolume(_)", WrenBindForward_IAudio_setMasterVolume_1param, true),
+	BIND("IAudio", "getMasterVolume()", WrenBindForward_IAudio_getMasterVolume_0param, true),
+	BIND("IAudio", "setBusVolume(_,_)", WrenBindForward_IAudio_setBusVolume_2param, true),
+	BIND("IAudio", "getBusVolume(_)", WrenBindForward_IAudio_getBusVolume_1param, true),
+	BIND("IAudio", "setSoundBus(_,_)", WrenBindForward_IAudio_setSoundBus_2param, true),
+	BIND("IAudio", "getSoundBus(_)", WrenBindForward_IAudio_getSoundBus_1param, true),
+	BIND("IAudio", "setSoundLooping(_,_)", WrenBindForward_IAudio_setSoundLooping_2param, true),
+	BIND("IAudio", "getSoundLooping(_)", WrenBindForward_IAudio_getSoundLooping_1param, true),
 	BIND("CFreeCamera", "init new()", WrenBindForward_CFreeCamera_init_new_0param, false),
 	BIND("CFreeCamera", "update(_,_)", WrenBindForward_CFreeCamera_update_2param, false),
 	BIND("CFreeCamera", "setFromTransform(_)", WrenBindForward_CFreeCamera_setFromTransform_1param, false),
@@ -2702,7 +2826,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CCamera", "setPerspective(_,_,_,_)", WrenBindForward_CCamera_setPerspective_4param, false),
 	BIND("CCamera", "getPosition", WrenBindForward_CCamera_getPosition_0param, false),
 	BIND("CCamera", "getAspect", WrenBindForward_CCamera_getAspect_0param, false),
+	BIND("CCamera", "setAspect(_)", WrenBindForward_CCamera_setAspect_1param, false),
 	BIND("CCamera", "getFOV", WrenBindForward_CCamera_getFOV_0param, false),
+	BIND("CCamera", "getNearPlane", WrenBindForward_CCamera_getNearPlane_0param, false),
+	BIND("CCamera", "getFarPlane", WrenBindForward_CCamera_getFarPlane_0param, false),
 	BIND("CCamera", "setAntialiasing(_)", WrenBindForward_CCamera_setAntialiasing_1param, false),
 	BIND("CCamera", "getAntialiasing", WrenBindForward_CCamera_getAntialiasing_0param, false),
 	BIND("CCamera", "setMSAASampleCount(_)", WrenBindForward_CCamera_setMSAASampleCount_1param, false),
@@ -2904,10 +3031,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CMaths", "rotate(_,_,_)", WrenBindForward_CMaths_rotate_3param, true),
 	BIND("CMaths", "scale(_,_)", WrenBindForward_CMaths_scale_2param, true),
 	BIND("CMaths", "directionToEquirect(_)", WrenFwd_CMaths_DirectionToEquirect, true),
-	BIND("IRenderer", "beginFrame()", WrenBindForward_IRenderer_beginFrame_0param, true),
-	BIND("IRenderer", "endFrame()", WrenBindForward_IRenderer_endFrame_0param, true),
 	BIND("IRenderer", "clear(_,_,_,_)", WrenBindForward_IRenderer_clear_4param, true),
-	BIND("IRenderer", "setFullViewport()", WrenBindForward_IRenderer_setFullViewport_0param, true),
 	BIND("IRenderer", "getAspectRatio()", WrenBindForward_IRenderer_getAspectRatio_0param, true),
 	BIND("CTime", "getTime()", WrenBindForward_CTime_getTime_0param, true),
 	BIND("CTime", "getDeltaTime()", WrenBindForward_CTime_getDeltaTime_0param, true),

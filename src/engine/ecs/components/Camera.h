@@ -98,7 +98,7 @@ public:
 		return m_Aspect;
 	}
 
-	void SetAspect(float32 aspect)
+	void SetAspect(float32 aspect) WREN_BIND("setAspect(_)")
 	{
 		m_Aspect = aspect;
 	}
@@ -108,12 +108,12 @@ public:
 		return m_FOV;
 	}
 
-	float32 GetNearPlane() const
+	float32 GetNearPlane() const WREN_BIND("getNearPlane")
 	{
 		return m_NearPlane;
 	}
 
-	float32 GetFarPlane() const
+	float32 GetFarPlane() const WREN_BIND("getFarPlane")
 	{
 		return m_FarPlane;
 	}
