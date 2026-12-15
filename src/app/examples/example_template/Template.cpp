@@ -26,7 +26,7 @@ public:
 		return true;
 	}
 
-	bool Update(IRenderer*, float32)
+	bool Update(float32)
 	{
 		return true;
 	}

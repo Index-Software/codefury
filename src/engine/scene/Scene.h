@@ -121,11 +121,11 @@ public:
 
 	void Update(
 		CRenderQueueManager& renderQueueManager,
-		IRenderer& renderer) WREN_BIND_SINGLETON("update()", s_pScene);
+		IRenderer& renderer);
 
 	void Render(
 		CRenderQueueManager& renderQueueManager,
-		IRenderer& renderer) WREN_BIND_SINGLETON("render()", s_pScene);
+		IRenderer& renderer);
 
 private:
 	uint32 GetMainCameraEntity() const;

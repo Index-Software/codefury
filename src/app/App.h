@@ -39,7 +39,7 @@ public:
 	virtual bool Init(IRenderer* pRenderer,
 		const WindowConfig_t& windowConfig) = 0;
 
-	virtual bool Update(IRenderer* pRenderer, float32 deltaTime) = 0;
+	virtual bool Update(float32 deltaTime) = 0;
 
 	virtual void Shutdown()
 	{

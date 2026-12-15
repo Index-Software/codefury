@@ -59,6 +59,11 @@ CEngine::~CEngine()
 		m_pApp = CF_NULL;
 	}
 
+	if (m_pWrenManager.IsValid())
+	{
+		m_pWrenManager->Shutdown();
+	}
+
 	m_pWrenManager.Destroy();
 	m_pRenderQueue.Destroy();
 	m_pScene.Destroy();
@@ -360,8 +365,11 @@ int CEngine::Run()
 					CTime::GetDeltaTime());
 			}
 			isRunning = isRunning
-				&& m_pApp->Update(m_pRenderer, CTime::GetDeltaTime());
+				&& m_pApp->Update(CTime::GetDeltaTime());
 		}
+
+		m_pScene->Update(*m_pRenderQueue, *m_pRenderer);
+		m_pScene->Render(*m_pRenderQueue, *m_pRenderer);
 
 		{
 			PROFILE_SCOPE("Debug");

@@ -37,6 +37,7 @@ private:
 	CWrenManager(const CWrenManager&);
 	CWrenManager& operator=(const CWrenManager&);
 
+	void CallShutdown();
 	void ReleaseHandles();
 
 	WrenConfiguration m_Config;
@@ -45,6 +46,7 @@ private:
 	WrenHandle* m_pClass;
 	WrenHandle* m_pInstance;
 	WrenHandle* m_pUpdateHandle;
+	WrenHandle* m_pShutdownHandle;
 };
 
 #endif // WREN_MANAGER_H

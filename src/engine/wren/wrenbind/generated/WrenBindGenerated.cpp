@@ -903,18 +903,6 @@ static void WrenBindForward_CScene_getMainCamera_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetMainCameraHandle()));
 }
 
-static void WrenBindForward_CScene_update_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CScene>::s_pInstance->Update(( *CWrenBindSingleton<CRenderQueueManager>::s_pInstance), ( *CWrenBindSingleton<IRenderer>::s_pInstance));
-}
-
-static void WrenBindForward_CScene_render_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CScene>::s_pInstance->Render(( *CWrenBindSingleton<CRenderQueueManager>::s_pInstance), ( *CWrenBindSingleton<IRenderer>::s_pInstance));
-}
-
 static void WrenBindForward_IInput_setMouseCaptured_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2661,8 +2649,6 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "getWindSpeed()", WrenBindForward_CScene_getWindSpeed_0param, true),
 	BIND("CScene", "setMainCamera(_)", WrenBindForward_CScene_setMainCamera_1param, true),
 	BIND("CScene", "getMainCamera()", WrenBindForward_CScene_getMainCamera_0param, true),
-	BIND("CScene", "update()", WrenBindForward_CScene_update_0param, true),
-	BIND("CScene", "render()", WrenBindForward_CScene_render_0param, true),
 	BIND("IInput", "setMouseCaptured(_)", WrenBindForward_IInput_setMouseCaptured_1param, true),
 	BIND("IInput", "getMouseCaptured()", WrenBindForward_IInput_getMouseCaptured_0param, true),
 	BIND("IInput", "getLookX()", WrenBindForward_IInput_getLookX_0param, true),

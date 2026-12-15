@@ -51,7 +51,8 @@ CWrenManager::CWrenManager() :
 	m_pVM(CF_NULL),
 	m_pClass(CF_NULL),
 	m_pInstance(CF_NULL),
-	m_pUpdateHandle(CF_NULL)
+	m_pUpdateHandle(CF_NULL),
+	m_pShutdownHandle(CF_NULL)
 {
 	wrenInitConfiguration(&m_Config);
 
@@ -85,6 +86,11 @@ bool CWrenManager::Init()
 
 void CWrenManager::Shutdown()
 {
+	if (m_pVM && m_pInstance && m_pShutdownHandle)
+	{
+		CallShutdown();
+	}
+
 	ReleaseHandles();
 
 	if (m_pVM)
@@ -155,6 +161,7 @@ bool CWrenManager::LoadScript(const char* pScriptPath)
 	m_pClass = hClass.Detach();
 	m_pInstance = hInstance.Detach();
 	m_pUpdateHandle = wrenMakeCallHandle(pVM, "update(_)");
+	m_pShutdownHandle = wrenMakeCallHandle(pVM, "shutdown()");
 
 	return true;
 }
@@ -175,6 +182,72 @@ bool CWrenManager::Update(float32 deltaTime)
 	}
 
 	return true;
+}
+
+void CWrenManager::CallShutdown()
+{
+	WrenVM* pVM = m_pVM;
+
+	const char* pProbeSource =
+		"class ShutdownProbe {\n"
+		"  static makeFiber(app) {\n"
+		"    return Fiber.new {\n"
+		"      app.shutdown()\n"
+		"      return null\n"
+		"    }\n"
+		"  }\n"
+		"}\n";
+
+	if (wrenInterpret(pVM, "shutdown_probe", pProbeSource)
+		== WREN_RESULT_SUCCESS)
+	{
+		wrenEnsureSlots(pVM, 2);
+		wrenGetVariable(pVM, "shutdown_probe", "ShutdownProbe", 0);
+		CWrenHandle hClass(pVM, wrenGetSlotHandle(pVM, 0));
+		wrenSetSlotHandle(pVM, 1, m_pInstance);
+
+		WrenHandle* pMakeFiber = wrenMakeCallHandle(pVM, "makeFiber(_)");
+		bool madeFiber = (wrenCall(pVM, pMakeFiber) == WREN_RESULT_SUCCESS);
+		wrenReleaseHandle(pVM, pMakeFiber);
+
+		if (madeFiber)
+		{
+			CWrenHandle hFiber(pVM, wrenGetSlotHandle(pVM, 0));
+
+			WrenHandle* pTry = wrenMakeCallHandle(pVM, "try()");
+			wrenEnsureSlots(pVM, 1);
+			wrenSetSlotHandle(pVM, 0, hFiber);
+			WrenInterpretResult result = wrenCall(pVM, pTry);
+			wrenReleaseHandle(pVM, pTry);
+
+			if (result != WREN_RESULT_SUCCESS)
+			{
+				Error("[CWrenManager] Failed to shutdown\n");
+			}
+			else if (wrenGetSlotType(pVM, 0) == WREN_TYPE_STRING)
+			{
+				const char* pMessage = wrenGetSlotString(pVM, 0);
+				if (!strstr(pMessage, "does not implement 'shutdown()'"))
+				{
+					Error("[CWrenManager] Failed to shutdown: %s\n",
+						pMessage);
+				}
+			}
+			else if (wrenGetSlotType(pVM, 0) != WREN_TYPE_NULL)
+			{
+				Error("[CWrenManager] Failed to shutdown\n");
+			}
+
+			return;
+		}
+	}
+
+	wrenEnsureSlots(pVM, 1);
+	wrenSetSlotHandle(pVM, 0, m_pInstance);
+	if (wrenCall(pVM, m_pShutdownHandle) != WREN_RESULT_SUCCESS)
+	{
+		Error("[CWrenManager] Failed to shutdown\n");
+	}
 }
 
 WrenLoadModuleResult CWrenManager::LoadScriptModule(
@@ -208,6 +281,12 @@ WrenLoadModuleResult CWrenManager::LoadScriptModule(
 
 void CWrenManager::ReleaseHandles()
 {
+	if (m_pShutdownHandle)
+	{
+		wrenReleaseHandle(m_pVM, m_pShutdownHandle);
+		m_pShutdownHandle = CF_NULL;
+	}
+
 	if (m_pUpdateHandle)
 	{
 		wrenReleaseHandle(m_pVM, m_pUpdateHandle);

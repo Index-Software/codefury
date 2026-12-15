@@ -89,7 +89,5 @@ class App {
   update(dt) {
     _freeCamera.update(_cameraTransform, dt)
     _camera.setPerspective(45.0, IRenderer.getAspectRatio(), 0.1, 2000.0)
-
-    CScene.render()
   }
 }

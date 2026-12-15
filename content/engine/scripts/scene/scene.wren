@@ -32,8 +32,4 @@ class CScene {
   foreign static setMainCamera(entity)
 
   foreign static getMainCamera()
-
-  foreign static update()
-
-  foreign static render()
 }
