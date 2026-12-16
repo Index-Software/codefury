@@ -66,6 +66,10 @@ static bool IsValidValue(const UIValue_t& value)
 		case UIValueKind_t::Vec2:
 			return IsFinite(value.m_Floats[0]) &&
 				IsFinite(value.m_Floats[1]);
+		case UIValueKind_t::Vec3:
+			return IsFinite(value.m_Floats[0]) &&
+				IsFinite(value.m_Floats[1]) &&
+				IsFinite(value.m_Floats[2]);
 		case UIValueKind_t::Guid:
 			return true;
 		case UIValueKind_t::Count:
@@ -91,6 +95,8 @@ static int32 ValuePayloadSize(UIValueKind_t::Enum kind)
 			return 16;
 		case UIValueKind_t::Vec2:
 			return 8;
+		case UIValueKind_t::Vec3:
+			return 12;
 		case UIValueKind_t::Count:
 			break;
 	}
@@ -274,6 +280,16 @@ static bool ReadPropertyValue(
 			}
 
 			return true;
+		case UIValueKind_t::Vec3:
+			for (int32 i = 0; i < 3; i++)
+			{
+				if (!ReadFloat32(reader, outValue.m_Floats[i]))
+				{
+					return false;
+				}
+			}
+
+			return true;
 		case UIValueKind_t::Vec2:
 			for (int32 i = 0; i < 2; i++)
 			{
@@ -422,6 +438,13 @@ bool CUILayoutSerializer::Serialize(
 				case UIValueKind_t::Color:
 				case UIValueKind_t::Vec4:
 					for (int32 c = 0; c < 4; c++)
+					{
+						writer.WriteFloat32(value.m_Floats[c]);
+					}
+
+					break;
+				case UIValueKind_t::Vec3:
+					for (int32 c = 0; c < 3; c++)
 					{
 						writer.WriteFloat32(value.m_Floats[c]);
 					}

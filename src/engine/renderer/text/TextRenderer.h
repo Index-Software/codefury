@@ -44,7 +44,8 @@ public:
 	void RenderGlyphs(
 		int32 vertexStart,
 		int32 vertexEnd,
-		CFontHandle hFont);
+		CFontHandle hFont,
+		bool isDepthTest);
 
 	int32 GetVertexCount() const
 	{
@@ -58,7 +59,8 @@ public:
 		const CColor& color,
 		const CColor& outlineColor,
 		float32 outlineWidth,
-		float32 softness);
+		float32 softness,
+		float32 z);
 
 	CFontHandle LoadFont(
 		const char* pName,
@@ -112,6 +114,7 @@ private:
 		const Glyph_t* pGlyph,
 		float32 x,
 		float32 y,
+		float32 z,
 		float32 scale,
 		uint32 packedColor,
 		uint32 packedOutlineColor,

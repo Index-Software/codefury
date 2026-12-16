@@ -46,6 +46,7 @@ struct UICommand_t
 	int32 m_TextVertexStart;
 	UICommandType_t::Enum m_Type;
 	bool m_IsClipActive;
+	bool m_IsDepthTest;
 };
 
 class CUIBatch
@@ -69,6 +70,7 @@ public:
 	}
 	void SetClipRect(int32 x0, int32 y0, int32 x1, int32 y1);
 	void ResetClipRect();
+	void SetDepthTest(bool isEnabled);
 
 	uint32 GetViewportWidth() const
 	{
@@ -102,6 +104,7 @@ private:
 	uint32 m_ViewportWidth;
 	uint32 m_ViewportHeight;
 	bool m_IsClipActive;
+	bool m_IsDepthTest;
 };
 
 #endif // UIBATCH_H

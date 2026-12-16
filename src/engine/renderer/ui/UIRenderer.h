@@ -114,6 +114,14 @@ public:
 		const CColor& outlineColor,
 		float32 outlineWidth);
 
+	void SetWorldAnchorDepth(float32 ndcZ);
+	void ClearWorldAnchorDepth();
+	void SetTextScale(float32 scale);
+	float32 GetTextScale() const
+	{
+		return m_TextScale;
+	}
+
 	void BeginFrame(const CMatrix4& projection);
 	void EndFrame();
 private:
@@ -125,6 +133,8 @@ private:
 	float32 m_Scale;
 	float32 m_OffsetX;
 	float32 m_OffsetY;
+	float32 m_WorldAnchorZ;
+	float32 m_TextScale;
 };
 
 #endif // UI_RENDERER_H

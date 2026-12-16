@@ -15,6 +15,7 @@
 #include "renderer/passes/PointLightShadowPass.h"
 #include "renderer/passes/ForwardBasePass.h"
 #include "renderer/passes/ForwardAddPass.h"
+#include "renderer/passes/WorldAnchoredPass.h"
 #include "ecs/components/Camera.h"
 #include "config/ConfigVar.h"
 #include "debug/Profiler.h"
@@ -79,6 +80,8 @@ void CRenderQueueManager::Init(IRenderer& renderer)
 		CreatePass<CForwardBasePass>("forward base pass");
 	m_Passes[RenderPassType_t::ForwardAdd] =
 		CreatePass<CForwardAddPass>("forward add pass");
+	m_Passes[RenderPassType_t::WorldAnchored] =
+		CreatePass<CWorldAnchoredPass>("world anchored pass");
 }
 
 void CRenderQueueManager::Shutdown()
@@ -331,6 +334,12 @@ void CRenderQueueManager::Render(
 	}
 
 	renderer.SetCullMode(CullMode_t::Back);
+	renderer.SetRenderTarget(0);
+	if (m_Passes.Count() > RenderPassType_t::WorldAnchored &&
+		m_Passes[RenderPassType_t::WorldAnchored])
+	{
+		m_Passes[RenderPassType_t::WorldAnchored]->Render(context, this);
+	}
 
 	if (isIntermediate)
 	{

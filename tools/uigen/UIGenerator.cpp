@@ -125,6 +125,8 @@ static inline const char* UIValueKindName(UIValueKind_t::Enum kind)
 			return "color";
 		case UIValueKind_t::Vec2:
 			return "vec2";
+		case UIValueKind_t::Vec3:
+			return "vec3";
 		case UIValueKind_t::Vec4:
 			return "vec4";
 		case UIValueKind_t::Guid:
@@ -211,7 +213,10 @@ static const UIPropertySpec_t s_UICommonPropertySpecs[] =
 	UIPropertySpec_t(
 		"layoutAlign",
 		UIValueKind_t::Int32,
-		UIEnumGroup_t::Align)
+		UIEnumGroup_t::Align),
+	UIPropertySpec_t("worldAnchorEntity", UIValueKind_t::String),
+	UIPropertySpec_t("worldAnchorOffset", UIValueKind_t::Vec3),
+	UIPropertySpec_t("worldHeight", UIValueKind_t::Float)
 };
 static const int32 s_UICommonPropertySpecCount =
 	int32(sizeof(s_UICommonPropertySpecs) /
@@ -790,6 +795,16 @@ static bool ConvertProperty(
 			return ConvertNumberArray(
 				pValue,
 				4,
+				value.m_Floats,
+				widgetName,
+				propertyName,
+				outError);
+		case UIValueKind_t::Vec3:
+			value.m_Kind = UIValueKind_t::Vec3;
+
+			return ConvertNumberArray(
+				pValue,
+				3,
 				value.m_Floats,
 				widgetName,
 				propertyName,

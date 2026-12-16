@@ -96,6 +96,7 @@ set(ENGINE_SRCS
 	src/engine/renderer/passes/PointLightShadowPass.cpp
 	src/engine/renderer/passes/ForwardBasePass.cpp
 	src/engine/renderer/passes/ForwardAddPass.cpp
+	src/engine/renderer/passes/WorldAnchoredPass.cpp
 	src/engine/renderer/passes/FXAAPass.cpp
 	src/engine/renderer/passes/SMAAPass.cpp
 	src/engine/renderer/ui/UIRenderer.cpp

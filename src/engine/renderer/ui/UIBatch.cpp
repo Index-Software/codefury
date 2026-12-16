@@ -26,7 +26,8 @@ CUIBatch::CUIBatch() :
 	m_hUnlitUniformBuffer(0),
 	m_ViewportWidth(1280),
 	m_ViewportHeight(720),
-	m_IsClipActive(false)
+	m_IsClipActive(false),
+	m_IsDepthTest(false)
 {
 	m_UnlitLayout.AddAttribute(
 		"position",
@@ -119,6 +120,7 @@ void CUIBatch::BeginFrame(const CMatrix4& projection)
 	m_Commands.RemoveAll();
 	m_DrawColor = CColor::White;
 	m_IsClipActive = false;
+	m_IsDepthTest = false;
 	m_pCurrentMaterial = m_pDefaultMaterial;
 
 	Viewport_t viewport = m_pRenderer->GetViewport();
@@ -178,6 +180,11 @@ void CUIBatch::ResetClipRect()
 	m_IsClipActive = false;
 }
 
+void CUIBatch::SetDepthTest(bool isEnabled)
+{
+	m_IsDepthTest = isEnabled;
+}
+
 void CUIBatch::AddShape(const UnlitVertex_t* pVertices)
 {
 	AddCommand(UICommandType_t::Shapes);
@@ -210,6 +217,7 @@ void CUIBatch::Flush()
 			m_Commands[runEnd].m_Type == command.m_Type &&
 			m_Commands[runEnd].m_pMaterial == command.m_pMaterial &&
 			m_Commands[runEnd].m_IsClipActive == command.m_IsClipActive &&
+			m_Commands[runEnd].m_IsDepthTest == command.m_IsDepthTest &&
 			m_Commands[runEnd].m_hFont == command.m_hFont &&
 			(!command.m_IsClipActive ||
 				(m_Commands[runEnd].m_ClipRect.m_X == command.m_ClipRect.m_X &&
@@ -226,6 +234,10 @@ void CUIBatch::Flush()
 		m_pRenderer->SetScissor(command.m_IsClipActive
 			? command.m_ClipRect
 			: Rect_t(0, 0, m_ViewportWidth, m_ViewportHeight));
+		DepthStencilState_t depthState;
+		depthState.m_IsDepthTest = command.m_IsDepthTest;
+		depthState.m_IsDepthWrite = false;
+		m_pRenderer->SetDepthStencilState(depthState);
 
 		if (command.m_Type == UICommandType_t::Shapes)
 		{
@@ -244,7 +256,8 @@ void CUIBatch::Flush()
 			m_pTextRenderer->RenderGlyphs(
 				command.m_TextVertexStart,
 				endTextVertex,
-				command.m_hFont);
+				command.m_hFont,
+				command.m_IsDepthTest);
 		}
 
 		i = runEnd;
@@ -263,6 +276,7 @@ void CUIBatch::AddCommand(UICommandType_t::Enum type)
 		? m_pTextRenderer->GetCurrentFont() : s_InvalidFontHandle;
 	command.m_ClipRect = m_ClipRect;
 	command.m_IsClipActive = m_IsClipActive;
+	command.m_IsDepthTest = m_IsDepthTest;
 	command.m_VertexStart = m_UnlitVertices.Count();
 	command.m_TextVertexStart = m_pTextRenderer
 		? m_pTextRenderer->GetVertexCount() : 0;

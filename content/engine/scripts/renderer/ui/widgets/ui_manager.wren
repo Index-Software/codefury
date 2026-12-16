@@ -1,8 +1,8 @@
 class CUIManager {
-  foreign static pushLayout(root)
-  foreign static pushModalLayout(root)
-  foreign static popLayout()
-  foreign static clearLayouts()
+  foreign static showLayout(root)
+  foreign static showModalLayout(root)
+  foreign static hideLayout(root)
+  foreign static hideAllLayouts()
   foreign static getTopLayout()
   foreign static getFocused()
   foreign static setFocus(widget)

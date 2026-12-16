@@ -138,6 +138,9 @@ public:
 		return m_hMainCamera;
 	}
 
+	uint32 GetMainCameraEntity() const;
+	CCamera* GetMainCamera() const;
+
 	void Update(
 		CRenderQueueManager& renderQueueManager,
 		IRenderer& renderer);
@@ -147,9 +150,6 @@ public:
 		IRenderer& renderer);
 
 private:
-	uint32 GetMainCameraEntity() const;
-	CCamera* GetMainCamera() const;
-
 	CUtlVector<uint32> m_Entities;
 	CEntityRegistry* m_pRegistry;
 	CRef<CSkybox> m_pSkybox;

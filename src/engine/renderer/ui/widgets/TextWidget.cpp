@@ -343,7 +343,7 @@ void CTextWidget::Draw(CUIRenderer& ui) const
 		{
 			ui.DrawTextOutline(
 				m_Text.c_str(),
-				x,
+				x - align * ui.MeasureTextWidth(m_Text.c_str()),
 				baselineY,
 				m_OutlineColor,
 				m_OutlineWidth);

@@ -10,7 +10,11 @@
 #include "config/ConfigVar.h"
 #include "Maths.h"
 #include "Matrix4.h"
+#include "ecs/EntityRegistry.h"
+#include "ecs/components/Camera.h"
+#include "ecs/components/Transform.h"
 #include "input/Input.h"
+#include "scene/Scene.h"
 #include "renderer/ui/widgets/ButtonWidget.h"
 #include "renderer/ui/UIRenderer.h"
 #include "renderer/ui/UILayoutSerializer.h"
@@ -125,7 +129,7 @@ bool CUIManager::Init(CUIRenderer& renderer)
 
 void CUIManager::Shutdown()
 {
-	ClearLayouts();
+	HideAllLayouts();
 	m_pRenderer = nullptr;
 }
 
@@ -210,7 +214,8 @@ void CUIManager::Update(IInput& input)
 	}
 
 	if (m_pCaptureWidget.IsValid() &&
-		!ContainsWidget(pRoot, m_pCaptureWidget.Get()))
+		(!ContainsWidget(pRoot, m_pCaptureWidget.Get()) ||
+			IsWorldAnchoredRoot(m_pCaptureWidget.Get())))
 	{
 		ClearPointerCapture();
 	}
@@ -381,7 +386,72 @@ void CUIManager::Draw()
 	clipRect.m_Height = 0.0f;
 	for (int32 i = 0; i < m_LayoutCount; i++)
 	{
-		DrawWidget(m_Layouts[i].m_pRoot.Get(), clipRect, false, 0);
+		CWidget* pRoot = m_Layouts[i].m_pRoot.Get();
+		if (pRoot && pRoot->IsWorldAnchored())
+		{
+			continue;
+		}
+
+		DrawWidget(pRoot, clipRect, false, 0);
+	}
+
+	m_pRenderer->ResetClipRect();
+	EndUIFrame(*m_pRenderer);
+}
+
+void CUIManager::DrawWorldAnchored()
+{
+	if (!m_pRenderer || m_LayoutCount == 0)
+	{
+		return;
+	}
+
+	bool hasAnchored = false;
+	for (int32 i = 0; i < m_LayoutCount; i++)
+	{
+		CWidget* pRoot = m_Layouts[i].m_pRoot.Get();
+		if (pRoot && pRoot->IsWorldAnchored())
+		{
+			hasAnchored = true;
+
+			break;
+		}
+	}
+
+	if (!hasAnchored)
+	{
+		return;
+	}
+
+	BeginUIFrame(*m_pRenderer);
+	EnsureLayout(*m_pRenderer);
+	WidgetRect_t clipRect;
+	clipRect.m_X = 0.0f;
+	clipRect.m_Y = 0.0f;
+	clipRect.m_Width = 0.0f;
+	clipRect.m_Height = 0.0f;
+	for (int32 i = 0; i < m_LayoutCount; i++)
+	{
+		CWidget* pRoot = m_Layouts[i].m_pRoot.Get();
+		if (!pRoot || !pRoot->IsWorldAnchored() ||
+			!m_Layouts[i].m_IsWorldAnchorVisible)
+		{
+			continue;
+		}
+
+		float32 textScale = 1.0f;
+		if (pRoot->GetWorldHeight() > 0.0f &&
+			m_Layouts[i].m_PreferredHeight > 0.0f)
+		{
+			textScale = m_Layouts[i].m_AnchoredHeight /
+				m_Layouts[i].m_PreferredHeight;
+		}
+
+		m_pRenderer->SetWorldAnchorDepth(m_Layouts[i].m_WorldAnchorNdcZ);
+		m_pRenderer->SetTextScale(textScale);
+		DrawWidget(pRoot, clipRect, false, 0);
+		m_pRenderer->SetTextScale(1.0f);
+		m_pRenderer->ClearWorldAnchorDepth();
 	}
 
 	m_pRenderer->ResetClipRect();
@@ -445,25 +515,35 @@ void CUIManager::EndUIFrame(CUIRenderer& renderer)
 	renderer.EndFrame();
 }
 
-void CUIManager::PushLayout(CWidget* pRoot)
+void CUIManager::ShowLayout(CWidget* pRoot)
 {
 	if (!pRoot)
 	{
-		Error("[CUIManager::PushLayout] Null layout root\n");
-
-		return;
-	}
-
-	if (m_LayoutCount >= s_MaxLayouts)
-	{
-		Error("[CUIManager::PushLayout] Layout stack is full\n");
+		Error("[CUIManager::ShowLayout] Null layout root\n");
 
 		return;
 	}
 
 	if (pRoot->GetParent().IsValid())
 	{
-		Error("[CUIManager::PushLayout] Layout root already has a parent\n");
+		Error("[CUIManager::ShowLayout] Layout root already has a parent\n");
+
+		return;
+	}
+
+	for (int32 i = 0; i < m_LayoutCount; i++)
+	{
+		if (m_Layouts[i].m_pRoot.Get() == pRoot)
+		{
+			HideLayout(pRoot);
+
+			break;
+		}
+	}
+
+	if (m_LayoutCount >= s_MaxLayouts)
+	{
+		Error("[CUIManager::ShowLayout] Layout stack is full\n");
 
 		return;
 	}
@@ -485,20 +565,35 @@ void CUIManager::PushLayout(CWidget* pRoot)
 	}
 }
 
-void CUIManager::PushModalLayout(CWidget* pRoot)
+void CUIManager::ShowModalLayout(CWidget* pRoot)
 {
-	int32 countBefore = m_LayoutCount;
-	PushLayout(pRoot);
-	if (m_LayoutCount > countBefore)
+	ShowLayout(pRoot);
+
+	LayoutEntry_t* pTop = GetTopLayoutSlot();
+	if (pRoot && !pRoot->GetParent().IsValid() && pTop &&
+		pTop->m_pRoot.Get() == pRoot)
 	{
-		m_Layouts[m_LayoutCount - 1].m_IsModal = true;
+		pTop->m_IsModal = true;
 	}
 }
 
-void CUIManager::PopLayout()
+void CUIManager::HideLayout(CWidget* pRoot)
 {
-	if (m_LayoutCount == 0)
+	int32 index = -1;
+	for (int32 i = 0; i < m_LayoutCount; i++)
 	{
+		if (m_Layouts[i].m_pRoot.Get() == pRoot)
+		{
+			index = i;
+
+			break;
+		}
+	}
+
+	if (index < 0)
+	{
+		Error("[CUIManager::HideLayout] Layout root is not shown\n");
+
 		return;
 	}
 
@@ -510,10 +605,14 @@ void CUIManager::PopLayout()
 		m_pKeyboardPressedButton.Reset();
 	}
 
-	LayoutEntry_t* pPopped = &m_Layouts[m_LayoutCount - 1];
-	if (pPopped->m_pFocusedWidget.IsValid())
+	if (m_Layouts[index].m_pFocusedWidget.IsValid())
 	{
-		pPopped->m_pFocusedWidget.Get()->SetFocusedState(false);
+		m_Layouts[index].m_pFocusedWidget.Get()->SetFocusedState(false);
+	}
+
+	for (int32 i = index; i < m_LayoutCount - 1; i++)
+	{
+		m_Layouts[i] = m_Layouts[i + 1];
 	}
 
 	m_LayoutCount--;
@@ -521,7 +620,7 @@ void CUIManager::PopLayout()
 	m_CandidatesDirty = true;
 }
 
-void CUIManager::ClearLayouts()
+void CUIManager::HideAllLayouts()
 {
 	ClearHover();
 	ClearPointerCapture();
@@ -576,6 +675,13 @@ void CUIManager::SetFocus(CWidget* pWidget)
 	if (pWidget && !ContainsWidget(pTop->m_pRoot.Get(), pWidget))
 	{
 		Error("[CUIManager::SetFocus] Widget is not in the top layout\n");
+
+		return;
+	}
+
+	if (pWidget && IsWorldAnchoredRoot(pWidget))
+	{
+		Error("[CUIManager::SetFocus] Widget is in a world-anchored layout\n");
 
 		return;
 	}
@@ -970,7 +1076,12 @@ void CUIManager::EnsureLayout(CUIRenderer& renderer)
 	for (int32 i = 0; i < m_LayoutCount; i++)
 	{
 		CWidget* pRoot = m_Layouts[i].m_pRoot.Get();
-		if (pRoot && (spaceChanged || pRoot->IsLayoutDirty()))
+		if (pRoot && pRoot->IsWorldAnchored())
+		{
+			UpdateAnchoredLayout(
+				renderer, m_Layouts[i], pRoot, spaceChanged);
+		}
+		else if (pRoot && (spaceChanged || pRoot->IsLayoutDirty()))
 		{
 			LayoutTree(renderer, pRoot);
 			if (i == m_LayoutCount - 1)
@@ -1292,6 +1403,245 @@ void CUIManager::ClearLayoutDirty(CWidget* pWidget)
 	}
 }
 
+bool CUIManager::UpdateAnchoredLayout(
+	CUIRenderer& ui,
+	LayoutEntry_t& entry,
+	CWidget* pRoot,
+	bool spaceChanged)
+{
+	float32 uiX = 0.0f;
+	float32 uiY = 0.0f;
+	float32 ndcZ = 0.0f;
+	float32 viewDepth = 0.0f;
+	float32 fovY = 0.0f;
+	bool isVisible = ProjectWorldAnchor(
+		pRoot, uiX, uiY, ndcZ, viewDepth, fovY);
+	entry.m_IsWorldAnchorVisible = isVisible;
+	entry.m_WorldAnchorNdcZ = ndcZ;
+	if (!isVisible)
+	{
+		pRoot->m_RectX = 0.0f;
+		pRoot->m_RectY = 0.0f;
+		pRoot->m_RectWidth = 0.0f;
+		pRoot->m_RectHeight = 0.0f;
+
+		return false;
+	}
+
+	bool isDirty = spaceChanged || !entry.m_HasAnchoredLayout ||
+		pRoot->IsLayoutDirty();
+	if (isDirty)
+	{
+		pRoot->GetDesiredSize(
+			ui, entry.m_PreferredWidth, entry.m_PreferredHeight);
+	}
+
+	float32 width = entry.m_PreferredWidth;
+	float32 height = entry.m_PreferredHeight;
+	if (pRoot->GetWorldHeight() > 0.0f &&
+		entry.m_PreferredHeight > 0.0f &&
+		viewDepth > 0.0f &&
+		fovY > 0.0f && fovY < 180.0f)
+	{
+		float32 tanHalfFov = CMaths::Tan(fovY * 0.5f * CMaths::Deg2Rad);
+		if (tanHalfFov > 0.0f)
+		{
+			float32 scale = m_Scale > 0.0f ? m_Scale : 1.0f;
+			float32 pxPerMeter = float32(GetViewportHeight()) * 0.5f /
+				(tanHalfFov * viewDepth);
+			height = pRoot->GetWorldHeight() * pxPerMeter / scale;
+			width = height *
+				(entry.m_PreferredWidth / entry.m_PreferredHeight);
+		}
+	}
+
+	float32 rootX = uiX - pRoot->m_PivotX * width;
+	float32 rootY = uiY - pRoot->m_PivotY * height;
+	bool sizeChanged = !entry.m_HasAnchoredLayout ||
+		CMaths::Abs(width - entry.m_AnchoredWidth) > 0.5f ||
+		CMaths::Abs(height - entry.m_AnchoredHeight) > 0.5f;
+	if (isDirty || sizeChanged)
+	{
+		pRoot->m_RectX = rootX;
+		pRoot->m_RectY = rootY;
+		pRoot->m_RectWidth = width;
+		pRoot->m_RectHeight = height;
+		ClearLayoutDirty(pRoot);
+		WidgetRect_t rootRect;
+		rootRect.m_X = rootX;
+		rootRect.m_Y = rootY;
+		rootRect.m_Width = width;
+		rootRect.m_Height = height;
+		int32 count = 1;
+		if (!LayoutChildren(ui, pRoot, rootRect, count))
+		{
+			ClearLayoutDirty(pRoot);
+		}
+
+		entry.m_AnchoredX = rootX;
+		entry.m_AnchoredY = rootY;
+		entry.m_AnchoredWidth = width;
+		entry.m_AnchoredHeight = height;
+		entry.m_HasAnchoredLayout = true;
+
+		return true;
+	}
+
+	ShiftWidgetRect(
+		pRoot, rootX - entry.m_AnchoredX, rootY - entry.m_AnchoredY);
+	entry.m_AnchoredX = rootX;
+	entry.m_AnchoredY = rootY;
+
+	return true;
+}
+
+bool CUIManager::ProjectWorldAnchor(
+	CWidget* pRoot,
+	float32& outUiX,
+	float32& outUiY,
+	float32& outNdcZ,
+	float32& outViewDepth,
+	float32& outFovY)
+{
+	outUiX = 0.0f;
+	outUiY = 0.0f;
+	outNdcZ = 0.0f;
+	outViewDepth = 0.0f;
+	outFovY = 0.0f;
+	CEntityRegistry* pRegistry =
+		CWrenBindSingleton<CEntityRegistry>::s_pInstance;
+	CScene* pScene = CWrenBindSingleton<CScene>::s_pInstance;
+	if (!pRegistry || !pScene || !m_pRenderer)
+	{
+		return false;
+	}
+
+	if (pRoot->m_WorldAnchorEntityID == 0)
+	{
+		if (pRoot->m_WorldAnchorName.IsEmpty())
+		{
+			return false;
+		}
+
+		CEntity entity = pRegistry->FindEntityByName(
+			pRoot->m_WorldAnchorName.c_str());
+		if (!entity.IsValid())
+		{
+			return false;
+		}
+
+		pRoot->m_WorldAnchorEntityID = entity.GetID();
+		pRoot->m_pWorldAnchorRegistry = entity.GetRegistry();
+	}
+
+	CCamera* pCamera = pScene->GetMainCamera();
+	if (!pCamera)
+	{
+		return false;
+	}
+
+	uint32 hCameraEntity = pScene->GetMainCameraEntity();
+	CTransform* pCameraTransform = hCameraEntity != 0
+		? pRegistry->GetTransformComponent(hCameraEntity)
+		: nullptr;
+	if (pCameraTransform)
+	{
+		pRegistry->UpdateWorldMatrix(hCameraEntity);
+		pCamera->SetWorldState(
+			pCameraTransform->GetWorldBasis(),
+			pCameraTransform->GetWorldPosition());
+	}
+
+	Viewport_t viewport = m_pRenderer->GetRendererViewport();
+	if (viewport.m_Width > 0.0f && viewport.m_Height > 0.0f)
+	{
+		pCamera->SetAspect(viewport.m_Width / viewport.m_Height);
+	}
+
+	CTransform* pTransform =
+		pRegistry->GetTransformComponent(pRoot->m_WorldAnchorEntityID);
+	if (!pTransform)
+	{
+		return false;
+	}
+
+	pRegistry->UpdateWorldMatrix(pRoot->m_WorldAnchorEntityID);
+	CVector3d worldPosition = pTransform->GetWorldPosition();
+	CMatrix4 worldBasis = pTransform->GetWorldBasis();
+	CVector4 rotatedOffset = worldBasis * CVector4(
+		pRoot->m_WorldAnchorOffset.m_X,
+		pRoot->m_WorldAnchorOffset.m_Y,
+		pRoot->m_WorldAnchorOffset.m_Z,
+		0.0f);
+	worldPosition.m_X += rotatedOffset.m_X;
+	worldPosition.m_Y += rotatedOffset.m_Y;
+	worldPosition.m_Z += rotatedOffset.m_Z;
+	CVector3d cameraPosition = pCamera->GetWorldPosition();
+	CVector3 relativePosition = CVector3(
+		float32(worldPosition.m_X - cameraPosition.m_X),
+		float32(worldPosition.m_Y - cameraPosition.m_Y),
+		float32(worldPosition.m_Z - cameraPosition.m_Z));
+	CVector4 clip = pCamera->GetViewProjectionMatrix() * CVector4(
+		relativePosition.m_X,
+		relativePosition.m_Y,
+		relativePosition.m_Z,
+		1.0f);
+	if (clip.m_W <= 0.0f)
+	{
+		return false;
+	}
+
+	float32 ndcX = clip.m_X / clip.m_W;
+	float32 ndcY = clip.m_Y / clip.m_W;
+	outNdcZ = clip.m_Z / clip.m_W;
+	if (outNdcZ < -1.0f || outNdcZ > 1.0f)
+	{
+		return false;
+	}
+
+	float32 scale = m_Scale > 0.0f ? m_Scale : 1.0f;
+	outUiX = ((ndcX * 0.5f + 0.5f) * viewport.m_Width - m_OffsetX) / scale;
+	outUiY = ((ndcY * 0.5f + 0.5f) * viewport.m_Height - m_OffsetY) / scale;
+	outViewDepth = clip.m_W;
+	outFovY = pCamera->GetFOV();
+
+	return true;
+}
+
+void CUIManager::ShiftWidgetRect(
+	CWidget* pWidget,
+	float32 deltaX,
+	float32 deltaY)
+{
+	if (!pWidget)
+	{
+		return;
+	}
+
+	pWidget->m_RectX += deltaX;
+	pWidget->m_RectY += deltaY;
+	for (int32 i = 0; i < pWidget->m_Children.Count(); i++)
+	{
+		ShiftWidgetRect(pWidget->m_Children.Get(i), deltaX, deltaY);
+	}
+}
+
+bool CUIManager::IsWorldAnchoredRoot(CWidget* pWidget)
+{
+	if (!pWidget)
+	{
+		return false;
+	}
+
+	CWidget* pRoot = pWidget;
+	while (pRoot->m_pParent)
+	{
+		pRoot = pRoot->m_pParent;
+	}
+
+	return pRoot->IsWorldAnchored();
+}
+
 void CUIManager::DrawWidget(
 	CWidget* pWidget,
 	const WidgetRect_t& clipRect,
@@ -1358,7 +1708,7 @@ bool CUIManager::IsChainVisibleAndEnabled(CWidget* pWidget)
 		}
 	}
 
-	return pWidget != nullptr;
+	return pWidget != nullptr && !IsWorldAnchoredRoot(pWidget);
 }
 
 bool CUIManager::IsFocusEligible(CWidget* pWidget)
@@ -1372,6 +1722,11 @@ void CUIManager::CollectFocusCandidates(
 	CUtlVector<CWidget*>& candidates)
 {
 	if (!pWidget || !pWidget->GetVisible() || !pWidget->GetEnabled())
+	{
+		return;
+	}
+
+	if (!pWidget->m_pParent && pWidget->IsWorldAnchored())
 	{
 		return;
 	}
@@ -1456,6 +1811,11 @@ CWidget* CUIManager::HitTestWidget(
 {
 	if (!pWidget || !pWidget->GetVisible() || !pWidget->GetEnabled() ||
 		pWidget->IsIgnorePointer())
+	{
+		return nullptr;
+	}
+
+	if (!pWidget->m_pParent && pWidget->IsWorldAnchored())
 	{
 		return nullptr;
 	}

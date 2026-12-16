@@ -1590,6 +1590,226 @@ static void WrenBindForward_CImageWidget_isHovered_0param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->IsHovered());
 }
 
+static void WrenBindForward_CWidget_setWorldAnchor_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchor(CWrenBindArg<CEntity>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
+}
+
+static void WrenBindForward_CFrameWidget_setWorldAnchor_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchor(CWrenBindArg<CEntity>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
+}
+
+static void WrenBindForward_CTextWidget_setWorldAnchor_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchor(CWrenBindArg<CEntity>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
+}
+
+static void WrenBindForward_CButtonWidget_setWorldAnchor_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchor(CWrenBindArg<CEntity>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
+}
+
+static void WrenBindForward_CImageWidget_setWorldAnchor_2param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchor(CWrenBindArg<CEntity>::Get(pVM, 1), CWrenBindArg<CVector3>::Get(pVM, 2));
+}
+
+static void WrenBindForward_CWidget_setWorldAnchorOffset_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchorOffset(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_CFrameWidget_setWorldAnchorOffset_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchorOffset(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_CTextWidget_setWorldAnchorOffset_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchorOffset(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_CButtonWidget_setWorldAnchorOffset_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchorOffset(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_CImageWidget_setWorldAnchorOffset_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldAnchorOffset(CWrenBindArg<CVector3>::Get(pVM, 1));
+}
+
+static void WrenBindForward_CWidget_clearWorldAnchor_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->ClearWorldAnchor();
+}
+
+static void WrenBindForward_CFrameWidget_clearWorldAnchor_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->ClearWorldAnchor();
+}
+
+static void WrenBindForward_CTextWidget_clearWorldAnchor_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->ClearWorldAnchor();
+}
+
+static void WrenBindForward_CButtonWidget_clearWorldAnchor_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->ClearWorldAnchor();
+}
+
+static void WrenBindForward_CImageWidget_clearWorldAnchor_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->ClearWorldAnchor();
+}
+
+static void WrenBindForward_CWidget_isWorldAnchored_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->IsWorldAnchored());
+}
+
+static void WrenBindForward_CFrameWidget_isWorldAnchored_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->IsWorldAnchored());
+}
+
+static void WrenBindForward_CTextWidget_isWorldAnchored_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->IsWorldAnchored());
+}
+
+static void WrenBindForward_CButtonWidget_isWorldAnchored_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->IsWorldAnchored());
+}
+
+static void WrenBindForward_CImageWidget_isWorldAnchored_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->IsWorldAnchored());
+}
+
+static void WrenBindForward_CWidget_getWorldAnchorEntity_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorEntity());
+}
+
+static void WrenBindForward_CFrameWidget_getWorldAnchorEntity_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorEntity());
+}
+
+static void WrenBindForward_CTextWidget_getWorldAnchorEntity_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorEntity());
+}
+
+static void WrenBindForward_CButtonWidget_getWorldAnchorEntity_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorEntity());
+}
+
+static void WrenBindForward_CImageWidget_getWorldAnchorEntity_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CEntity>::Set(pVM, static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorEntity());
+}
+
+static void WrenBindForward_CWidget_getWorldAnchorOffset_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorOffset());
+}
+
+static void WrenBindForward_CFrameWidget_getWorldAnchorOffset_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorOffset());
+}
+
+static void WrenBindForward_CTextWidget_getWorldAnchorOffset_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorOffset());
+}
+
+static void WrenBindForward_CButtonWidget_getWorldAnchorOffset_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorOffset());
+}
+
+static void WrenBindForward_CImageWidget_getWorldAnchorOffset_0param(WrenVM* pVM)
+{
+	CWrenBindArg<CVector3>::Set(pVM, static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldAnchorOffset());
+}
+
+static void WrenBindForward_CWidget_setWorldHeight_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldHeight(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CFrameWidget_setWorldHeight_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldHeight(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CTextWidget_setWorldHeight_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldHeight(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CButtonWidget_setWorldHeight_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldHeight(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CImageWidget_setWorldHeight_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetWorldHeight(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CWidget_getWorldHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldHeight()));
+}
+
+static void WrenBindForward_CFrameWidget_getWorldHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CFrameWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldHeight()));
+}
+
+static void WrenBindForward_CTextWidget_getWorldHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldHeight()));
+}
+
+static void WrenBindForward_CButtonWidget_getWorldHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldHeight()));
+}
+
+static void WrenBindForward_CImageWidget_getWorldHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetWorldHeight()));
+}
+
 static void WrenBindForward_CFrameWidget_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2025,28 +2245,28 @@ static void WrenBindForward_CImageWidget_getTintColor_0param(WrenVM* pVM)
 	CWrenBindArg<CColor>::Set(pVM, static_cast<CImageWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetTintColor());
 }
 
-static void WrenBindForward_CUIManager_pushLayout_1param(WrenVM* pVM)
+static void WrenBindForward_CUIManager_showLayout_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	CWrenBindSingleton<CUIManager>::s_pInstance->PushLayout(static_cast<CWidget*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+	CWrenBindSingleton<CUIManager>::s_pInstance->ShowLayout(static_cast<CWidget*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
 }
 
-static void WrenBindForward_CUIManager_pushModalLayout_1param(WrenVM* pVM)
+static void WrenBindForward_CUIManager_showModalLayout_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	CWrenBindSingleton<CUIManager>::s_pInstance->PushModalLayout(static_cast<CWidget*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
+	CWrenBindSingleton<CUIManager>::s_pInstance->ShowModalLayout(static_cast<CWidget*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
 }
 
-static void WrenBindForward_CUIManager_popLayout_0param(WrenVM* pVM)
+static void WrenBindForward_CUIManager_hideLayout_1param(WrenVM* pVM)
 {
 	(void)pVM;
-	CWrenBindSingleton<CUIManager>::s_pInstance->PopLayout();
+	CWrenBindSingleton<CUIManager>::s_pInstance->HideLayout(static_cast<CWidget*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
 }
 
-static void WrenBindForward_CUIManager_clearLayouts_0param(WrenVM* pVM)
+static void WrenBindForward_CUIManager_hideAllLayouts_0param(WrenVM* pVM)
 {
 	(void)pVM;
-	CWrenBindSingleton<CUIManager>::s_pInstance->ClearLayouts();
+	CWrenBindSingleton<CUIManager>::s_pInstance->HideAllLayouts();
 }
 
 static void WrenBindForward_CUIManager_getTopLayout_0param(WrenVM* pVM)
@@ -4710,6 +4930,46 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTextWidget", "isHovered()", WrenBindForward_CTextWidget_isHovered_0param, false),
 	BIND("CButtonWidget", "isHovered()", WrenBindForward_CButtonWidget_isHovered_0param, false),
 	BIND("CImageWidget", "isHovered()", WrenBindForward_CImageWidget_isHovered_0param, false),
+	BIND("CWidget", "setWorldAnchor(_,_)", WrenBindForward_CWidget_setWorldAnchor_2param, false),
+	BIND("CFrameWidget", "setWorldAnchor(_,_)", WrenBindForward_CFrameWidget_setWorldAnchor_2param, false),
+	BIND("CTextWidget", "setWorldAnchor(_,_)", WrenBindForward_CTextWidget_setWorldAnchor_2param, false),
+	BIND("CButtonWidget", "setWorldAnchor(_,_)", WrenBindForward_CButtonWidget_setWorldAnchor_2param, false),
+	BIND("CImageWidget", "setWorldAnchor(_,_)", WrenBindForward_CImageWidget_setWorldAnchor_2param, false),
+	BIND("CWidget", "setWorldAnchorOffset(_)", WrenBindForward_CWidget_setWorldAnchorOffset_1param, false),
+	BIND("CFrameWidget", "setWorldAnchorOffset(_)", WrenBindForward_CFrameWidget_setWorldAnchorOffset_1param, false),
+	BIND("CTextWidget", "setWorldAnchorOffset(_)", WrenBindForward_CTextWidget_setWorldAnchorOffset_1param, false),
+	BIND("CButtonWidget", "setWorldAnchorOffset(_)", WrenBindForward_CButtonWidget_setWorldAnchorOffset_1param, false),
+	BIND("CImageWidget", "setWorldAnchorOffset(_)", WrenBindForward_CImageWidget_setWorldAnchorOffset_1param, false),
+	BIND("CWidget", "clearWorldAnchor()", WrenBindForward_CWidget_clearWorldAnchor_0param, false),
+	BIND("CFrameWidget", "clearWorldAnchor()", WrenBindForward_CFrameWidget_clearWorldAnchor_0param, false),
+	BIND("CTextWidget", "clearWorldAnchor()", WrenBindForward_CTextWidget_clearWorldAnchor_0param, false),
+	BIND("CButtonWidget", "clearWorldAnchor()", WrenBindForward_CButtonWidget_clearWorldAnchor_0param, false),
+	BIND("CImageWidget", "clearWorldAnchor()", WrenBindForward_CImageWidget_clearWorldAnchor_0param, false),
+	BIND("CWidget", "isWorldAnchored()", WrenBindForward_CWidget_isWorldAnchored_0param, false),
+	BIND("CFrameWidget", "isWorldAnchored()", WrenBindForward_CFrameWidget_isWorldAnchored_0param, false),
+	BIND("CTextWidget", "isWorldAnchored()", WrenBindForward_CTextWidget_isWorldAnchored_0param, false),
+	BIND("CButtonWidget", "isWorldAnchored()", WrenBindForward_CButtonWidget_isWorldAnchored_0param, false),
+	BIND("CImageWidget", "isWorldAnchored()", WrenBindForward_CImageWidget_isWorldAnchored_0param, false),
+	BIND("CWidget", "getWorldAnchorEntity()", WrenBindForward_CWidget_getWorldAnchorEntity_0param, false),
+	BIND("CFrameWidget", "getWorldAnchorEntity()", WrenBindForward_CFrameWidget_getWorldAnchorEntity_0param, false),
+	BIND("CTextWidget", "getWorldAnchorEntity()", WrenBindForward_CTextWidget_getWorldAnchorEntity_0param, false),
+	BIND("CButtonWidget", "getWorldAnchorEntity()", WrenBindForward_CButtonWidget_getWorldAnchorEntity_0param, false),
+	BIND("CImageWidget", "getWorldAnchorEntity()", WrenBindForward_CImageWidget_getWorldAnchorEntity_0param, false),
+	BIND("CWidget", "getWorldAnchorOffset()", WrenBindForward_CWidget_getWorldAnchorOffset_0param, false),
+	BIND("CFrameWidget", "getWorldAnchorOffset()", WrenBindForward_CFrameWidget_getWorldAnchorOffset_0param, false),
+	BIND("CTextWidget", "getWorldAnchorOffset()", WrenBindForward_CTextWidget_getWorldAnchorOffset_0param, false),
+	BIND("CButtonWidget", "getWorldAnchorOffset()", WrenBindForward_CButtonWidget_getWorldAnchorOffset_0param, false),
+	BIND("CImageWidget", "getWorldAnchorOffset()", WrenBindForward_CImageWidget_getWorldAnchorOffset_0param, false),
+	BIND("CWidget", "setWorldHeight(_)", WrenBindForward_CWidget_setWorldHeight_1param, false),
+	BIND("CFrameWidget", "setWorldHeight(_)", WrenBindForward_CFrameWidget_setWorldHeight_1param, false),
+	BIND("CTextWidget", "setWorldHeight(_)", WrenBindForward_CTextWidget_setWorldHeight_1param, false),
+	BIND("CButtonWidget", "setWorldHeight(_)", WrenBindForward_CButtonWidget_setWorldHeight_1param, false),
+	BIND("CImageWidget", "setWorldHeight(_)", WrenBindForward_CImageWidget_setWorldHeight_1param, false),
+	BIND("CWidget", "getWorldHeight()", WrenBindForward_CWidget_getWorldHeight_0param, false),
+	BIND("CFrameWidget", "getWorldHeight()", WrenBindForward_CFrameWidget_getWorldHeight_0param, false),
+	BIND("CTextWidget", "getWorldHeight()", WrenBindForward_CTextWidget_getWorldHeight_0param, false),
+	BIND("CButtonWidget", "getWorldHeight()", WrenBindForward_CButtonWidget_getWorldHeight_0param, false),
+	BIND("CImageWidget", "getWorldHeight()", WrenBindForward_CImageWidget_getWorldHeight_0param, false),
 	BIND("CFrameWidget", "init new()", WrenBindForward_CFrameWidget_init_new_0param, false),
 	BIND("CFrameWidget", "setColor(_)", WrenBindForward_CFrameWidget_setColor_1param, false),
 	BIND("CFrameWidget", "getColor()", WrenBindForward_CFrameWidget_getColor_0param, false),
@@ -4789,10 +5049,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CImageWidget", "getMaterial()", WrenBindForward_CImageWidget_getMaterial_0param, false),
 	BIND("CImageWidget", "setTintColor(_)", WrenBindForward_CImageWidget_setTintColor_1param, false),
 	BIND("CImageWidget", "getTintColor()", WrenBindForward_CImageWidget_getTintColor_0param, false),
-	BIND("CUIManager", "pushLayout(_)", WrenBindForward_CUIManager_pushLayout_1param, true),
-	BIND("CUIManager", "pushModalLayout(_)", WrenBindForward_CUIManager_pushModalLayout_1param, true),
-	BIND("CUIManager", "popLayout()", WrenBindForward_CUIManager_popLayout_0param, true),
-	BIND("CUIManager", "clearLayouts()", WrenBindForward_CUIManager_clearLayouts_0param, true),
+	BIND("CUIManager", "showLayout(_)", WrenBindForward_CUIManager_showLayout_1param, true),
+	BIND("CUIManager", "showModalLayout(_)", WrenBindForward_CUIManager_showModalLayout_1param, true),
+	BIND("CUIManager", "hideLayout(_)", WrenBindForward_CUIManager_hideLayout_1param, true),
+	BIND("CUIManager", "hideAllLayouts()", WrenBindForward_CUIManager_hideAllLayouts_0param, true),
 	BIND("CUIManager", "getTopLayout()", WrenBindForward_CUIManager_getTopLayout_0param, true),
 	BIND("CUIManager", "getFocused()", WrenBindForward_CUIManager_getFocused_0param, true),
 	BIND("CUIManager", "setFocus(_)", WrenBindForward_CUIManager_setFocus_1param, true),

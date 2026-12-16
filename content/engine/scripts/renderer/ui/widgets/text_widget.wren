@@ -78,4 +78,12 @@ foreign class CTextWidget {
   foreign getLayoutAlign()
   foreign isFocused()
   foreign isHovered()
+  foreign setWorldAnchor(entity, offset)
+  foreign setWorldAnchorOffset(offset)
+  foreign clearWorldAnchor()
+  foreign isWorldAnchored()
+  foreign getWorldAnchorEntity()
+  foreign getWorldAnchorOffset()
+  foreign setWorldHeight(height)
+  foreign getWorldHeight()
 }

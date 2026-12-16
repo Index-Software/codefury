@@ -32,6 +32,7 @@ struct UIValueKind_t
 		Vec2,
 		Vec4,
 		Guid,
+		Vec3,
 		Count
 	};
 };

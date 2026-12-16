@@ -19,7 +19,7 @@
 
 static CConfigVar s_rFontSize(
 	"r_fontsize",
-	24.0f,
+	16.0f,
 	ConfigVarArchive,
 	4.0f,
 	96.0f);
@@ -29,7 +29,9 @@ CUIRenderer::CUIRenderer() :
 	m_pTextRenderer(nullptr),
 	m_Scale(1.0f),
 	m_OffsetX(0.0f),
-	m_OffsetY(0.0f)
+	m_OffsetY(0.0f),
+	m_WorldAnchorZ(0.0f),
+	m_TextScale(1.0f)
 {
 }
 
@@ -225,17 +227,41 @@ CFontHandle CUIRenderer::GetDefaultFont() const
 		? m_pTextRenderer->GetDefaultFont() : s_InvalidFontHandle;
 }
 
+void CUIRenderer::SetWorldAnchorDepth(float32 ndcZ)
+{
+	m_WorldAnchorZ = -ndcZ;
+	m_Batch.SetDepthTest(true);
+}
+
+void CUIRenderer::ClearWorldAnchorDepth()
+{
+	m_WorldAnchorZ = 0.0f;
+	m_Batch.SetDepthTest(false);
+}
+
+void CUIRenderer::SetTextScale(float32 scale)
+{
+	m_TextScale = scale > 0.0f ? scale : 1.0f;
+}
+
 void CUIRenderer::SetFontSize(float32 size)
 {
 	if (m_pTextRenderer)
 	{
-		m_pTextRenderer->SetFontSize(size);
+		m_pTextRenderer->SetFontSize(size * m_TextScale);
 	}
 }
 
 float32 CUIRenderer::GetFontSize() const
 {
-	return m_pTextRenderer ? m_pTextRenderer->GetFontSize() : 0.0f;
+	if (!m_pTextRenderer)
+	{
+		return 0.0f;
+	}
+
+	float32 scale = m_TextScale > 0.0f ? m_TextScale : 1.0f;
+
+	return m_pTextRenderer->GetFontSize() / scale;
 }
 
 float32 CUIRenderer::GetBaseFontSize() const
@@ -312,7 +338,7 @@ void CUIRenderer::DrawFilledRect(int32 x0, int32 y0, int32 x1, int32 y1)
 	for (int32 i = 0; i < 4; i++)
 	{
 		vertices[i].m_Color = packedColor;
-		vertices[i].m_Z = 0.0f;
+		vertices[i].m_Z = m_WorldAnchorZ;
 	}
 
 	vertices[0].m_X = float32(x0);
@@ -363,7 +389,8 @@ void CUIRenderer::DrawText(const char* pText, float32 x, float32 y)
 			m_Batch.GetDrawColor(),
 			CColor::Black,
 			0.0f,
-			m_pTextRenderer->GetTextSoftness() / m_Scale);
+			m_pTextRenderer->GetTextSoftness() / m_Scale,
+			m_WorldAnchorZ);
 	}
 }
 
@@ -384,12 +411,15 @@ void CUIRenderer::DrawTextOutline(
 			m_Batch.GetDrawColor(),
 			outlineColor,
 			outlineWidth,
-			m_pTextRenderer->GetTextSoftness() / m_Scale);
+			m_pTextRenderer->GetTextSoftness() / m_Scale,
+			m_WorldAnchorZ);
 	}
 }
 
 void CUIRenderer::BeginFrame(const CMatrix4& projection)
 {
+	m_WorldAnchorZ = 0.0f;
+	m_TextScale = 1.0f;
 	if (!m_pRenderer)
 	{
 		return;
@@ -410,6 +440,10 @@ void CUIRenderer::EndFrame()
 
 	if (m_pRenderer)
 	{
+		DepthStencilState_t depthState;
+		depthState.m_IsDepthTest = false;
+		depthState.m_IsDepthWrite = false;
+		m_pRenderer->SetDepthStencilState(depthState);
 		m_pRenderer->SetScissor(Rect_t(
 			0,
 			0,

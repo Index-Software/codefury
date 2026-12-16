@@ -190,7 +190,8 @@ void CTextRenderer::BeginTextBatch(const CMatrix4& projection)
 void CTextRenderer::RenderGlyphs(
 	int32 vertexStart,
 	int32 vertexEnd,
-	CFontHandle hFont)
+	CFontHandle hFont,
+	bool isDepthTest)
 {
 	if (vertexStart >= vertexEnd)
 	{
@@ -231,7 +232,7 @@ void CTextRenderer::RenderGlyphs(
 	m_pRenderer->SetBlendState(blendState);
 
 	DepthStencilState_t depthState;
-	depthState.m_IsDepthTest = false;
+	depthState.m_IsDepthTest = isDepthTest;
 	depthState.m_IsDepthWrite = false;
 	m_pRenderer->SetDepthStencilState(depthState);
 
@@ -297,7 +298,8 @@ void CTextRenderer::DrawText(
 	const CColor& color,
 	const CColor& outlineColor,
 	float32 outlineWidth,
-	float32 softness)
+	float32 softness,
+	float32 z)
 {
 	if (!m_pCurrentFont)
 	{
@@ -368,6 +370,7 @@ void CTextRenderer::DrawText(
 			pGlyph,
 			currentX,
 			currentY,
+			z,
 			scale,
 			packedColor,
 			packedOutlineColor,
@@ -672,6 +675,7 @@ void CTextRenderer::AddGlyphToBatch(
 	const Glyph_t* pGlyph,
 	float32 x,
 	float32 y,
+	float32 z,
 	float32 scale,
 	uint32 packedColor,
 	uint32 packedOutlineColor,
@@ -702,7 +706,7 @@ void CTextRenderer::AddGlyphToBatch(
 		/ atlasWidth;
 	float32 v1 = (pGlyph->m_AtlasY + texelCenter) / atlasHeight;
 
-	float32 textZ = 0.0f;
+	float32 textZ = z;
 	TextVertex_t verts[4] =
 	{
 		{

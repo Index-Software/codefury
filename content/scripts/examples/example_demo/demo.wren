@@ -9,6 +9,7 @@ import "engine/debug/debug" for CDebug
 import "engine/color" for CColor
 import "engine/maths/vector3" for CVector3
 import "engine/maths/vector3d" for CVector3d
+import "engine/renderer/ui/widgets/ui_manager" for CUIManager
 
 class App {
   construct new() {
@@ -83,6 +84,14 @@ class App {
 
     _freeCamera = CFreeCamera.new()
     _freeCamera.setFromTransform(_cameraTransform)
+
+    var sphereLabel = CUIManager.loadLayout(
+      "assets/ui/sphere_label.ui")
+    CUIManager.showLayout(sphereLabel)
+
+    var cubeLabel = CUIManager.loadLayout(
+      "assets/ui/cube_label.ui")
+    CUIManager.showLayout(cubeLabel)
   }
 
   update(dt) {

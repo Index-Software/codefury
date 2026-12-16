@@ -7,6 +7,8 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/ui/widgets/Widget.h"
+#include "ecs/Entity.h"
+#include "ecs/EntityRegistry.h"
 #include "renderer/material/Material.h"
 #include "renderer/material/MaterialCache.h"
 #include "renderer/ui/UIRenderer.h"
@@ -51,7 +53,11 @@ CWidget::CWidget() :
 	m_IsFocused(false),
 	m_IsHovered(false),
 	m_IsLayoutDirty(true),
-	m_IsModal(false)
+	m_IsModal(false),
+	m_pWorldAnchorRegistry(nullptr),
+	m_WorldAnchorOffset(),
+	m_WorldAnchorEntityID(0),
+	m_WorldHeight(0.0f)
 {
 }
 
@@ -409,6 +415,73 @@ bool CWidget::IsHovered() const
 	return m_IsHovered;
 }
 
+void CWidget::SetWorldAnchor(CEntity entity, const CVector3& offset)
+{
+	m_WorldAnchorName = "";
+	m_WorldAnchorEntityID = entity.GetID();
+	m_pWorldAnchorRegistry = entity.GetRegistry();
+	if (!m_pWorldAnchorRegistry && m_WorldAnchorEntityID != 0)
+	{
+		m_pWorldAnchorRegistry =
+			CWrenBindSingleton<CEntityRegistry>::s_pInstance;
+	}
+
+	m_WorldAnchorOffset = offset;
+	SetLayoutDirty();
+}
+
+void CWidget::SetWorldAnchorOffset(const CVector3& offset)
+{
+	m_WorldAnchorOffset = offset;
+	SetLayoutDirty();
+}
+
+void CWidget::ClearWorldAnchor()
+{
+	m_WorldAnchorName = "";
+	m_pWorldAnchorRegistry = nullptr;
+	m_WorldAnchorOffset = CVector3();
+	m_WorldAnchorEntityID = 0;
+	SetLayoutDirty();
+}
+
+bool CWidget::IsWorldAnchored() const
+{
+	return m_WorldAnchorEntityID != 0 || !m_WorldAnchorName.IsEmpty();
+}
+
+CEntity CWidget::GetWorldAnchorEntity() const
+{
+	if (m_WorldAnchorEntityID == 0)
+	{
+		return CEntity();
+	}
+
+	CEntityRegistry* pRegistry = m_pWorldAnchorRegistry;
+	if (!pRegistry)
+	{
+		pRegistry = CWrenBindSingleton<CEntityRegistry>::s_pInstance;
+	}
+
+	return CEntity(m_WorldAnchorEntityID, pRegistry);
+}
+
+CVector3 CWidget::GetWorldAnchorOffset() const
+{
+	return m_WorldAnchorOffset;
+}
+
+void CWidget::SetWorldHeight(float32 height)
+{
+	m_WorldHeight = height > 0.0f ? height : 0.0f;
+	SetLayoutDirty();
+}
+
+float32 CWidget::GetWorldHeight() const
+{
+	return m_WorldHeight;
+}
+
 void CWidget::GetDesiredSize(
 	CUIRenderer& ui,
 	float32& outWidth,
@@ -577,6 +650,24 @@ static bool UIVec2Value(
 
 	outX = value.m_Floats[0];
 	outY = value.m_Floats[1];
+
+	return true;
+}
+
+static bool UIVec3Value(
+	const UIValue_t& value,
+	float32& outX,
+	float32& outY,
+	float32& outZ)
+{
+	if (value.m_Kind != UIValueKind_t::Vec3)
+	{
+		return false;
+	}
+
+	outX = value.m_Floats[0];
+	outY = value.m_Floats[1];
+	outZ = value.m_Floats[2];
 
 	return true;
 }
@@ -820,6 +911,45 @@ bool CWidget::ApplyUIProperty(const char* pName, const UIValue_t& value)
 		}
 
 		SetLayoutAlign(WidgetAlign_t::Enum(value.m_Int));
+
+		return true;
+	}
+
+	if (strcmp(pName, "worldAnchorEntity") == 0)
+	{
+		if (value.m_Kind != UIValueKind_t::String)
+		{
+			return false;
+		}
+
+		m_WorldAnchorName = value.m_String;
+		m_pWorldAnchorRegistry = nullptr;
+		m_WorldAnchorEntityID = 0;
+		SetLayoutDirty();
+
+		return true;
+	}
+
+	if (strcmp(pName, "worldAnchorOffset") == 0)
+	{
+		if (!UIVec3Value(value, x, y, z))
+		{
+			return false;
+		}
+
+		SetWorldAnchorOffset(CVector3(x, y, z));
+
+		return true;
+	}
+
+	if (strcmp(pName, "worldHeight") == 0)
+	{
+		if (!UIFloatValue(value, floatValue))
+		{
+			return false;
+		}
+
+		SetWorldHeight(floatValue);
 
 		return true;
 	}

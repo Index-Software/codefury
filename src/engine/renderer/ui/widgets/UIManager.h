@@ -52,6 +52,7 @@ public:
 	void Shutdown();
 	void Update(IInput& input);
 	void Draw();
+	void DrawWorldAnchored();
 	void BeginUIFrame(CUIRenderer& renderer);
 	void EndUIFrame(CUIRenderer& renderer);
 	float32 GetScale() const
@@ -79,12 +80,13 @@ public:
 		return m_Height;
 	}
 
-	void PushLayout(CWidget* pRoot)
-		WREN_BIND_SINGLETON("pushLayout(_)", s_pUI);
-	void PushModalLayout(CWidget* pRoot)
-		WREN_BIND_SINGLETON("pushModalLayout(_)", s_pUI);
-	void PopLayout() WREN_BIND_SINGLETON("popLayout()", s_pUI);
-	void ClearLayouts() WREN_BIND_SINGLETON("clearLayouts()", s_pUI);
+	void ShowLayout(CWidget* pRoot)
+		WREN_BIND_SINGLETON("showLayout(_)", s_pUI);
+	void ShowModalLayout(CWidget* pRoot)
+		WREN_BIND_SINGLETON("showModalLayout(_)", s_pUI);
+	void HideLayout(CWidget* pRoot)
+		WREN_BIND_SINGLETON("hideLayout(_)", s_pUI);
+	void HideAllLayouts() WREN_BIND_SINGLETON("hideAllLayouts()", s_pUI);
 	CRef<CWidget> GetTopLayout()
 		WREN_BIND_SINGLETON("getTopLayout()", s_pUI);
 	CRef<CWidget> GetFocused()
@@ -136,10 +138,28 @@ private:
 		CRef<CWidget> m_pRoot;
 		CRef<CWidget> m_pFocusedWidget;
 		bool m_IsModal;
+		bool m_IsWorldAnchorVisible;
+		bool m_HasAnchoredLayout;
+		float32 m_WorldAnchorNdcZ;
+		float32 m_AnchoredX;
+		float32 m_AnchoredY;
+		float32 m_AnchoredWidth;
+		float32 m_AnchoredHeight;
+		float32 m_PreferredWidth;
+		float32 m_PreferredHeight;
 
 		LayoutEntry_t() :
 			m_pFocusedWidget(nullptr),
-			m_IsModal(false)
+			m_IsModal(false),
+			m_IsWorldAnchorVisible(false),
+			m_HasAnchoredLayout(false),
+			m_WorldAnchorNdcZ(0.0f),
+			m_AnchoredX(0.0f),
+			m_AnchoredY(0.0f),
+			m_AnchoredWidth(0.0f),
+			m_AnchoredHeight(0.0f),
+			m_PreferredWidth(0.0f),
+			m_PreferredHeight(0.0f)
 		{
 		}
 	};
@@ -160,6 +180,23 @@ private:
 		CWidget* pChild,
 		const WidgetRect_t& parentRect);
 	void ClearLayoutDirty(CWidget* pWidget);
+	bool UpdateAnchoredLayout(
+		CUIRenderer& ui,
+		LayoutEntry_t& entry,
+		CWidget* pRoot,
+		bool spaceChanged);
+	bool ProjectWorldAnchor(
+		CWidget* pRoot,
+		float32& outUiX,
+		float32& outUiY,
+		float32& outNdcZ,
+		float32& outViewDepth,
+		float32& outFovY);
+	void ShiftWidgetRect(
+		CWidget* pWidget,
+		float32 deltaX,
+		float32 deltaY);
+	bool IsWorldAnchoredRoot(CWidget* pWidget);
 	void DrawWidget(
 		CWidget* pWidget,
 		const WidgetRect_t& clipRect,

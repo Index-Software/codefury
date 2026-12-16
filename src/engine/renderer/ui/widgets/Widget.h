@@ -11,11 +11,14 @@
 
 #pragma once
 
+#include "mathsfury/Vector3.h"
 #include "utils/Color.h"
 #include "utils/FixedString.h"
 #include "utils/RefCounted.h"
 #include "WrenBind.h"
 
+class CEntity;
+class CEntityRegistry;
 class CMaterial;
 class CUIRenderer;
 class CUIManager;
@@ -381,6 +384,54 @@ public:
 	WREN_BIND("CTextWidget:isHovered()")
 	WREN_BIND("CButtonWidget:isHovered()")
 	WREN_BIND("CImageWidget:isHovered()");
+	void SetWorldAnchor(CEntity entity, const CVector3& offset)
+		WREN_BIND("setWorldAnchor(_,_)")
+		WREN_BIND("CFrameWidget:setWorldAnchor(_,_)")
+		WREN_BIND("CTextWidget:setWorldAnchor(_,_)")
+		WREN_BIND("CButtonWidget:setWorldAnchor(_,_)")
+		WREN_BIND("CImageWidget:setWorldAnchor(_,_)");
+	void SetWorldAnchorOffset(const CVector3& offset)
+		WREN_BIND("setWorldAnchorOffset(_)")
+		WREN_BIND("CFrameWidget:setWorldAnchorOffset(_)")
+		WREN_BIND("CTextWidget:setWorldAnchorOffset(_)")
+		WREN_BIND("CButtonWidget:setWorldAnchorOffset(_)")
+		WREN_BIND("CImageWidget:setWorldAnchorOffset(_)");
+	void ClearWorldAnchor()
+		WREN_BIND("clearWorldAnchor()")
+		WREN_BIND("CFrameWidget:clearWorldAnchor()")
+		WREN_BIND("CTextWidget:clearWorldAnchor()")
+		WREN_BIND("CButtonWidget:clearWorldAnchor()")
+		WREN_BIND("CImageWidget:clearWorldAnchor()");
+	bool IsWorldAnchored() const
+		WREN_BIND("isWorldAnchored()")
+		WREN_BIND("CFrameWidget:isWorldAnchored()")
+		WREN_BIND("CTextWidget:isWorldAnchored()")
+		WREN_BIND("CButtonWidget:isWorldAnchored()")
+		WREN_BIND("CImageWidget:isWorldAnchored()");
+	CEntity GetWorldAnchorEntity() const
+		WREN_BIND("getWorldAnchorEntity()")
+		WREN_BIND("CFrameWidget:getWorldAnchorEntity()")
+		WREN_BIND("CTextWidget:getWorldAnchorEntity()")
+		WREN_BIND("CButtonWidget:getWorldAnchorEntity()")
+		WREN_BIND("CImageWidget:getWorldAnchorEntity()");
+	CVector3 GetWorldAnchorOffset() const
+		WREN_BIND("getWorldAnchorOffset()")
+		WREN_BIND("CFrameWidget:getWorldAnchorOffset()")
+		WREN_BIND("CTextWidget:getWorldAnchorOffset()")
+		WREN_BIND("CButtonWidget:getWorldAnchorOffset()")
+		WREN_BIND("CImageWidget:getWorldAnchorOffset()");
+	void SetWorldHeight(float32 height)
+		WREN_BIND("setWorldHeight(_)")
+		WREN_BIND("CFrameWidget:setWorldHeight(_)")
+		WREN_BIND("CTextWidget:setWorldHeight(_)")
+		WREN_BIND("CButtonWidget:setWorldHeight(_)")
+		WREN_BIND("CImageWidget:setWorldHeight(_)");
+	float32 GetWorldHeight() const
+		WREN_BIND("getWorldHeight()")
+		WREN_BIND("CFrameWidget:getWorldHeight()")
+		WREN_BIND("CTextWidget:getWorldHeight()")
+		WREN_BIND("CButtonWidget:getWorldHeight()")
+		WREN_BIND("CImageWidget:getWorldHeight()");
 
 	virtual bool ApplyUIProperty(
 		const char* pName,
@@ -464,6 +515,11 @@ protected:
 	bool m_IsHovered;
 	bool m_IsLayoutDirty;
 	bool m_IsModal;
+	CFixedString m_WorldAnchorName;
+	CEntityRegistry* m_pWorldAnchorRegistry;
+	CVector3 m_WorldAnchorOffset;
+	uint32 m_WorldAnchorEntityID;
+	float32 m_WorldHeight;
 };
 
 typedef CRef<CWidget> (*UIWidgetFactory_t)();

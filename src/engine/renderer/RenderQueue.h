@@ -85,6 +85,7 @@ struct RenderPassType_t
 		PointLightShadow,
 		ForwardBase,
 		ForwardAdd,
+		WorldAnchored,
 		Count
 	};
 };

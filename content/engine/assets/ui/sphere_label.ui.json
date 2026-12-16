@@ -1,0 +1,20 @@
+{
+	"layout": {
+		"modal": false
+	},
+	"root": {
+		"type": "CTextWidget",
+		"name": "SphereLabel",
+		"text": "Sphere",
+		"fontSize": 24,
+		"color": [1, 1, 1, 1],
+		"outlineColor": [0, 0, 0, 1],
+		"outlineWidth": 2,
+		"align": "Center",
+		"sizeMode": "FitContent",
+		"pivot": [0.5, 0],
+		"worldAnchorEntity": "Sphere",
+		"worldAnchorOffset": [0, 1.15, 0],
+		"worldHeight": 0.5
+	}
+}
