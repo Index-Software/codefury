@@ -13,13 +13,14 @@
 
 #include "WrenBind.h"
 
-class CUI;
+class CUIRenderer;
+class CUIManager;
 
 class CDebug : public CWrenBindSingleton<CDebug>
 {
 	WREN_SINGLETON_DECL()
 public:
-	CDebug(CUI* pGUI);
+	CDebug(CUIRenderer* pRenderer, CUIManager* pManager);
 	~CDebug();
 
 	bool Init();
@@ -29,7 +30,8 @@ public:
 	void SetEnabled(bool enabled) WREN_BIND_SINGLETON("setEnabled(_)", s_pDebug);
 	bool IsEnabled() const WREN_BIND_SINGLETON("isEnabled()", s_pDebug);
 private:
-	CUI* m_pGUI;
+	CUIRenderer* m_pRenderer;
+	CUIManager* m_pUIManager;
 
 	float64 m_LastFPS;
 	float64 m_SumFPS;

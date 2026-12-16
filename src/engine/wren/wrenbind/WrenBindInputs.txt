@@ -1,4 +1,9 @@
-src/engine/renderer/ui/UI.h
+src/engine/renderer/ui/widgets/Widget.h
+src/engine/renderer/ui/widgets/FrameWidget.h
+src/engine/renderer/ui/widgets/TextWidget.h
+src/engine/renderer/ui/widgets/ButtonWidget.h
+src/engine/renderer/ui/widgets/ImageWidget.h
+src/engine/renderer/ui/widgets/UIManager.h
 src/engine/debug/Debug.h
 src/engine/scene/Scene.h
 src/engine/renderer/RenderQueue.h
@@ -39,9 +44,11 @@ src/engine/wren/bindings/Platform.h
 src/engine/wren/bindings/InputMods.h
 src/engine/wren/bindings/SoundLoadState.h
 src/engine/wren/bindings/AssetLoadState.h
-src/engine/wren/bindings/Anchor.h
 src/engine/wren/bindings/ShaderType.h
 src/engine/wren/bindings/LightType.h
 src/engine/wren/bindings/AntialiasingMode.h
 src/engine/wren/bindings/FaceOrientation.h
 src/engine/wren/bindings/TextureWrapMode.h
+src/engine/wren/bindings/WidgetLayoutMode.h
+src/engine/wren/bindings/WidgetSizeMode.h
+src/engine/wren/bindings/WidgetAlign.h

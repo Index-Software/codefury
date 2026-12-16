@@ -27,7 +27,8 @@
 #include "renderer/texture/TextureCache.h"
 #include "renderer/Renderer.h"
 #include "renderer/text/Font.h"
-#include "renderer/ui/UI.h"
+#include "renderer/ui/UIRenderer.h"
+#include "renderer/ui/widgets/UIManager.h"
 #include "scene/Scene.h"
 #include "utils/AssetDatabase.h"
 #include "utils/Time.h"
@@ -76,7 +77,12 @@ CEngine::~CEngine()
 	CTextureCache::ReleaseAll();
 	m_pConsoleScreen.Destroy();
 	m_pDebug.Destroy();
-	m_pGUI.Destroy();
+	if (m_pUIManager.IsValid())
+	{
+		m_pUIManager->Shutdown();
+	}
+	m_pUIManager.Destroy();
+	m_pUIRenderer.Destroy();
 	m_pAudioManager.Destroy();
 	m_pInputManager.Destroy();
 
@@ -199,21 +205,21 @@ bool CEngine::Init()
 		return false;
 	}
 
-	if (!m_pGUI.Create())
+	if (!m_pUIRenderer.Create())
 	{
 		Error("[CEngine] Failed to create the UI\n");
 
 		return false;
 	}
 
-	if (!m_pGUI->Init(*m_pRenderer))
+	if (!m_pUIRenderer->Init(*m_pRenderer))
 	{
 		Error("[CEngine] Failed to initialize UI\n");
 
 		return false;
 	}
 
-	CFontHandle hDefaultFont = m_pGUI->LoadFont(
+	CFontHandle hDefaultFont = m_pUIRenderer->LoadFont(
 		"default",
 		"assets/fonts/font_atlas.png",
 		"assets/fonts/font_atlas.metrics");
@@ -224,9 +230,23 @@ bool CEngine::Init()
 		return false;
 	}
 
-	m_pGUI->SetDefaultFont(hDefaultFont);
+	m_pUIRenderer->SetDefaultFont(hDefaultFont);
 
-	if (!m_pDebug.Create(m_pGUI))
+	if (!m_pUIManager.Create())
+	{
+		Error("[CEngine] Failed to create the UI manager\n");
+
+		return false;
+	}
+
+	if (!m_pUIManager->Init(*m_pUIRenderer))
+	{
+		Error("[CEngine] Failed to initialize the UI manager\n");
+
+		return false;
+	}
+
+	if (!m_pDebug.Create(m_pUIRenderer, m_pUIManager))
 	{
 		Error("[CEngine] Failed to create the debug overlay\n");
 
@@ -340,6 +360,11 @@ int CEngine::Run()
 
 			pInput->Update();
 			m_pConsoleScreen->Update(*pInput);
+			if (!m_pConsoleScreen->IsOpen() && m_pUIManager.IsValid())
+			{
+				m_pUIManager->Update(*pInput);
+			}
+
 			CDisplay::Update();
 			pAudio->Update();
 		}
@@ -377,8 +402,12 @@ int CEngine::Run()
 			PROFILE_SCOPE("Debug");
 
 			m_pDebug->Render();
-			CProfiler::Render(*m_pGUI);
-			m_pConsoleScreen->Render(*m_pGUI);
+			CProfiler::Render(*m_pUIRenderer, *m_pUIManager);
+			if (m_pUIManager.IsValid())
+			{
+				m_pUIManager->Draw();
+			}
+			m_pConsoleScreen->Render(*m_pUIRenderer, *m_pUIManager);
 		}
 
 		{

@@ -14,7 +14,8 @@
 #include "platform.h"
 #include "renderer/Renderer.h"
 
-class CUI;
+class CUIRenderer;
+class CUIManager;
 
 class CProfiler
 {
@@ -25,7 +26,7 @@ public:
 	static void EndFrame();
 	static void BeginScope(const char* pName);
 	static void EndScope();
-	static void Render(CUI& gui);
+	static void Render(CUIRenderer& renderer, CUIManager& manager);
 	static void Dump();
 private:
 	struct Section_t

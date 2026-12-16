@@ -18,10 +18,11 @@ MODEL_SUFFIXES = (".glb", ".gltf")
 TEXTURE_SUFFIXES = (".png", ".jpg", ".jpeg", ".dds")
 MATERIAL_SOURCE_SUFFIX = ".mat.json"
 SCENE_SOURCE_SUFFIX = ".scene.json"
+UI_SOURCE_SUFFIX = ".ui.json"
 TERRAIN_SOURCE_SUFFIX = ".terrain.json"
 SCATTER_SOURCE_SUFFIX = ".scat.json"
 ENVIRONMENT_SOURCE_PARTS = ("textures", "environment")
-OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene", ".terw", ".scat")
+OUTPUT_SUFFIXES = (".mdl", ".tex", ".mat", ".scene", ".terw", ".scat", ".ui")
 TERRAIN_REGION_SUFFIX = ".ter"
 TERRAIN_REGION_PATTERN = re.compile(r"(.+)_[0-9]+_[0-9]+\.ter")
 ASSET_OPTIONS = (
@@ -77,6 +78,8 @@ class GenerateAssets:
         self._scene_dir: Path = self._engine_dir / "scene"
         self._texgen_dir: Path = project_root / "tools" / "texgen"
         self._terragen_dir: Path = project_root / "tools" / "terragen"
+        self._uigen_dir: Path = project_root / "tools" / "uigen"
+        self._ui_dir: Path = self._engine_dir / "renderer" / "ui"
         self._terrain_dir: Path = self._engine_dir / "terrain"
         self._meshoptimizer_dir: Path = (
             project_root / "thirdparty" / "meshoptimizer" / "src"
@@ -95,6 +98,7 @@ class GenerateAssets:
         self._scenegen_path: Path = project_root / "build" / "tools" / "scenegen"
         self._texgen_path: Path = project_root / "build" / "tools" / "texgen"
         self._terragen_path: Path = project_root / "build" / "tools" / "terragen"
+        self._uigen_path: Path = project_root / "build" / "tools" / "uigen"
         self._output_owners: dict[Path, tuple[Path, Path]] = {}
 
     def _get_support_sources(self) -> list[Path]:
@@ -179,6 +183,10 @@ class GenerateAssets:
         return path.name.lower().endswith(SCATTER_SOURCE_SUFFIX)
 
     @staticmethod
+    def _is_ui_source(path: Path) -> bool:
+        return path.name.lower().endswith(UI_SOURCE_SUFFIX)
+
+    @staticmethod
     def _is_under_terrain_folder(relative: Path) -> bool:
         return any(
             part.lower().endswith(".terrain")
@@ -203,6 +211,30 @@ class GenerateAssets:
             self._scene_dir / "SceneSerializer.h",
             self._scene_dir / "SceneData.h",
             self._scene_dir / "SceneValue.h",
+            self._engine_dir / "utils" / "AssetDatabase.h",
+            self._engine_dir / "utils" / "ByteStream.h",
+            self._gcmgl_utils_dir / "FixedString.h",
+            self._gcmgl_utils_dir / "UtlVector.h",
+            self._yyjson_dir / "yyjson.h",
+            *self._get_support_inputs(),
+        ]
+
+    def _get_uigen_sources(self) -> list[Path]:
+        return [
+            *sorted(self._uigen_dir.glob("*.cpp")),
+            self._ui_dir / "UILayoutSerializer.cpp",
+            self._yyjson_dir / "yyjson.c",
+            *self._get_support_sources(),
+        ]
+
+    def _get_uigen_inputs(self) -> list[Path]:
+        return [
+            *self._get_uigen_sources(),
+            *sorted(self._uigen_dir.glob("*.h")),
+            self._common_dir / "FileIO.h",
+            self._common_dir / "JSONUtils.h",
+            self._ui_dir / "UILayoutSerializer.h",
+            self._ui_dir / "UILayoutData.h",
             self._engine_dir / "utils" / "AssetDatabase.h",
             self._engine_dir / "utils" / "ByteStream.h",
             self._gcmgl_utils_dir / "FixedString.h",
@@ -656,6 +688,8 @@ class GenerateAssets:
             return dst_dir / relative.with_suffix("").with_suffix(".mat")
         if GenerateAssets._is_scene_source(relative):
             return dst_dir / relative.with_suffix("").with_suffix(".scene")
+        if GenerateAssets._is_ui_source(relative):
+            return dst_dir / relative.with_suffix("").with_suffix(".ui")
         if GenerateAssets._is_terrain_source(relative):
             return dst_dir / relative.with_suffix("").with_suffix(".terw")
         if GenerateAssets._is_scatter_source(relative):
@@ -677,6 +711,7 @@ class GenerateAssets:
                 source.suffix.lower() in MODEL_SUFFIXES + TEXTURE_SUFFIXES
                 or self._is_material_source(source)
                 or self._is_scene_source(source)
+                or self._is_ui_source(source)
                 or self._is_terrain_source(source)
                 or self._is_scatter_source(source)
             ):
@@ -854,6 +889,15 @@ class GenerateAssets:
                 tool_path = self._scenegen_path
                 extra_arguments = []
                 inputs = [source, self._scenegen_path]
+            elif self._is_ui_source(source):
+                tool_path = self._uigen_path
+                assets_db = dst_dir / "assets.db"
+                if assets_db.is_file():
+                    extra_arguments = [f"--assets-db={assets_db}"]
+                    inputs = [source, self._uigen_path, assets_db]
+                else:
+                    extra_arguments = []
+                    inputs = [source, self._uigen_path]
             elif self._is_material_source(source):
                 tool_path = self._matgen_path
                 extra_arguments = [f"--content-root={src_dir}"]
@@ -948,6 +992,12 @@ class GenerateAssets:
                 self._terragen_path,
                 self._get_terragen_sources(),
                 self._get_terragen_inputs(),
+            ),
+            (
+                "uigen",
+                self._uigen_path,
+                self._get_uigen_sources(),
+                self._get_uigen_inputs(),
             ),
         )
         for name, tool_path, sources, inputs in tools:

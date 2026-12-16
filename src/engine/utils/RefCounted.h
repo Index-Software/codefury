@@ -275,6 +275,22 @@ public:
 		m_Items[index] = pObject;
 	}
 
+	bool Remove(T* pObject)
+	{
+		for (int32 i = 0; i < m_Items.Count(); i++)
+		{
+			if (m_Items[i] == pObject)
+			{
+				m_Items.RemoveAt(i);
+				CRefCounted::SafeRelease(pObject);
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	void Assign(T* pObject)
 	{
 		CRefCounted::SafeAddRef(pObject);

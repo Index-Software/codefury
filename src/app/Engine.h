@@ -22,7 +22,8 @@ class CInputManager;
 class IRenderer;
 class CRenderQueueManager;
 class CScene;
-class CUI;
+class CUIRenderer;
+class CUIManager;
 class CWrenManager;
 class CWindowManager;
 
@@ -41,7 +42,8 @@ private:
 	COwned<CWindowManager> m_pWindowManager;
 	COwned<CInputManager> m_pInputManager;
 	COwned<CAudioManager> m_pAudioManager;
-	COwned<CUI> m_pGUI;
+	COwned<CUIRenderer> m_pUIRenderer;
+	COwned<CUIManager> m_pUIManager;
 	COwned<CDebug> m_pDebug;
 	COwned<CConsoleScreen> m_pConsoleScreen;
 	COwned<CEntityRegistry> m_pRegistry;

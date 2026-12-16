@@ -5,7 +5,6 @@ import "engine/renderer/mesh_builder" for CMeshBuilder, FaceOrientation_t
 import "engine/scene/scene" for CScene
 import "engine/renderer/renderer" for IRenderer
 import "engine/input/controllers/free_camera" for CFreeCamera
-import "engine/renderer/ui" for CUI, Anchor_t
 import "engine/debug/debug" for CDebug
 import "engine/color" for CColor
 import "engine/maths/vector3" for CVector3

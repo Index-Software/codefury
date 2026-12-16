@@ -9,7 +9,8 @@
 #include "Profiler.h"
 #include "config/ConCommand.h"
 #include "config/ConfigVar.h"
-#include "renderer/ui/UI.h"
+#include "renderer/ui/UIRenderer.h"
+#include "renderer/ui/widgets/UIManager.h"
 #include "utils/Color.h"
 #include "utils/Time.h"
 #include "dbg.h"
@@ -246,14 +247,14 @@ void CProfiler::EndScope()
 	s_ScopeCount--;
 }
 
-void CProfiler::Render(CUI& gui)
+void CProfiler::Render(CUIRenderer& renderer, CUIManager& manager)
 {
 	if (!s_Enabled || !s_clShowProfile.GetBool())
 	{
 		return;
 	}
 
-	float32 lineHeight = gui.GetFontSize() * 1.25f;
+	float32 lineHeight = renderer.GetFontSize() * 1.25f;
 	if (lineHeight <= 0.0f)
 	{
 		lineHeight = 30.0f;
@@ -261,25 +262,25 @@ void CProfiler::Render(CUI& gui)
 
 	float32 y = 12.0f + lineHeight * 2.0f;
 
-	gui.BeginDraw();
-	gui.SetDrawColor(CColor::White);
+	manager.BeginUIFrame(renderer);
+	renderer.SetDrawColor(CColor::White);
+	const float32 ascent = renderer.GetTextAscent();
 
 	char buf[128];
 	for (int32 lineIndex = 0;
 		FormatLine(lineIndex, buf, uint32(sizeof(buf)));
 		lineIndex++)
 	{
-		gui.DrawTextAnchoredOutline(
+		renderer.DrawTextOutline(
 			buf,
-			Anchor_t::TopLeft,
 			12.0f,
-			y,
+			manager.GetSpaceHeight() - y - ascent,
 			CColor::Black,
 			0.03f);
 		y += lineHeight;
 	}
 
-	gui.EndDraw();
+	manager.EndUIFrame(renderer);
 }
 
 void CProfiler::Dump()

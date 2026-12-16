@@ -10,13 +10,15 @@
 #include "config/ConfigVar.h"
 #include "utils/Color.h"
 #include "utils/Time.h"
-#include "renderer/ui/UI.h"
+#include "renderer/ui/UIRenderer.h"
+#include "renderer/ui/widgets/UIManager.h"
 #include <stdio.h>
 
 static CConfigVar s_clShowFPS("cl_showfps", true, ConfigVarArchive);
 
-CDebug::CDebug(CUI* pGUI) :
-	m_pGUI(pGUI),
+CDebug::CDebug(CUIRenderer* pRenderer, CUIManager* pManager) :
+	m_pRenderer(pRenderer),
+	m_pUIManager(pManager),
 	m_LastFPS(0.0),
 	m_SumFPS(0.0),
 	m_LastFrameTime(0.0),
@@ -92,7 +94,7 @@ void CDebug::Update()
 
 void CDebug::Render()
 {
-	if (!IsEnabled() || !m_pGUI)
+	if (!IsEnabled() || !m_pRenderer || !m_pUIManager)
 	{
 		return;
 	}
@@ -100,23 +102,23 @@ void CDebug::Render()
 	char buf[64];
 	sprintf(buf, "FPS: %.0f (%.2f ms)", m_FPSAverage, m_FrameTimeAverage);
 
-	m_pGUI->BeginDraw();
+	m_pUIManager->BeginUIFrame(*m_pRenderer);
 
-	const float32 scale = m_pGUI->GetScale();
+	const float32 scale = m_pUIManager->GetScale();
 	const float32 invScale = scale > 0.0f ? 1.0f / scale : 1.0f;
-	const float32 fontSize = m_pGUI->GetFontSize();
-	m_pGUI->SetFontSize(m_pGUI->GetBaseFontSize() * invScale);
-	m_pGUI->SetDrawColor(CColor::White);
-	m_pGUI->DrawTextAnchoredOutline(
+	const float32 fontSize = m_pRenderer->GetFontSize();
+	m_pRenderer->SetFontSize(m_pRenderer->GetBaseFontSize() * invScale);
+	m_pRenderer->SetDrawColor(CColor::White);
+	const float32 ascent = m_pRenderer->GetTextAscent();
+	m_pRenderer->DrawTextOutline(
 		buf,
-		Anchor_t::TopLeft,
 		12.0f * invScale,
-		12.0f * invScale,
+		m_pUIManager->GetSpaceHeight() - 12.0f * invScale - ascent,
 		CColor::Black,
 		0.03f * invScale);
-	m_pGUI->SetFontSize(fontSize);
+	m_pRenderer->SetFontSize(fontSize);
 
-	m_pGUI->EndDraw();
+	m_pUIManager->EndUIFrame(*m_pRenderer);
 }
 
 void CDebug::SetEnabled(bool enabled)

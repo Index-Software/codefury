@@ -37,7 +37,8 @@ static float32 ApplyDeadzone(float32 value)
 }
 
 CInputPS3::CInputPS3() :
-	m_KeyEventCount(0)
+	m_KeyEventCount(0),
+	m_IsDiscarded(false)
 {
 	memset(m_KeyState, 0, sizeof(m_KeyState));
 	memset(m_LastKeyState, 0, sizeof(m_LastKeyState));
@@ -63,6 +64,7 @@ void CInputPS3::Update()
 {
 	memcpy(m_LastKeyState, m_KeyState, sizeof(m_KeyState));
 	m_KeyEventCount = 0;
+	m_IsDiscarded = false;
 
 	ioPadGetInfo(&m_PadInfo);
 	if (m_PadInfo.status[0])
@@ -109,6 +111,11 @@ bool CInputPS3::GetMouseCaptured()
 
 float32 CInputPS3::GetLookX()
 {
+	if (m_IsDiscarded)
+	{
+		return 0.0f;
+	}
+
 	if (m_PadInfo.status[0])
 	{
 		// Right stick X axis
@@ -122,6 +129,11 @@ float32 CInputPS3::GetLookX()
 
 float32 CInputPS3::GetLookY()
 {
+	if (m_IsDiscarded)
+	{
+		return 0.0f;
+	}
+
 	if (m_PadInfo.status[0])
 	{
 		// Right stick Y axis
@@ -135,6 +147,11 @@ float32 CInputPS3::GetLookY()
 
 float32 CInputPS3::GetMoveX()
 {
+	if (m_IsDiscarded)
+	{
+		return 0.0f;
+	}
+
 	if (m_PadInfo.status[0])
 	{
 		// Left stick X axis
@@ -148,6 +165,11 @@ float32 CInputPS3::GetMoveX()
 
 float32 CInputPS3::GetMoveY()
 {
+	if (m_IsDiscarded)
+	{
+		return 0.0f;
+	}
+
 	if (m_PadInfo.status[0])
 	{
 		// Left stick Y axis
@@ -271,6 +293,17 @@ TextEvent_t CInputPS3::GetTextEvent(int32 index)
 
 void CInputPS3::DiscardInput()
 {
+	m_KeyEventCount = 0;
+	for (int32 i = 0; i < s_MaxKeys; i++)
+	{
+		if (m_KeyState[i])
+		{
+			AddKeyEvent(i, false);
+		}
+	}
+
+	memset(m_KeyState, 0, sizeof(m_KeyState));
+	m_IsDiscarded = true;
 }
 
 void CInputPS3::AddKeyEvent(int32 key, bool isDown)

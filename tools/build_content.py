@@ -17,6 +17,7 @@ from generate_assets import (
     SCENE_SOURCE_SUFFIX,
     TERRAIN_SOURCE_SUFFIX,
     TEXTURE_SUFFIXES,
+    UI_SOURCE_SUFFIX,
     GenerateAssets,
 )
 from generate_font_atlas import find_generator, generate
@@ -78,6 +79,9 @@ def _make_ignore(
                 ignored.add(name)
                 continue
             if path.name.lower().endswith(SCATTER_SOURCE_SUFFIX):
+                ignored.add(name)
+                continue
+            if path.name.lower().endswith(UI_SOURCE_SUFFIX):
                 ignored.add(name)
                 continue
             if path.name.lower().endswith(TERRAIN_SOURCE_SUFFIX):

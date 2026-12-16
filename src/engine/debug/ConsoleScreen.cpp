@@ -12,7 +12,8 @@
 #include "config/Console.h"
 #include "config/ConsoleLog.h"
 #include "input/Input.h"
-#include "renderer/ui/UI.h"
+#include "renderer/ui/UIRenderer.h"
+#include "renderer/ui/widgets/UIManager.h"
 #include "utils/Color.h"
 #include "dbg.h"
 #include <stdio.h>
@@ -166,7 +167,7 @@ void CConsoleScreen::Update(IInput& input)
 	}
 }
 
-void CConsoleScreen::Render(CUI& ui)
+void CConsoleScreen::Render(CUIRenderer& ui, CUIManager& manager)
 {
 	if (!m_IsOpen && !s_conOverlay.GetBool())
 	{
@@ -178,18 +179,18 @@ void CConsoleScreen::Render(CUI& ui)
 	const float32 fontSize = ui.GetFontSize();
 	ui.SetFontSize(s_FontSize);
 	ui.SetLetterSpacing(0.0f);
-	ui.BeginDraw();
+	manager.BeginUIFrame(ui);
 
 	if (m_IsOpen)
 	{
-		RenderPanel(ui);
+		RenderPanel(ui, manager);
 	}
 	else
 	{
-		RenderOverlay(ui);
+		RenderOverlay(ui, manager);
 	}
 
-	ui.EndDraw();
+	manager.EndUIFrame(ui);
 	ui.SetLetterSpacing(letterSpacing);
 	ui.SetFontSize(fontSize);
 	ui.SetDrawColor(drawColor);
@@ -413,16 +414,18 @@ void CConsoleScreen::HandleEvent(const TextEvent_t& event)
 }
 
 void CConsoleScreen::DrawLine(
-	CUI& ui,
+	CUIRenderer& ui,
+	CUIManager& manager,
 	const ConsoleLine_t& line,
 	float32 y) const
 {
+	const float32 ascent = ui.GetTextAscent();
+
 	ui.SetDrawColor(CColor::Black);
-	ui.DrawTextAnchored(
+	ui.DrawText(
 		line.m_Text,
-		Anchor_t::TopLeft,
 		s_Margin + s_ShadowOffset,
-		y + s_ShadowOffset);
+		manager.GetSpaceHeight() - (y + s_ShadowOffset) - ascent);
 
 	ui.SetDrawColor(CColor::White);
 	if (line.m_Level == ConsoleLevel_t::Warning)
@@ -434,10 +437,13 @@ void CConsoleScreen::DrawLine(
 		ui.SetDrawColor(s_ErrorColor);
 	}
 
-	ui.DrawTextAnchored(line.m_Text, Anchor_t::TopLeft, s_Margin, y);
+	ui.DrawText(
+		line.m_Text,
+		s_Margin,
+		manager.GetSpaceHeight() - y - ascent);
 }
 
-void CConsoleScreen::RenderOverlay(CUI& ui) const
+void CConsoleScreen::RenderOverlay(CUIRenderer& ui, CUIManager& manager) const
 {
 	const int32 lineCount = CConsoleLog::GetLineCount();
 	const int32 rows = lineCount < s_OverlayRows ? lineCount : s_OverlayRows;
@@ -446,15 +452,15 @@ void CConsoleScreen::RenderOverlay(CUI& ui) const
 		ConsoleLine_t line;
 		if (CConsoleLog::GetLine(rows - 1 - i, line))
 		{
-			DrawLine(ui, line, s_OverlayTop + float32(i) * s_RowHeight);
+			DrawLine(ui, manager, line, s_OverlayTop + float32(i) * s_RowHeight);
 		}
 	}
 }
 
-void CConsoleScreen::RenderPanel(CUI& ui)
+void CConsoleScreen::RenderPanel(CUIRenderer& ui, CUIManager& manager)
 {
-	const int32 width = int32(ui.GetViewportWidth());
-	const int32 height = int32(ui.GetViewportHeight());
+	const int32 width = int32(manager.GetViewportWidth());
+	const int32 height = int32(manager.GetViewportHeight());
 
 	const int32 pageRows =
 		int32((float32(height / 2) - s_Margin) / s_RowHeight) - 1;
@@ -483,14 +489,17 @@ void CConsoleScreen::RenderPanel(CUI& ui)
 		ConsoleLine_t line;
 		if (CConsoleLog::GetLine(m_Scroll + pageRows - 1 - i, line))
 		{
-			DrawLine(ui, line, s_Margin + float32(i) * s_RowHeight);
+			DrawLine(ui, manager, line, s_Margin + float32(i) * s_RowHeight);
 		}
 	}
 
 	char text[s_MaxInputLength + 2];
 	snprintf(text, sizeof(text), "] %s", m_Input);
 	ui.SetDrawColor(CColor::White);
-	ui.DrawTextAnchored(text, Anchor_t::TopLeft, s_Margin, inputY);
+	ui.DrawText(
+		text,
+		s_Margin,
+		manager.GetSpaceHeight() - inputY - ui.GetTextAscent());
 
 	text[m_Cursor + 2] = '\0';
 	const int32 cursorX = int32(s_Margin + ui.MeasureTextWidth(text));
@@ -504,10 +513,11 @@ void CConsoleScreen::RenderPanel(CUI& ui)
 	for (int32 i = 0; i < matchRows; i++)
 	{
 		ui.SetDrawColor(i == m_MatchIndex ? CColor::White : s_MatchColor);
-		ui.DrawTextAnchored(
+		ui.DrawText(
 			m_pMatches[i],
-			Anchor_t::TopLeft,
 			s_Margin * 2.0f,
-			inputY + float32(i + 1) * s_RowHeight);
+			manager.GetSpaceHeight() -
+				(inputY + float32(i + 1) * s_RowHeight) -
+				ui.GetTextAscent());
 	}
 }

@@ -13,7 +13,8 @@
 
 #include "platform.h"
 
-class CUI;
+class CUIRenderer;
+class CUIManager;
 class IInput;
 struct ConsoleLine_t;
 struct TextEvent_t;
@@ -24,7 +25,11 @@ public:
 	CConsoleScreen();
 
 	void Update(IInput& input);
-	void Render(CUI& ui);
+	void Render(CUIRenderer& ui, CUIManager& manager);
+	bool IsOpen() const
+	{
+		return m_IsOpen;
+	}
 private:
 	static const int32 s_MaxInputLength = 128;
 	static const int32 s_MaxHistory = 32;
@@ -39,9 +44,13 @@ private:
 	void Complete();
 	void HandleEvent(const TextEvent_t& event);
 
-	void DrawLine(CUI& ui, const ConsoleLine_t& line, float32 y) const;
-	void RenderOverlay(CUI& ui) const;
-	void RenderPanel(CUI& ui);
+	void DrawLine(
+		CUIRenderer& ui,
+		CUIManager& manager,
+		const ConsoleLine_t& line,
+		float32 y) const;
+	void RenderOverlay(CUIRenderer& ui, CUIManager& manager) const;
+	void RenderPanel(CUIRenderer& ui, CUIManager& manager);
 
 	char m_History[s_MaxHistory][s_MaxInputLength];
 	char m_Input[s_MaxInputLength];

@@ -66,12 +66,18 @@ public:
 		const char* pMetricsFilename);
 	bool SetFont(CFontHandle hFont);
 	bool SetFontByName(const char* pName);
+	CFontHandle GetFontByName(const char* pName);
 	void SetDefaultFont(CFontHandle hFont);
 	void ResetFont();
 
 	CFontHandle GetCurrentFont() const
 	{
 		return m_hCurrentFont;
+	}
+
+	CFontHandle GetDefaultFont() const
+	{
+		return m_hDefaultFont;
 	}
 
 	CFont* GetFont(CFontHandle hFont) const;

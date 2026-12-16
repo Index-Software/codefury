@@ -98,8 +98,15 @@ set(ENGINE_SRCS
 	src/engine/renderer/passes/ForwardAddPass.cpp
 	src/engine/renderer/passes/FXAAPass.cpp
 	src/engine/renderer/passes/SMAAPass.cpp
-	src/engine/renderer/ui/UI.cpp
+	src/engine/renderer/ui/UIRenderer.cpp
 	src/engine/renderer/ui/UIBatch.cpp
+	src/engine/renderer/ui/widgets/Widget.cpp
+	src/engine/renderer/ui/widgets/FrameWidget.cpp
+	src/engine/renderer/ui/widgets/TextWidget.cpp
+	src/engine/renderer/ui/widgets/ButtonWidget.cpp
+	src/engine/renderer/ui/widgets/ImageWidget.cpp
+	src/engine/renderer/ui/widgets/UIManager.cpp
+	src/engine/renderer/ui/UILayoutSerializer.cpp
 	src/engine/renderer/BatchPool.cpp
 	src/engine/renderer/ConstantBuffers.cpp
 	src/engine/renderer/text/Font.cpp

@@ -18,7 +18,7 @@ extern "C" {
 }
 #endif // __cplusplus
 
-class CUI;
+class CUIManager;
 class CDebug;
 class CRenderQueueManager;
 class CScene;

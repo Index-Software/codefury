@@ -11,7 +11,7 @@ SOURCES := $(ENGINE)/src/app $(ENGINE)/src/engine $(ENGINE)/src/engine/config $(
             $(ENGINE)/src/engine/renderer $(ENGINE)/src/engine/renderer/shader $(ENGINE)/src/engine/renderer/material \
             $(ENGINE)/src/engine/renderer/texture $(ENGINE)/src/engine/renderer/text \
             $(ENGINE)/src/engine/renderer/ibl $(ENGINE)/src/engine/renderer/model \
-            $(ENGINE)/src/engine/renderer/ui $(ENGINE)/src/engine/renderer/passes \
+            $(ENGINE)/src/engine/renderer/ui $(ENGINE)/src/engine/renderer/ui/widgets $(ENGINE)/src/engine/renderer/passes \
             $(ENGINE)/src/engine/utils $(ENGINE)/src/engine/debug $(ENGINE)/src/engine/wren $(ENGINE)/src/engine/wren/wrenbind \
             $(ENGINE)/src/engine/display $(ENGINE)/src/engine/application \
             $(ENGINE)/thirdparty/mathsfury \

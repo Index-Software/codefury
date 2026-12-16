@@ -465,6 +465,22 @@ bool CTextRenderer::SetFontByName(const char* pName)
 	return SetFont(m_FontNames.Element(index));
 }
 
+CFontHandle CTextRenderer::GetFontByName(const char* pName)
+{
+	if (!pName)
+	{
+		return s_InvalidFontHandle;
+	}
+
+	const int32 index = m_FontNames.Find(CFixedString(pName));
+	if (index == m_FontNames.InvalidIndex())
+	{
+		return s_InvalidFontHandle;
+	}
+
+	return m_FontNames.Element(index);
+}
+
 void CTextRenderer::SetDefaultFont(CFontHandle hFont)
 {
 	if (!GetFont(hFont))

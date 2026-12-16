@@ -37,6 +37,11 @@ extern "C" {
 #include "ecs/components/Transform.h"
 #include "terrain/CTerrain.h"
 #include "scene/SceneComponentRegistry.h"
+#include "renderer/ui/widgets/Widget.h"
+#include "renderer/ui/widgets/FrameWidget.h"
+#include "renderer/ui/widgets/TextWidget.h"
+#include "renderer/ui/widgets/ButtonWidget.h"
+#include "renderer/ui/widgets/ImageWidget.h"
 
 class CFixedString;
 class CVector4;
@@ -458,6 +463,59 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 private:
 	template<typename T>
 	static void Wrap(WrenVM* pVM, int32 slot, const CRef<CEntityComponent>& v)
+	{
+		CWrenBindArg<CRef<T> >::SetAt(
+			pVM,
+			slot,
+			CRef<T>(static_cast<T*>(v.Get())));
+	}
+};
+
+template<>
+struct CWrenBindArg<CRef<CWidget> >
+{
+	static void Set(WrenVM* pVM, const CRef<CWidget>& v)
+	{
+		SetAt(pVM, 0, v);
+	}
+
+	static void SetAt(
+		WrenVM* pVM,
+		int32 slot,
+		const CRef<CWidget>& v)
+	{
+		if (!v.IsValid())
+		{
+			wrenSetSlotNull(pVM, slot);
+
+			return;
+		}
+
+		if (v->IsType("CButtonWidget"))
+		{
+			Wrap<CButtonWidget>(pVM, slot, v);
+		}
+		else if (v->IsType("CTextWidget"))
+		{
+			Wrap<CTextWidget>(pVM, slot, v);
+		}
+		else if (v->IsType("CFrameWidget"))
+		{
+			Wrap<CFrameWidget>(pVM, slot, v);
+		}
+		else if (v->IsType("CImageWidget"))
+		{
+			Wrap<CImageWidget>(pVM, slot, v);
+		}
+		else
+		{
+			Wrap<CWidget>(pVM, slot, v);
+		}
+	}
+
+private:
+	template<typename T>
+	static void Wrap(WrenVM* pVM, int32 slot, const CRef<CWidget>& v)
 	{
 		CWrenBindArg<CRef<T> >::SetAt(
 			pVM,

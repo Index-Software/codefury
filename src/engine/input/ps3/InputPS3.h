@@ -58,6 +58,7 @@ private:
 	int32 m_KeyEventCount;
 	bool m_KeyState[s_MaxKeys];
 	bool m_LastKeyState[s_MaxKeys];
+	bool m_IsDiscarded;
 };
 
 #endif // INPUT_PS3_H
