@@ -200,7 +200,7 @@ Install required build dependencies:
 
 - Fedora:
 ```bash
-sudo dnf install cmake gcc-c++ glfw-devel mesa-libGL-devel pkgconf-pkg-config ImageMagick
+sudo dnf install cmake gcc-c++ glfw-devel mesa-libGL-devel pkgconf-pkg-config ImageMagick libasan libubsan
 ```
 
 Build using the provided scripts:
@@ -216,7 +216,7 @@ Build using the provided scripts:
 
 ## Examples
 
-Build scripts prompt for an example to build: `Template` or `Demo`.
+Build scripts prompt for an example to build: `Template` or `Demo`, and for the build type: `Release` or `Debug`.
 
 - Template
 ![Template](media/Template.png)

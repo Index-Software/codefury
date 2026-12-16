@@ -9,7 +9,9 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
 	set(CODEFURY_STANDALONE ON)
 endif()
 
-set(CMAKE_BUILD_TYPE Release)
+if(NOT DEFINED CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release)
+endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g")
 	set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O0 -g")
@@ -318,6 +320,17 @@ if(BUILD_PS3)
 		add_dependencies(codefury content)
 	endif()
 else()
+	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+		add_compile_options(
+			-fsanitize=address
+			-fsanitize=undefined
+			-fno-omit-frame-pointer
+			-fno-optimize-sibling-calls)
+		add_link_options(
+			-fsanitize=address
+			-fsanitize=undefined)
+	endif()
+
 	find_package(OpenGL REQUIRED)
 	find_package(PkgConfig REQUIRED)
 	pkg_check_modules(GLFW3 glfw3)
