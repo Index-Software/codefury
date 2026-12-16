@@ -54,6 +54,7 @@ CRenderQueueManager::CRenderQueueManager() :
 	m_RenderOrigin(0.0, 0.0, 0.0),
 	m_pRenderer(CF_NULL)
 {
+	Set(this);
 }
 
 CRenderQueueManager::~CRenderQueueManager()

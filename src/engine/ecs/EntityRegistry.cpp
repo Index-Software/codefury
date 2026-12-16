@@ -22,6 +22,7 @@ CEntityRegistry::CEntityRegistry() :
 	m_WorldFrameCounter(1),
 	m_RecomputeCounter(0)
 {
+	Set(this);
 }
 
 CEntity CEntityRegistry::CreateEntity()

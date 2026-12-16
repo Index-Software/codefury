@@ -30,6 +30,7 @@ CDebug::CDebug(CUIRenderer* pRenderer, CUIManager* pManager) :
 	m_FPSSampleCount(0),
 	m_FrameTimeSampleCount(0)
 {
+	Set(this);
 }
 
 CDebug::~CDebug()

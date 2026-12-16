@@ -22,6 +22,11 @@ class IAudio : public CWrenBindSingleton<IAudio>
 {
 	WREN_SINGLETON_DECL()
 public:
+	IAudio()
+	{
+		Set(this);
+	}
+
 	virtual ~IAudio()
 	{
 	}

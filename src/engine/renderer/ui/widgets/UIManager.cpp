@@ -106,6 +106,8 @@ CUIManager::CUIManager() :
 	m_IsModalMouseCaptureActive(false),
 	m_WasMouseCapturedBeforeModal(false)
 {
+	Set(this);
+
 	for (int32 i = 0; i < s_MouseButtonCount; i++)
 	{
 		m_PreviousMouseButtons[i] = false;

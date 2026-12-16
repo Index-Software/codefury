@@ -37,6 +37,11 @@ class IInput : public CWrenBindSingleton<IInput>
 {
 	WREN_SINGLETON_DECL()
 public:
+	IInput()
+	{
+		Set(this);
+	}
+
 	virtual ~IInput()
 	{
 	}

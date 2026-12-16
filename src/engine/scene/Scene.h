@@ -33,6 +33,7 @@ public:
 		m_hMainCamera(0),
 		m_pFrameCamera(CF_NULL)
 	{
+		Set(this);
 	}
 
 	explicit CScene(CEntityRegistry* pRegistry) :
@@ -42,6 +43,7 @@ public:
 		m_hMainCamera(0),
 		m_pFrameCamera(CF_NULL)
 	{
+		Set(this);
 	}
 
 	~CScene()
