@@ -70,6 +70,88 @@ struct ScatterChunk_t
 	}
 };
 
+struct ScatterCellEntry_t
+{
+	uint64 m_Key;
+	int32 m_Chunk;
+};
+
+struct ScatterCellMap_t
+{
+	CUtlVector<ScatterCellEntry_t> m_Entries;
+	int32 m_Count;
+	int32 m_Mask;
+
+	void Init(int32 capacity)
+	{
+		m_Entries.SetCount(capacity);
+		for (int32 i = 0; i < capacity; i++)
+		{
+			m_Entries[i].m_Key = 0;
+			m_Entries[i].m_Chunk = -1;
+		}
+
+		m_Count = 0;
+		m_Mask = capacity - 1;
+	}
+
+	int32 Find(uint64 key) const
+	{
+		const uint64 mixed = key * 0x9E3779B97F4A7C15ull;
+		int32 slot = int32((mixed >> 32) & uint64(m_Mask));
+		for (int32 i = 0; i < m_Entries.Count(); i++)
+		{
+			const ScatterCellEntry_t& entry = m_Entries[slot];
+			if (entry.m_Chunk == -1)
+				return -1;
+
+			if (entry.m_Key == key)
+				return entry.m_Chunk;
+
+			slot = (slot + 1) & m_Mask;
+		}
+
+		return -1;
+	}
+
+	void Insert(uint64 key, int32 chunkIndex)
+	{
+		const uint64 mixed = key * 0x9E3779B97F4A7C15ull;
+		int32 slot = int32((mixed >> 32) & uint64(m_Mask));
+		for (int32 i = 0; i < m_Entries.Count(); i++)
+		{
+			ScatterCellEntry_t& entry = m_Entries[slot];
+			if (entry.m_Chunk == -1)
+			{
+				entry.m_Key = key;
+				entry.m_Chunk = chunkIndex;
+				m_Count++;
+
+				if ((m_Count + 1) * 10 > m_Entries.Count() * 7)
+					Rehash(m_Entries.Count() * 2);
+
+				return;
+			}
+
+			if (entry.m_Key == key)
+				return;
+
+			slot = (slot + 1) & m_Mask;
+		}
+	}
+
+	void Rehash(int32 newCapacity)
+	{
+		const CUtlVector<ScatterCellEntry_t> oldEntries = m_Entries;
+		Init(newCapacity);
+		for (int32 i = 0; i < oldEntries.Count(); i++)
+		{
+			if (oldEntries[i].m_Chunk != -1)
+				Insert(oldEntries[i].m_Key, oldEntries[i].m_Chunk);
+		}
+	}
+};
+
 inline float32 ScatterComputeScreenSize(
 	float32 boundingRadius,
 	float32 distance,

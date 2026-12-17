@@ -26,13 +26,6 @@ static CConfigVar s_rScatterMaxInstances(
 	65536,
 	ConfigVarNone);
 
-static int32 GetMaxInstancesPerScatter()
-{
-	const int32 value = s_rScatterMaxInstances.GetInt();
-
-	return value < 1 ? 1 : value;
-}
-
 static CConfigVar g_ScatterDensity(
 	"r_scatterDensity",
 	1.0f,
@@ -40,6 +33,20 @@ static CConfigVar g_ScatterDensity(
 	0.0f,
 	4.0f,
 	"Scales generated scatter density");
+
+static int32 GetMaxInstancesPerScatter()
+{
+	const int32 value = s_rScatterMaxInstances.GetInt();
+
+	return value < 1 ? 1 : value;
+}
+
+static uint64 ScatterPackCellKey(
+	int32 cellX,
+	int32 cellZ)
+{
+	return (uint64(uint32(cellX)) << 32) | uint64(uint32(cellZ));
+}
 
 SCENE_REGISTER_COMPONENT(CScatter);
 
@@ -374,6 +381,8 @@ void CScatter::Rebuild(
 	CUtlVector<int32> chunkCellXs;
 	CUtlVector<int32> chunkCellZs;
 	CUtlVector<CUtlVector<int32> > chunkInstanceIndices;
+	ScatterCellMap_t cellMap;
+	cellMap.Init(1024);
 	for (int32 i = 0; i < placed.Count(); i++)
 	{
 		const ScatterInstance_t& instance = placed[i];
@@ -381,26 +390,15 @@ void CScatter::Rebuild(
 			float64(instance.m_Position.m_X) / chunkSizeValue));
 		const int32 cellZ = int32(floor(
 			float64(instance.m_Position.m_Z) / chunkSizeValue));
-		int32 chunkIndex = -1;
-		for (int32 existingIndex = 0;
-			existingIndex < chunkCellXs.Count();
-			existingIndex++)
-		{
-			if (chunkCellXs[existingIndex] == cellX &&
-				chunkCellZs[existingIndex] == cellZ)
-			{
-				chunkIndex = existingIndex;
-
-				break;
-			}
-		}
-
+		const uint64 cellKey = ScatterPackCellKey(cellX, cellZ);
+		int32 chunkIndex = cellMap.Find(cellKey);
 		if (chunkIndex < 0)
 		{
 			chunkIndex = chunkCellXs.Count();
 			chunkCellXs.AddToTail(cellX);
 			chunkCellZs.AddToTail(cellZ);
 			chunkInstanceIndices.AddToTail(CUtlVector<int32>());
+			cellMap.Insert(cellKey, chunkIndex);
 		}
 
 		chunkInstanceIndices[chunkIndex].AddToTail(i);
