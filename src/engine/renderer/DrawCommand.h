@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef RENDERITEM_H
-#define RENDERITEM_H
+#ifndef DRAWCOMMAND_H
+#define DRAWCOMMAND_H
 
 #pragma once
 
@@ -22,8 +22,9 @@ class CMesh;
 class CScatter;
 class CTransform;
 
-struct RenderItem_t
+class CDrawCommand
 {
+public:
 	CMesh* m_pMesh;
 	CTransform* m_pTransform;
 	const IRenderable* m_pRenderable;
@@ -33,7 +34,7 @@ struct RenderItem_t
 	int32 m_SubMeshIndex;
 	int32 m_ChunkIndex;
 
-	RenderItem_t() :
+	CDrawCommand() :
 		m_pMesh(CF_NULL),
 		m_pTransform(CF_NULL),
 		m_pRenderable(CF_NULL),
@@ -45,7 +46,7 @@ struct RenderItem_t
 	{
 	}
 
-	RenderItem_t(
+	CDrawCommand(
 		uint32 hID,
 		const IRenderable* pRenderable,
 		float32 key = 0.0f) :
@@ -60,7 +61,7 @@ struct RenderItem_t
 	{
 	}
 
-	RenderItem_t(
+	CDrawCommand(
 		uint32 hID,
 		CMesh* pMesh,
 		CTransform* pTransform,
@@ -76,24 +77,8 @@ struct RenderItem_t
 		m_ChunkIndex(-1)
 	{
 	}
+
+	CMaterial* GetMaterial(IRenderer& renderer) const;
 };
 
-void SetDepthStencilForQueue(
-	IRenderer& renderer,
-	int32 queueID,
-	bool overrideDepthWrite = false);
-
-CMaterial* GetMaterialForRenderItem(
-	const RenderItem_t& renderItem,
-	IRenderer& renderer);
-
-void DrawRenderItem(
-	const RenderItem_t& renderItem,
-	IRenderer& renderer,
-	CConstantBuffers& constantBuffers,
-	const CMatrix4& viewProjection,
-	const CVector3d& renderOrigin,
-	CMaterial* pMaterial = CF_NULL,
-	bool isAddPass = false);
-
-#endif // RENDERITEM_H
+#endif // DRAWCOMMAND_H

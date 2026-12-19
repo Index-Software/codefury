@@ -8,7 +8,8 @@
 
 #include "MainLightShadowPass.h"
 #include "renderer/RenderQueue.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
+#include "renderer/CFrustum.h"
 #include "ecs/components/Scatter.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
@@ -239,6 +240,11 @@ static void DrawShadowCasters(
 	CRenderQueueManager* pManager,
 	const CMatrix4& lightSpaceMatrix)
 {
+	CFrustum frustum(
+		*context.m_pRenderer,
+		lightSpaceMatrix,
+		pManager->GetRenderOrigin());
+
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
 		RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
@@ -248,30 +254,35 @@ static void DrawShadowCasters(
 			continue;
 		}
 
-		::SetDepthStencilForQueue(
+		pManager->SetDepthStencilForQueue(
 			*context.m_pRenderer,
 			queueEntry.m_QueueID);
 		BlendState_t blendStateConfig;
 		blendStateConfig.m_IsEnabled = false;
 		context.m_pRenderer->SetBlendState(blendStateConfig);
 
-		for (int32 j = 0; j < queueEntry.m_Items.Count(); j++)
+		for (int32 j = 0; j < queueEntry.m_Commands.Count(); j++)
 		{
-			const RenderItem_t& renderItem = queueEntry.m_Items[j];
-			if (renderItem.m_pRenderable &&
-				!renderItem.m_pRenderable->IsShadowCaster())
+			const CDrawCommand& drawCommand = queueEntry.m_Commands[j];
+			if (drawCommand.m_pRenderable &&
+				!drawCommand.m_pRenderable->IsShadowCaster())
 			{
 				continue;
 			}
 
-			if (renderItem.m_pScatter &&
-				!renderItem.m_pScatter->GetCastShadows())
+			if (drawCommand.m_pScatter &&
+				!drawCommand.m_pScatter->GetCastShadows())
 			{
 				continue;
 			}
 
-			CMaterial* pMaterial = ::GetMaterialForRenderItem(
-				renderItem,
+			if (drawCommand.m_pScatter &&
+				!frustum.IsVisible(drawCommand))
+			{
+				continue;
+			}
+
+			CMaterial* pMaterial = drawCommand.GetMaterial(
 				*context.m_pRenderer);
 			CMaterial* pCastMaterial =
 				context.m_pShadowResources->GetCastMaterialFor(
@@ -291,10 +302,9 @@ static void DrawShadowCasters(
 					CVector4(0.0f, 0.0f, 0.0f, 0.0f));
 			}
 
-			::DrawRenderItem(
-				renderItem,
+			pManager->DrawCommand(
+				drawCommand,
 				*context.m_pRenderer,
-				*context.m_pConstantBuffers,
 				lightSpaceMatrix,
 				pManager->GetRenderOrigin(),
 				pCastMaterial);

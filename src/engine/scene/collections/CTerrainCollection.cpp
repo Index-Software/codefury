@@ -12,7 +12,7 @@
 #include "ecs/components/Transform.h"
 #include "terrain/CTerrain.h"
 #include "renderer/material/Material.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
 #include "renderer/RenderQueue.h"
 #include "dbg.h"
 
@@ -73,15 +73,15 @@ void CTerrainCollection::Collect(SceneCollectionContext_t& context)
 				continue;
 			}
 
-			RenderItem_t item(
+			CDrawCommand command(
 				hID,
 				pRenderable,
 				selections[selectionIndex].m_SortKey);
-			CMaterial* pMaterial = GetMaterialForRenderItem(item, context.m_Renderer);
+			CMaterial* pMaterial = command.GetMaterial(context.m_Renderer);
 			int32 queue = pMaterial
 				? pMaterial->GetRenderQueue()
 				: RenderQueue_t::Opaque;
-			context.m_RenderQueueManager.AddItem(queue, item);
+			context.m_RenderQueueManager.AddCommand(queue, command);
 		}
 	}
 }

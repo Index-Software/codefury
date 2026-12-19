@@ -2,6 +2,7 @@ foreign class CSkybox {
   foreign construct new()
 
   foreign init
+  foreign loadFromFile(path)
   foreign setMaterial(material)
   foreign setPosition(position)
 

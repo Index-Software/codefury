@@ -13,7 +13,7 @@
 #include "ecs/components/Mesh.h"
 #include "renderer/model/ModelData.h"
 #include "renderer/material/Material.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
 #include "renderer/RenderQueue.h"
 #include "debug/Profiler.h"
 
@@ -34,7 +34,7 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 
 			CTransform* pTransform =
 				context.m_pRegistry->GetComponent<CTransform>(hID);
-			pScatter->EnsureBuilt(context.m_Renderer, pTransform);
+			pScatter->Update(context.m_Renderer, pTransform);
 			CMesh* pMesh = pScatter->GetMesh();
 			if (!pMesh || !pMesh->HasSubMeshes())
 			{
@@ -60,6 +60,18 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 				subMeshCount = uint32(subMeshes.Count()) - firstSubMesh;
 			}
 
+			CUtlVector<int32> subMeshMaterialsQueues;
+			for (uint32 i = firstSubMesh;
+				i < firstSubMesh + subMeshCount;
+				i++)
+			{
+				CMaterial* pMaterial = pMesh->GetMaterialForSubMesh(
+					static_cast<int32>(i),
+					context.m_Renderer);
+				subMeshMaterialsQueues.AddToTail(
+					pMaterial ? pMaterial->GetRenderQueue() : 0);
+			}
+
 			for (int32 chunkIndex = 0;
 				chunkIndex < pScatter->GetChunkCount();
 				chunkIndex++)
@@ -70,24 +82,42 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 					continue;
 				}
 
+				const CVector3d chunkWorldCenter =
+					pChunk->m_Anchor + CVector3d(pChunk->m_Center);
+				const CVector3d chunkOffset =
+					chunkWorldCenter - context.m_CameraPos;
+				const float32 chunkDistance = float32(chunkOffset.Length());
+				const float32 drawDistance = pScatter->GetDrawDistance();
+				if (drawDistance > 0.0f && chunkDistance > drawDistance)
+				{
+					continue;
+				}
+
+				const float32 boundingRadius =
+					pMesh->GetAABBExtent().Length() * pChunk->m_MaxScale;
+				const float32 screenSize = ScatterComputeScreenSize(
+					boundingRadius,
+					chunkDistance,
+					context.m_TanHalfFOV,
+					context.m_LodBias);
+				pScatter->SelectChunkLod(chunkIndex, screenSize);
+
 				const CVector3d cameraOffset = pChunk->m_Anchor - context.m_CameraPos;
 				const float32 sortKey = float32(cameraOffset.LengthSq());
 				for (uint32 i = firstSubMesh;
 					i < firstSubMesh + subMeshCount;
 					i++)
 				{
-					RenderItem_t item;
-					item.m_pMesh = pMesh;
-					item.m_pTransform = CF_NULL;
-					item.m_pScatter = pScatter;
-					item.m_SortKey = sortKey;
-					item.m_hEntity = hID;
-					item.m_SubMeshIndex = static_cast<int32>(i);
-					item.m_ChunkIndex = chunkIndex;
-					CMaterial* pMaterial =
-						GetMaterialForRenderItem(item, context.m_Renderer);
-					int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
-					context.m_RenderQueueManager.AddItem(queue, item);
+					CDrawCommand command;
+					command.m_pMesh = pMesh;
+					command.m_pTransform = nullptr;
+					command.m_pScatter = pScatter;
+					command.m_SortKey = sortKey;
+					command.m_hEntity = hID;
+					command.m_SubMeshIndex = static_cast<int32>(i);
+					command.m_ChunkIndex = chunkIndex;
+					int32 queue = subMeshMaterialsQueues[i - firstSubMesh];
+					context.m_RenderQueueManager.AddCommand(queue, command);
 				}
 			}
 		}

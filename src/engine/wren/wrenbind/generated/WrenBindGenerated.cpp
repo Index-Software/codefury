@@ -2715,6 +2715,11 @@ static void WrenBindForward_CSkybox_init_0param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->Init());
 }
 
+static void WrenBindForward_CSkybox_loadFromFile_1param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->LoadFromFile(wrenGetSlotString(pVM, 1)));
+}
+
 static void WrenBindForward_CSkybox_setMaterial_1param(WrenVM* pVM)
 {
 	wrenSetSlotBool(pVM, 0, static_cast<CSkybox*>(HandleToPtr(GetForeign(pVM, 0)))->SetMaterial(static_cast<CMaterial*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1))))));
@@ -3798,6 +3803,17 @@ static void WrenBindForward_CScatter_setChunkSize_1param(WrenVM* pVM)
 static void WrenBindForward_CScatter_getChunkSize_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetChunkSize()));
+}
+
+static void WrenBindForward_CScatter_setDrawDistance_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetDrawDistance(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getDrawDistance_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetDrawDistance()));
 }
 
 static void WrenBindForward_CScatter_setCastShadows_1param(WrenVM* pVM)
@@ -5137,6 +5153,7 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CTransform", "lookAt(_)", WrenFwd_CTransform_LookAt, false),
 	BIND("CSkybox", "init new()", WrenBindForward_CSkybox_init_new_0param, false),
 	BIND("CSkybox", "init", WrenBindForward_CSkybox_init_0param, false),
+	BIND("CSkybox", "loadFromFile(_)", WrenBindForward_CSkybox_loadFromFile_1param, false),
 	BIND("CSkybox", "setMaterial(_)", WrenBindForward_CSkybox_setMaterial_1param, false),
 	BIND("CSkybox", "setPosition(_)", WrenBindForward_CSkybox_setPosition_1param, false),
 	BIND("CSkybox", "getMesh", WrenBindForward_CSkybox_getMesh_0param, false),
@@ -5342,6 +5359,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScatter", "getChunkCount", WrenBindForward_CScatter_getChunkCount_0param, false),
 	BIND("CScatter", "setChunkSize(_)", WrenBindForward_CScatter_setChunkSize_1param, false),
 	BIND("CScatter", "getChunkSize", WrenBindForward_CScatter_getChunkSize_0param, false),
+	BIND("CScatter", "setDrawDistance(_)", WrenBindForward_CScatter_setDrawDistance_1param, false),
+	BIND("CScatter", "getDrawDistance", WrenBindForward_CScatter_getDrawDistance_0param, false),
 	BIND("CScatter", "setCastShadows(_)", WrenBindForward_CScatter_setCastShadows_1param, false),
 	BIND("CScatter", "getCastShadows", WrenBindForward_CScatter_getCastShadows_0param, false),
 	BIND("CTerrain", "init new()", WrenBindForward_CTerrain_init_new_0param, false),

@@ -33,12 +33,12 @@ void CSkyboxCollection::Collect(SceneCollectionContext_t& context)
 			}
 		}
 
-		RenderItem_t skybox(
+		CDrawCommand skybox(
 			0,
 			context.m_pSkybox->GetMesh(),
 			context.m_pSkybox->GetTransform(),
 			0.0f,
 			-1);
-		context.m_RenderQueueManager.AddItem(RenderQueue_t::Background, skybox);
+		context.m_RenderQueueManager.AddCommand(RenderQueue_t::Background, skybox);
 	}
 }

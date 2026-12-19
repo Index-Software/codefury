@@ -86,8 +86,10 @@ set(ENGINE_SRCS
 	src/engine/renderer/ibl/EnvironmentPrefilter.cpp
 	src/engine/renderer/ibl/EnvironmentSerializer.cpp
 	src/engine/renderer/ibl/EnvironmentLighting.cpp
-	src/engine/renderer/RenderItem.cpp
+	src/engine/renderer/CFrustum.cpp
+	src/engine/renderer/DrawCommand.cpp
 	src/engine/renderer/ShadowResources.cpp
+	src/engine/renderer/ShadowCache.cpp
 	src/engine/renderer/shader/Shader.cpp
 	src/engine/renderer/Skybox.cpp
 	src/engine/renderer/MeshBuilder.cpp

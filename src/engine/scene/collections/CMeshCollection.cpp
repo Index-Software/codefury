@@ -12,7 +12,7 @@
 #include "ecs/components/Transform.h"
 #include "renderer/model/ModelData.h"
 #include "renderer/material/Material.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
 #include "renderer/RenderQueue.h"
 #include "mathsfury/Maths.h"
 
@@ -22,6 +22,11 @@ static float32 ComputeScreenSize(
 	const CVector3d& cameraPos,
 	float32 tanHalfFOV)
 {
+	if (tanHalfFOV <= 0.0f)
+	{
+		return 0.0f;
+	}
+
 	CMatrix4 worldMatrix(1.0f);
 	const CVector3& modelCenter = mesh.GetAABBCenter();
 	CVector3 worldCenter;
@@ -88,7 +93,7 @@ void CMeshCollection::Collect(SceneCollectionContext_t& context)
 			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
 			CModel* pModel = pMesh->GetData();
 			int32 selectedLod = 0;
-			if (pModel && pModel->GetLodCount() > 1 && context.m_HasValidFov)
+			if (pModel && pModel->GetLodCount() > 1)
 			{
 				const float32 screenSize = ComputeScreenSize(
 					*pMesh,
@@ -125,23 +130,23 @@ void CMeshCollection::Collect(SceneCollectionContext_t& context)
 				i < firstSubMesh + subMeshCount;
 				i++)
 			{
-				RenderItem_t item(
+				CDrawCommand command(
 					hID,
 					pMesh,
 					pTransform,
 					sortKey,
 					static_cast<int32>(i));
-				CMaterial* pMaterial = GetMaterialForRenderItem(item, context.m_Renderer);
+				CMaterial* pMaterial = command.GetMaterial(context.m_Renderer);
 				int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
-				context.m_RenderQueueManager.AddItem(queue, item);
+				context.m_RenderQueueManager.AddCommand(queue, command);
 			}
 		}
 		else
 		{
-			RenderItem_t item(hID, pMesh, pTransform, sortKey, -1);
-			CMaterial* pMaterial = GetMaterialForRenderItem(item, context.m_Renderer);
+			CDrawCommand command(hID, pMesh, pTransform, sortKey, -1);
+			CMaterial* pMaterial = command.GetMaterial(context.m_Renderer);
 			int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
-			context.m_RenderQueueManager.AddItem(queue, item);
+			context.m_RenderQueueManager.AddCommand(queue, command);
 		}
 	}
 }

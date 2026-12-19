@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "scene/SceneComponentRegistry.h"
+#include "scene/SceneData.h"
 #include "dbg.h"
 #include <string.h>
 
@@ -144,4 +145,50 @@ bool CSceneComponentRegistry::ApplyProperty(
 		pComponent,
 		property.m_MemberData,
 		value);
+}
+
+bool CSceneComponentRegistry::ApplyProperties(
+	CEntityComponent* pComponent,
+	const SceneComponentType_t& type,
+	const SceneComponentData_t& componentData,
+	const char* pEntityName)
+{
+	bool isApplied = true;
+	for (int32 p = 0; p < componentData.m_Properties.Count(); p++)
+	{
+		const ScenePropertyData_t& propertyData =
+			componentData.m_Properties[p];
+		const SceneComponentProperty_t* pProperty =
+			FindProperty(
+				type,
+				propertyData.m_Name.c_str());
+		if (!pProperty)
+		{
+			Warning(
+				"[CSceneComponentRegistry] Unknown property %s of "
+				"component %s for entity %s\n",
+				propertyData.m_Name.c_str(),
+				componentData.m_TypeName.c_str(),
+				pEntityName);
+			isApplied = false;
+
+			continue;
+		}
+
+		if (!ApplyProperty(
+				pComponent,
+				*pProperty,
+				propertyData.m_Value))
+		{
+			Warning(
+				"[CSceneComponentRegistry] Failed to apply property %s of "
+				"component %s for entity %s\n",
+				propertyData.m_Name.c_str(),
+				componentData.m_TypeName.c_str(),
+				pEntityName);
+			isApplied = false;
+		}
+	}
+
+	return isApplied;
 }

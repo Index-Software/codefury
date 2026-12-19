@@ -34,7 +34,6 @@ struct SceneCollectionContext_t
 	CVector3d m_CameraPos;
 	float32 m_LodBias;
 	float32 m_TanHalfFOV;
-	bool m_HasValidFov;
 
 	SceneCollectionContext_t(
 		const CUtlVector<uint32>& entities,
@@ -56,8 +55,7 @@ struct SceneCollectionContext_t
 		m_pCamera(pCamera),
 		m_CameraPos(cameraPos),
 		m_LodBias(0.0f),
-		m_TanHalfFOV(0.0f),
-		m_HasValidFov(false)
+		m_TanHalfFOV(0.0f)
 	{
 	}
 };

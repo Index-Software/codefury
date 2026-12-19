@@ -24,6 +24,8 @@
 #include <limits.h>
 #include <string.h>
 
+struct SceneComponentData_t;
+
 template<int MinValue = INT_MIN, int MaxValue = INT_MAX>
 struct ScenePropertyRange_t
 {
@@ -538,6 +540,11 @@ public:
 		CEntityComponent* pComponent,
 		const SceneComponentProperty_t& property,
 		const SceneValue_t& value);
+	static bool ApplyProperties(
+		CEntityComponent* pComponent,
+		const SceneComponentType_t& type,
+		const SceneComponentData_t& componentData,
+		const char* pEntityName);
 private:
 	static CUtlVector<SceneComponentType_t>& Instance();
 	static SceneComponentType_t* FindTypeMutable(const char* pTypeName);

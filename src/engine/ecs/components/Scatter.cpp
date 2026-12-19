@@ -62,6 +62,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_pMesh(other.m_pMesh),
 	m_hInstanceBuffer(0),
 	m_ChunkSize(other.m_ChunkSize),
+	m_DrawDistance(other.m_DrawDistance),
 	m_pRenderer(CF_NULL),
 	m_CastShadows(other.m_CastShadows),
 	m_Seed(other.m_Seed),
@@ -95,6 +96,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_pMesh = other.m_pMesh;
 		m_hInstanceBuffer = 0;
 		m_ChunkSize = other.m_ChunkSize;
+		m_DrawDistance = other.m_DrawDistance;
 		m_pRenderer = CF_NULL;
 		m_CastShadows = other.m_CastShadows;
 		m_Seed = other.m_Seed;
@@ -138,6 +140,7 @@ void CScatter::RegisterSchema()
 		SceneComponentProperty_t("heightOffset", &CScatter::m_HeightOffset),
 		SceneComponentProperty_t("exclusions", &CScatter::m_Exclusions),
 		SceneComponentProperty_t("castShadows", &CScatter::m_CastShadows),
+		SceneComponentProperty_t("drawDistance", &CScatter::m_DrawDistance),
 	};
 	CSceneComponentRegistry::Register<CScatter>("Scatter", properties);
 }
@@ -229,7 +232,7 @@ void CScatter::ClearInstances()
 	m_IsDirty = true;
 }
 
-void CScatter::EnsureBuilt(IRenderer& renderer, const CTransform* pTransform)
+void CScatter::Update(IRenderer& renderer, const CTransform* pTransform)
 {
 	CMatrix4 worldBasis(1.0f);
 	CVector3d worldPosition(0.0, 0.0, 0.0);
@@ -246,7 +249,7 @@ void CScatter::EnsureBuilt(IRenderer& renderer, const CTransform* pTransform)
 		return;
 	}
 
-	Rebuild(renderer, worldBasis, worldPosition);
+	BuildInstances(renderer, worldBasis, worldPosition);
 	m_CachedWorldBasis = worldBasis;
 	m_CachedWorldPosition = worldPosition;
 	m_HasBuilt = true;
@@ -294,7 +297,7 @@ void CScatter::ReleaseInstanceBuffer()
 	m_hInstanceBuffer = 0;
 }
 
-void CScatter::Rebuild(
+void CScatter::BuildInstances(
 	IRenderer& renderer,
 	const CMatrix4& worldBasis,
 	const CVector3d& worldPosition)

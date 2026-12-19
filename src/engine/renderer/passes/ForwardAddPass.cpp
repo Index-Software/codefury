@@ -9,7 +9,7 @@
 #include "ForwardAddPass.h"
 #include "renderer/RenderQueue.h"
 #include "shaders/ShaderBindings.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
 #include "ecs/components/Light.h"
 #include "ecs/components/Camera.h"
 #include "mathsfury/Vector4.h"
@@ -246,8 +246,8 @@ void CForwardAddPass::Render(
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
 		RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
-		CUtlVector<RenderItem_t>& items = queueEntry.m_Items;
-		if (items.IsEmpty())
+		CUtlVector<CDrawCommand>& commands = queueEntry.m_Commands;
+		if (commands.IsEmpty())
 		{
 			continue;
 		}
@@ -257,7 +257,7 @@ void CForwardAddPass::Render(
 			continue;
 		}
 
-		::SetDepthStencilForQueue(
+		pManager->SetDepthStencilForQueue(
 			*context.m_pRenderer,
 			queueEntry.m_QueueID,
 			true);
@@ -265,11 +265,10 @@ void CForwardAddPass::Render(
 			queueEntry.m_QueueID == RenderQueue_t::Cutoff &&
 			context.m_pRenderer->GetMSAASampleCount() > 1);
 
-		for (int32 j = 0; j < items.Count(); j++)
+		for (int32 j = 0; j < commands.Count(); j++)
 		{
-			const RenderItem_t& renderItem = items[j];
-			CMaterial* pMaterial = ::GetMaterialForRenderItem(
-				renderItem,
+			const CDrawCommand& drawCommand = commands[j];
+			CMaterial* pMaterial = drawCommand.GetMaterial(
 				*context.m_pRenderer);
 
 			if (hPointShadowMapTexture != 0)
@@ -281,10 +280,9 @@ void CForwardAddPass::Render(
 					TextureWrapMode_t::ClampToEdge);
 			}
 
-			::DrawRenderItem(
-				renderItem,
+			pManager->DrawCommand(
+				drawCommand,
 				*context.m_pRenderer,
-				*context.m_pConstantBuffers,
 				context.m_ViewProjection,
 				pManager->GetRenderOrigin(),
 				pMaterial,

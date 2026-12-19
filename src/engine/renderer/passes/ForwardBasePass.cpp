@@ -9,13 +9,14 @@
 #include "ForwardBasePass.h"
 #include "renderer/RenderQueue.h"
 #include "shaders/ShaderBindings.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
+#include "renderer/CFrustum.h"
 #include "ecs/components/Light.h"
 #include "renderer/material/Material.h"
 #include "renderer/texture/Texture.h"
 
-static void RenderItems(
-	const CUtlVector<const RenderItem_t*>& items,
+static void DrawCommands(
+	const CUtlVector<const CDrawCommand*>& commands,
 	RenderPassContext_t& context,
 	CRenderQueueManager* pManager,
 	bool isBlendEnabled,
@@ -25,11 +26,10 @@ static void RenderItems(
 	blendStateConfig.m_IsEnabled = isBlendEnabled;
 	context.m_pRenderer->SetBlendState(blendStateConfig);
 
-	for (int32 i = 0; i < items.Count(); i++)
+	for (int32 i = 0; i < commands.Count(); i++)
 	{
-		const RenderItem_t* pItem = items[i];
-		CMaterial* pMaterial = ::GetMaterialForRenderItem(
-			*pItem,
+		const CDrawCommand* pCommand = commands[i];
+		CMaterial* pMaterial = pCommand->GetMaterial(
 			*context.m_pRenderer);
 
 		if (hShadowMapTexture != 0)
@@ -48,10 +48,9 @@ static void RenderItems(
 
 		context.m_pEnvironmentLighting->Bind();
 
-		::DrawRenderItem(
-			*pItem,
+		pManager->DrawCommand(
+			*pCommand,
 			*context.m_pRenderer,
-			*context.m_pConstantBuffers,
 			context.m_ViewProjection,
 			pManager->GetRenderOrigin(),
 			pMaterial);
@@ -96,41 +95,61 @@ void CForwardBasePass::Render(
 	TextureHandle hShadowMapTexture =
 		context.m_pShadowResources->GetMainTexture();
 
+	CFrustum frustum(
+		*context.m_pRenderer,
+		context.m_ViewProjection,
+		pManager->GetRenderOrigin());
+
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
 		RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
-		CUtlVector<RenderItem_t>& items = queueEntry.m_Items;
-		if (items.IsEmpty())
+		CUtlVector<CDrawCommand>& commands = queueEntry.m_Commands;
+		if (commands.IsEmpty())
 		{
 			continue;
 		}
 
-		CUtlVector<const RenderItem_t*> opaqueItems;
-		CUtlVector<const RenderItem_t*> transparentItems;
+		CUtlVector<const CDrawCommand*> opaqueCommands;
+		CUtlVector<const CDrawCommand*> transparentCommands;
 		int32 queueID = queueEntry.m_QueueID;
-		::SetDepthStencilForQueue(*context.m_pRenderer, queueID);
+		pManager->SetDepthStencilForQueue(*context.m_pRenderer, queueID);
 		context.m_pRenderer->SetAlphaToCoverageEnabled(
 			queueID == RenderQueue_t::Cutoff &&
 			context.m_pRenderer->GetMSAASampleCount() > 1);
 
-		for (int32 j = 0; j < items.Count(); j++)
+		for (int32 j = 0; j < commands.Count(); j++)
 		{
-			const RenderItem_t& renderItem = items[j];
-			CMaterial* pMaterial = ::GetMaterialForRenderItem(
-				renderItem,
+			const CDrawCommand& drawCommand = commands[j];
+			if (drawCommand.m_pScatter &&
+				!frustum.IsVisible(drawCommand))
+			{
+				continue;
+			}
+
+			CMaterial* pMaterial = drawCommand.GetMaterial(
 				*context.m_pRenderer);
 			if (pMaterial && pMaterial->GetAlphaBlending())
 			{
-				transparentItems.AddToTail(&renderItem);
+				transparentCommands.AddToTail(&drawCommand);
 			}
 			else
 			{
-				opaqueItems.AddToTail(&renderItem);
+				opaqueCommands.AddToTail(&drawCommand);
 			}
 		}
 
-		RenderItems(opaqueItems, context, pManager, false, hShadowMapTexture);
-		RenderItems(transparentItems, context, pManager, true, hShadowMapTexture);
+		DrawCommands(
+			opaqueCommands,
+			context,
+			pManager,
+			false,
+			hShadowMapTexture);
+		DrawCommands(
+			transparentCommands,
+			context,
+			pManager,
+			true,
+			hShadowMapTexture);
 	}
 
 	context.m_pRenderer->SetAlphaToCoverageEnabled(false);

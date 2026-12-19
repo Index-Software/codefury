@@ -98,6 +98,9 @@ public:
 		int32 index,
 		CMaterial* pMaterial) WREN_BIND("setMaterial(_,_)");
 	CMaterial* GetMaterial(int32 index) const;
+	CMaterial* GetMaterialForSubMesh(
+		int32 subMeshIndex,
+		IRenderer& renderer);
 	int32 GetMaterialCount() const WREN_BIND("getMaterialCount")
 	{
 		return m_Materials.Count();

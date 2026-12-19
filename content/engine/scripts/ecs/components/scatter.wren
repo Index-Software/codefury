@@ -53,6 +53,10 @@ foreign class CScatter {
 
   foreign getChunkSize
 
+  foreign setDrawDistance(drawDistance)
+
+  foreign getDrawDistance
+
   foreign setCastShadows(castShadows)
 
   foreign getCastShadows

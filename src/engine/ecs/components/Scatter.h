@@ -168,30 +168,6 @@ inline float32 ScatterComputeScreenSize(
 	return boundingRadius / (clampedDistance * tanHalfFOV) * lodBias;
 }
 
-inline float32 ScatterTanHalfFOVFromViewProjection(const CMatrix4& viewProjection)
-{
-	const float32 row3X = viewProjection.m_Data[3];
-	const float32 row3Y = viewProjection.m_Data[7];
-	const float32 row3Z = viewProjection.m_Data[11];
-	const float32 row3LengthSq = row3X * row3X + row3Y * row3Y + row3Z * row3Z;
-	if (row3LengthSq < 0.25f)
-	{
-		return 0.0f;
-	}
-
-	const float32 row1X = viewProjection.m_Data[1];
-	const float32 row1Y = viewProjection.m_Data[5];
-	const float32 row1Z = viewProjection.m_Data[9];
-	const float32 row1Length = CMaths::Sqrt(
-		row1X * row1X + row1Y * row1Y + row1Z * row1Z);
-	if (row1Length <= 0.0f)
-	{
-		return 0.0f;
-	}
-
-	return 1.0f / row1Length;
-}
-
 class CScatter : public CEntityComponent
 {
 public:
@@ -200,6 +176,7 @@ public:
 		m_CachedWorldPosition(0.0, 0.0, 0.0),
 		m_hInstanceBuffer(0),
 		m_ChunkSize(16.0f),
+		m_DrawDistance(0.0f),
 		m_pRenderer(CF_NULL),
 		m_CastShadows(true),
 		m_Seed(0),
@@ -223,6 +200,7 @@ public:
 		m_CachedWorldPosition(0.0, 0.0, 0.0),
 		m_hInstanceBuffer(0),
 		m_ChunkSize(16.0f),
+		m_DrawDistance(0.0f),
 		m_pRenderer(CF_NULL),
 		m_CastShadows(true),
 		m_Seed(0),
@@ -412,6 +390,21 @@ public:
 		return m_ChunkSize;
 	}
 
+	void SetDrawDistance(float32 drawDistance) WREN_BIND("setDrawDistance(_)")
+	{
+		if (drawDistance < 0.0f)
+		{
+			return;
+		}
+
+		m_DrawDistance = drawDistance;
+	}
+
+	float32 GetDrawDistance() const WREN_BIND("getDrawDistance")
+	{
+		return m_DrawDistance;
+	}
+
 	void SetCastShadows(bool castShadows) WREN_BIND("setCastShadows(_)")
 	{
 		m_CastShadows = castShadows;
@@ -447,9 +440,9 @@ public:
 		return m_hInstanceBuffer;
 	}
 
-	void EnsureBuilt(IRenderer& renderer, const CTransform* pTransform);
+	void Update(IRenderer& renderer, const CTransform* pTransform);
 private:
-	void Rebuild(
+	void BuildInstances(
 		IRenderer& renderer,
 		const CMatrix4& worldBasis,
 		const CVector3d& worldPosition);
@@ -465,6 +458,7 @@ private:
 	CRef<CMesh> m_pMesh;
 	BufferHandle m_hInstanceBuffer;
 	float32 m_ChunkSize;
+	float32 m_DrawDistance;
 	IRenderer* m_pRenderer;
 	bool m_CastShadows;
 	int32 m_Seed;

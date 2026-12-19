@@ -12,7 +12,7 @@
 #pragma once
 
 #include "renderer/Renderer.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
 #include "renderer/RenderTypes.h"
 #include "WrenBind.h"
 #include "utils/UtlVector.h"
@@ -44,6 +44,12 @@ struct RenderQueue_t
 	};
 };
 
+static inline bool IsShadowCasterQueue(int32 queueID)
+{
+	return queueID != RenderQueue_t::Background &&
+		queueID < RenderQueue_t::Transparent;
+}
+
 struct ShadowCascade_t
 {
 	CVector4 m_Scale[4];
@@ -63,7 +69,7 @@ struct ShadowCascade_t
 
 struct RenderQueueEntry_t
 {
-	CUtlVector<RenderItem_t> m_Items;
+	CUtlVector<CDrawCommand> m_Commands;
 	int32 m_QueueID;
 
 	RenderQueueEntry_t() :
@@ -128,7 +134,7 @@ public:
 	void Init(IRenderer& renderer);
 	void Shutdown();
 	void Clear() WREN_BIND_SINGLETON("clear()", s_pRenderQueue);
-	void AddItem(int32 queueID, const RenderItem_t& renderItem);
+	void AddCommand(int32 queueID, const CDrawCommand& drawCommand);
 	void SortQueues();
 	void SetRenderOrigin(const CVector3d& origin);
 	const CVector3d& GetRenderOrigin() const
@@ -142,6 +148,19 @@ public:
 	void SetGlobalEnvironmentMap(CTexture* pTexture) WREN_BIND_SINGLETON(
 		"setGlobalEnvironmentMap(_)",
 		s_pRenderQueue);
+	void SetDepthStencilForQueue(
+		IRenderer& renderer,
+		int32 queueID,
+		bool overrideDepthWrite = false) const;
+
+	void DrawCommand(
+		const CDrawCommand& drawCommand,
+		IRenderer& renderer,
+		const CMatrix4& transform,
+		const CVector3d& renderOrigin,
+		CMaterial* pMaterial = nullptr,
+		bool isAddPass = false);
+
 	void Render(
 		IRenderer& renderer,
 		const CMatrix4& viewProjection,
@@ -155,7 +174,6 @@ public:
 		bool isAddPass = false,
 		int32 currentLightIndex = -1,
 		const CCamera* pCamera = CF_NULL);
-
 private:
 	CVector3d m_RenderOrigin;
 	LightContext_t m_LightContext;
@@ -172,7 +190,7 @@ private:
 	CUtlVector<IRenderPass*> m_Passes;
 	CUtlVector<float32> m_SortKeys;
 	CUtlVector<int32> m_SortOrder;
-	CUtlVector<RenderItem_t> m_SortedItems;
+	CUtlVector<CDrawCommand> m_SortedCommands;
 
 	CRef<CTexture> m_pGlobalEnvironmentMap;
 	IRenderer* m_pRenderer;

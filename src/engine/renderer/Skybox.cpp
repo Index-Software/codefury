@@ -9,6 +9,10 @@
 #include "Skybox.h"
 #include "MeshBuilder.h"
 #include "RenderQueue.h"
+#include "renderer/shader/Shader.h"
+#include "renderer/texture/Texture.h"
+#include "renderer/texture/TextureCache.h"
+#include "utils/AssetDatabase.h"
 #include "mathsfury/Maths.h"
 
 CSkybox::CSkybox(IRenderer* pRenderer) :
@@ -23,6 +27,80 @@ bool CSkybox::Init()
 	m_pTransform->SetPosition(CVector3d(0.0, 0.0, 0.0));
 
 	return true;
+}
+
+bool CSkybox::LoadFromFile(const char* pPath)
+{
+	CRef<CShader> shader = CRef<CShader>::Create(m_pRenderer);
+	if (!shader.IsValid() ||
+		!shader->CreateFromSource("skybox/SkyboxCubemap"))
+	{
+		Warning("[CSkybox] Failed to create skybox shader\n");
+
+		return false;
+	}
+
+	shader->SetType(ShaderType_t::Skybox);
+
+	CRef<CTexture> texture = CTextureCache::LoadFromFile(
+		m_pRenderer,
+		pPath);
+	if (!texture.IsValid())
+	{
+		Warning("[CSkybox] Failed to load skybox texture %s\n", pPath);
+
+		return false;
+	}
+
+	shader->AddTexture(texture.Get(), 0);
+
+	CRef<CMaterial> material = CRef<CMaterial>::Create(m_pRenderer);
+	if (!material.IsValid())
+	{
+		Warning("[CSkybox] Failed to create skybox material\n");
+
+		return false;
+	}
+
+	material->SetShader(shader.Get());
+
+	if (!Init() || !SetMaterial(material.Get()))
+	{
+		return false;
+	}
+
+	return true;
+}
+
+CRef<CSkybox> CSkybox::LoadFromAsset(
+	IRenderer* pRenderer,
+	const AssetGUID_t& guid)
+{
+	const AssetEntry_t* entry = CAssetDatabase::FindByGUID(guid);
+	if (!entry || entry->m_Type != AssetType_t::Texture)
+	{
+		char guidBuffer[33];
+		guid.WriteHex(guidBuffer);
+		Warning("[CSkybox] Failed to resolve skybox asset %s\n", guidBuffer);
+
+		return CRef<CSkybox>();
+	}
+
+	if (!pRenderer)
+	{
+		Warning("[CSkybox] No renderer for skybox %s\n", entry->m_Path.c_str());
+
+		return CRef<CSkybox>();
+	}
+
+	CRef<CSkybox> skybox = CRef<CSkybox>::Create(pRenderer);
+	if (!skybox.IsValid() ||
+		!skybox->LoadFromFile(entry->m_Path.c_str()))
+	{
+		return CRef<CSkybox>();
+	}
+
+	return skybox;
 }
 
 bool CSkybox::SetMaterial(CMaterial* pMaterial)

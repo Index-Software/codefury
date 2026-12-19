@@ -20,12 +20,18 @@
 #include "ecs/components/Transform.h"
 #include "utils/RefCounted.h"
 
+struct AssetGUID_t;
+
 class CSkybox : public CRefCounted
 {
 public:
 	CSkybox(IRenderer* pRenderer) WREN_CONSTRUCTOR("init new()");
 
 	bool Init() WREN_BIND("init");
+	bool LoadFromFile(const char* pPath) WREN_BIND("loadFromFile(_)");
+	static CRef<CSkybox> LoadFromAsset(
+		IRenderer* pRenderer,
+		const AssetGUID_t& guid);
 	bool SetMaterial(CMaterial* pMaterial) WREN_BIND("setMaterial(_)");
 	void SetPosition(const CVector3d& position) WREN_BIND("setPosition(_)");
 

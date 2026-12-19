@@ -23,125 +23,10 @@
 #include "ecs/components/Light.h"
 #include "terrain/CTerrain.h"
 #include "mathsfury/Maths.h"
-#include "renderer/material/Material.h"
-#include "renderer/shader/Shader.h"
-#include "renderer/texture/TextureCache.h"
 #include "renderer/RenderQueue.h"
 #include "debug/Profiler.h"
-#include "utils/AssetDatabase.h"
 #include "utils/Utils.h"
 #include "dbg.h"
-
-static CRef<CSkybox> CreateSkybox(const AssetGUID_t& guid)
-{
-	const AssetEntry_t* entry = CAssetDatabase::FindByGUID(guid);
-	if (!entry || entry->m_Type != AssetType_t::Texture)
-	{
-		char guidBuffer[33];
-		guid.WriteHex(guidBuffer);
-		Warning("[CScene] Failed to resolve skybox asset %s\n", guidBuffer);
-
-		return CRef<CSkybox>();
-	}
-
-	IRenderer* pRenderer = CWrenBindSingleton<IRenderer>::s_pInstance;
-	if (!pRenderer)
-	{
-		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
-
-		return CRef<CSkybox>();
-	}
-
-	CRef<CShader> shader = CRef<CShader>::Create(pRenderer);
-	if (!shader.IsValid() ||
-		!shader->CreateFromSource("skybox/SkyboxCubemap"))
-	{
-		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
-
-		return CRef<CSkybox>();
-	}
-
-	shader->SetType(ShaderType_t::Skybox);
-
-	CRef<CTexture> texture = CTextureCache::LoadFromFile(
-		pRenderer,
-		entry->m_Path.c_str());
-	if (!texture.IsValid())
-	{
-		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
-
-		return CRef<CSkybox>();
-	}
-
-	shader->AddTexture(texture.Get(), 0);
-
-	CRef<CMaterial> material = CRef<CMaterial>::Create(pRenderer);
-	if (!material.IsValid())
-	{
-		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
-
-		return CRef<CSkybox>();
-	}
-
-	material->SetShader(shader.Get());
-
-	CRef<CSkybox> skybox = CRef<CSkybox>::Create(pRenderer);
-	if (!skybox.IsValid() || !skybox->Init() ||
-		!skybox->SetMaterial(material.Get()))
-	{
-		Warning("[CScene] Failed to load skybox %s\n", entry->m_Path.c_str());
-
-		return CRef<CSkybox>();
-	}
-
-	return skybox;
-}
-
-static bool ApplyComponentProperties(
-	CEntityComponent* pComponent,
-	const SceneComponentType_t& type,
-	const SceneComponentData_t& componentData,
-	const char* pEntityName)
-{
-	bool isApplied = true;
-	for (int32 p = 0; p < componentData.m_Properties.Count(); p++)
-	{
-		const ScenePropertyData_t& propertyData =
-			componentData.m_Properties[p];
-		const SceneComponentProperty_t* pProperty =
-			CSceneComponentRegistry::FindProperty(
-				type,
-				propertyData.m_Name.c_str());
-		if (!pProperty)
-		{
-			Warning(
-				"[CScene] Unknown property %s of "
-				"component %s for entity %s\n",
-				propertyData.m_Name.c_str(),
-				componentData.m_TypeName.c_str(),
-				pEntityName);
-			isApplied = false;
-
-			continue;
-		}
-
-		if (!CSceneComponentRegistry::ApplyProperty(
-				pComponent,
-				*pProperty,
-				propertyData.m_Value))
-		{
-			Warning(
-				"[CScene] Failed to apply property %s of "
-				"component %s for entity %s\n",
-				propertyData.m_Name.c_str(),
-				componentData.m_TypeName.c_str(),
-				pEntityName);
-			isApplied = false;
-		}
-	}
-
-	return isApplied;
-}
 
 void CScene::AddEntity(uint32 hID)
 {
@@ -364,7 +249,7 @@ bool CScene::LoadScene(const char* pPath)
 				continue;
 			}
 
-			if (!ApplyComponentProperties(
+			if (!CSceneComponentRegistry::ApplyProperties(
 					component.Get(),
 					*pType,
 					componentData,
@@ -419,7 +304,9 @@ bool CScene::LoadScene(const char* pPath)
 
 	if (sceneData.m_SkyboxGUID.IsValid())
 	{
-		CRef<CSkybox> skybox = CreateSkybox(sceneData.m_SkyboxGUID);
+		CRef<CSkybox> skybox = CSkybox::LoadFromAsset(
+			CWrenBindSingleton<IRenderer>::s_pInstance,
+			sceneData.m_SkyboxGUID);
 		if (!skybox.IsValid())
 		{
 			hasFailed = true;
@@ -608,7 +495,7 @@ CEntity CScene::Instantiate(
 				break;
 			}
 
-			if (!ApplyComponentProperties(
+			if (!CSceneComponentRegistry::ApplyProperties(
 					component.Get(),
 					*pType,
 					componentData,
@@ -879,12 +766,9 @@ void CScene::Update(
 	const float32 lodBias = CModel::GetLodBias();
 	const float32 fov = pCameraComponent->GetFOV();
 	const float32 tanHalfFOV = CMaths::Tan(fov * 0.5f * CMaths::Deg2Rad);
-	const bool hasValidFov =
-		fov > 0.0f && fov < 180.0f && tanHalfFOV > 0.0f;
 
 	collectionContext.m_LodBias = lodBias;
 	collectionContext.m_TanHalfFOV = tanHalfFOV;
-	collectionContext.m_HasValidFov = hasValidFov;
 
 	CMeshCollection::Collect(collectionContext);
 

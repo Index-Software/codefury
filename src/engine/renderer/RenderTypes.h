@@ -12,7 +12,7 @@
 #pragma once
 
 #include "renderer/Renderer.h"
-#include "renderer/RenderItem.h"
+#include "renderer/DrawCommand.h"
 #include "renderer/ibl/EnvironmentLighting.h"
 #include "renderer/ShadowCascade.h"
 

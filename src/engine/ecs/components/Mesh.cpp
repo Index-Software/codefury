@@ -183,6 +183,33 @@ CMaterial* CMesh::GetMaterial(int32 index) const
 	return m_Materials.Get(index);
 }
 
+CMaterial* CMesh::GetMaterialForSubMesh(
+	int32 subMeshIndex,
+	IRenderer& renderer)
+{
+	CMaterial* pMaterial = nullptr;
+
+	if (subMeshIndex >= 0 && HasSubMeshes())
+	{
+		const CUtlVector<SubMesh_t>& subMeshes =
+			GetSubMeshes();
+		if (subMeshIndex < subMeshes.Count())
+		{
+			pMaterial = GetMaterial(
+				int32(subMeshes[subMeshIndex].m_MaterialSlot));
+		}
+	}
+
+	if (!pMaterial)
+	{
+		const CUtlVector<CMaterial*>& materials =
+			GetMaterials();
+		pMaterial = materials.IsEmpty() ? nullptr : materials[0];
+	}
+
+	return pMaterial ? pMaterial : GetDefaultMaterial(&renderer);
+}
+
 bool CMesh::Upload(IRenderer& renderer)
 {
 	return m_pData.IsValid() && m_pData->Upload(renderer);
