@@ -9,6 +9,8 @@ foreign class CScatter {
 
   foreign clearInstances()
 
+  foreign loadInstanceData(path)
+
   foreign setSeed(seed)
 
   foreign getSeed
@@ -52,6 +54,10 @@ foreign class CScatter {
   foreign setChunkSize(chunkSize)
 
   foreign getChunkSize
+
+  foreign setMaxInstances(maxInstances)
+
+  foreign getMaxInstances
 
   foreign setDrawDistance(drawDistance)
 

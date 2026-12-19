@@ -189,6 +189,7 @@ public:
 		m_HeightOffset(0.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
+		m_MaxInstances(0),
 		m_IsDirty(true),
 		m_HasBuilt(false)
 	{
@@ -213,6 +214,7 @@ public:
 		m_HeightOffset(0.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
+		m_MaxInstances(0),
 		m_IsDirty(true),
 		m_HasBuilt(false)
 	{
@@ -260,6 +262,7 @@ public:
 		float32 yaw,
 		float32 scale) WREN_BIND("addInstance(_,_,_)");
 	void ClearInstances() WREN_BIND("clearInstances()");
+	bool LoadInstanceData(const char* pPath) WREN_BIND("loadInstanceData(_)");
 
 	void SetSeed(int32 seed) WREN_BIND("setSeed(_)")
 	{
@@ -390,6 +393,22 @@ public:
 		return m_ChunkSize;
 	}
 
+	void SetMaxInstances(int32 maxInstances) WREN_BIND("setMaxInstances(_)")
+	{
+		if (maxInstances < 0)
+		{
+			return;
+		}
+
+		m_MaxInstances = maxInstances;
+		m_IsDirty = true;
+	}
+
+	int32 GetMaxInstances() const WREN_BIND("getMaxInstances")
+	{
+		return m_MaxInstances;
+	}
+
 	void SetDrawDistance(float32 drawDistance) WREN_BIND("setDrawDistance(_)")
 	{
 		if (drawDistance < 0.0f)
@@ -442,11 +461,12 @@ public:
 
 	void Update(IRenderer& renderer, const CTransform* pTransform);
 private:
+	int32 GetEffectiveMaxInstances() const;
+	void ReleaseInstanceBuffer();
 	void BuildInstances(
 		IRenderer& renderer,
 		const CMatrix4& worldBasis,
 		const CVector3d& worldPosition);
-	void ReleaseInstanceBuffer();
 
 	CMatrix4 m_CachedWorldBasis;
 	CVector3d m_CachedWorldPosition;
@@ -472,6 +492,7 @@ private:
 	CUtlVector<float32> m_Exclusions;
 	int32 m_GeneratedCount;
 	int32 m_InstanceCount;
+	int32 m_MaxInstances;
 	bool m_IsDirty;
 	bool m_HasBuilt;
 };

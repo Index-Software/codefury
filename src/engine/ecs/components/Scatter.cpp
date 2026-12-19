@@ -34,13 +34,6 @@ static CConfigVar g_ScatterDensity(
 	4.0f,
 	"Scales generated scatter density");
 
-static int32 GetMaxInstancesPerScatter()
-{
-	const int32 value = s_rScatterMaxInstances.GetInt();
-
-	return value < 1 ? 1 : value;
-}
-
 static uint64 ScatterPackCellKey(
 	int32 cellX,
 	int32 cellZ)
@@ -76,6 +69,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_Exclusions(other.m_Exclusions),
 	m_GeneratedCount(other.m_GeneratedCount),
 	m_InstanceCount(other.m_InstanceCount),
+	m_MaxInstances(other.m_MaxInstances),
 	m_IsDirty(true),
 	m_HasBuilt(false)
 {
@@ -110,6 +104,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_Exclusions = other.m_Exclusions;
 		m_GeneratedCount = other.m_GeneratedCount;
 		m_InstanceCount = other.m_InstanceCount;
+		m_MaxInstances = other.m_MaxInstances;
 		m_IsDirty = true;
 		m_HasBuilt = false;
 	}
@@ -130,6 +125,7 @@ void CScatter::RegisterSchema()
 		SceneComponentProperty_t("materials", &CScatter::m_MaterialGUIDs),
 		SceneComponentProperty_t("instanceData", &CScatter::m_InstanceDataGUID),
 		SceneComponentProperty_t("chunkSize", &CScatter::m_ChunkSize),
+		SceneComponentProperty_t("maxInstances", &CScatter::m_MaxInstances),
 		SceneComponentProperty_t("seed", &CScatter::m_Seed),
 		SceneComponentProperty_t("size", &CScatter::m_Size),
 		SceneComponentProperty_t("density", &CScatter::m_Density),
@@ -186,24 +182,7 @@ bool CScatter::OnSceneLoaded()
 		}
 		else
 		{
-			ScatterData_t data;
-			if (CScatterSerializer::LoadFromFile(
-				entry->m_Path.c_str(),
-				data))
-			{
-				for (int32 i = 0; i < data.m_Instances.Count(); i++)
-				{
-					const ScatterInstanceData_t& instance =
-						data.m_Instances[i];
-					AddInstance(
-						CVector3(
-							instance.m_X,
-							instance.m_Y,
-							instance.m_Z),
-						instance.m_Yaw,
-						instance.m_Scale);
-				}
-			}
+			LoadInstanceData(entry->m_Path.c_str());
 		}
 	}
 
@@ -215,7 +194,7 @@ void CScatter::AddInstance(
 	float32 yaw,
 	float32 scale)
 {
-	if (m_Instances.Count() >= GetMaxInstancesPerScatter())
+	if (m_Instances.Count() >= GetEffectiveMaxInstances())
 	{
 		WarningOnce("[CScatter] Instance cap reached, ignoring instance\n");
 
@@ -230,6 +209,38 @@ void CScatter::ClearInstances()
 {
 	m_Instances.RemoveAll();
 	m_IsDirty = true;
+}
+
+bool CScatter::LoadInstanceData(const char* pPath)
+{
+	if (!pPath)
+	{
+		Warning("[CScatter] Failed to load instance data\n");
+
+		return false;
+	}
+
+	ScatterData_t data;
+	if (!CScatterSerializer::LoadFromFile(pPath, data))
+	{
+		return false;
+	}
+
+	ClearInstances();
+
+	for (int32 i = 0; i < data.m_Instances.Count(); i++)
+	{
+		const ScatterInstanceData_t& instance = data.m_Instances[i];
+		AddInstance(
+			CVector3(
+				instance.m_X,
+				instance.m_Y,
+				instance.m_Z),
+			instance.m_Yaw,
+			instance.m_Scale);
+	}
+
+	return true;
 }
 
 void CScatter::Update(IRenderer& renderer, const CTransform* pTransform)
@@ -287,6 +298,19 @@ int32 CScatter::SelectChunkLod(int32 chunkIndex, float32 screenSize)
 
 	return selectedLod;
 }
+
+int32 CScatter::GetEffectiveMaxInstances() const
+{
+	if (m_MaxInstances > 0)
+	{
+		return m_MaxInstances;
+	}
+
+	const int32 value = s_rScatterMaxInstances.GetInt();
+
+	return value < 1 ? 1 : value;
+}
+
 void CScatter::ReleaseInstanceBuffer()
 {
 	if (m_hInstanceBuffer && m_pRenderer)
@@ -338,7 +362,7 @@ void CScatter::BuildInstances(
 	bool isTruncated = false;
 	for (int32 i = 0; i < generated.Count(); i++)
 	{
-		if (placed.Count() >= GetMaxInstancesPerScatter())
+		if (placed.Count() >= GetEffectiveMaxInstances())
 		{
 			isTruncated = true;
 
@@ -351,7 +375,7 @@ void CScatter::BuildInstances(
 
 	for (int32 i = 0; i < m_Instances.Count(); i++)
 	{
-		if (placed.Count() >= GetMaxInstancesPerScatter())
+		if (placed.Count() >= GetEffectiveMaxInstances())
 		{
 			isTruncated = true;
 
