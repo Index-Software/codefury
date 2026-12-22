@@ -265,6 +265,9 @@ void CProfiler::Render(CUIRenderer& renderer, CUIManager& manager)
 	manager.BeginUIFrame(renderer);
 	renderer.SetDrawColor(CColor::White);
 	const float32 ascent = renderer.GetTextAscent();
+	const WidgetRect_t expandedRect = manager.GetExpandedRect();
+	const float32 left = expandedRect.m_X;
+	const float32 top = expandedRect.m_Y + expandedRect.m_Height;
 
 	char buf[128];
 	for (int32 lineIndex = 0;
@@ -273,8 +276,8 @@ void CProfiler::Render(CUIRenderer& renderer, CUIManager& manager)
 	{
 		renderer.DrawTextOutline(
 			buf,
-			12.0f,
-			manager.GetSpaceHeight() - y - ascent,
+			left + 12.0f,
+			top - y - ascent,
 			CColor::Black,
 			0.03f);
 		y += lineHeight;

@@ -381,6 +381,7 @@ void CUIRenderer::DrawText(const char* pText, float32 x, float32 y)
 {
 	if (m_pTextRenderer && pText)
 	{
+		const float32 invScale = m_Scale > 0.0f ? 1.0f / m_Scale : 1.0f;
 		m_Batch.AddText();
 		m_pTextRenderer->DrawText(
 			pText,
@@ -389,8 +390,9 @@ void CUIRenderer::DrawText(const char* pText, float32 x, float32 y)
 			m_Batch.GetDrawColor(),
 			CColor::Black,
 			0.0f,
-			m_pTextRenderer->GetTextSoftness() / m_Scale,
-			m_WorldAnchorZ);
+			m_pTextRenderer->GetTextSoftness(),
+			m_WorldAnchorZ,
+			invScale);
 	}
 }
 
@@ -403,6 +405,7 @@ void CUIRenderer::DrawTextOutline(
 {
 	if (m_pTextRenderer && pText)
 	{
+		const float32 invScale = m_Scale > 0.0f ? 1.0f / m_Scale : 1.0f;
 		m_Batch.AddText();
 		m_pTextRenderer->DrawText(
 			pText,
@@ -411,8 +414,9 @@ void CUIRenderer::DrawTextOutline(
 			m_Batch.GetDrawColor(),
 			outlineColor,
 			outlineWidth,
-			m_pTextRenderer->GetTextSoftness() / m_Scale,
-			m_WorldAnchorZ);
+			m_pTextRenderer->GetTextSoftness(),
+			m_WorldAnchorZ,
+			invScale);
 	}
 }
 

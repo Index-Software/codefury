@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "ConsoleScreen.h"
+#include "Maths.h"
 #include "config/ConCommand.h"
 #include "config/ConfigVar.h"
 #include "config/Console.h"
@@ -90,7 +91,7 @@ void CConsoleScreen::Update(IInput& input)
 	}
 
 	const bool wasOpen = m_IsOpen;
-	bool isToggleCharacter = false;
+	int32 pendingToggleChars = 0;
 	bool toggledGraveByKey = false;
 	bool toggledEscapeByKey = false;
 	for (int32 i = 0; i < input.GetKeyEventCount(); i++)
@@ -107,6 +108,7 @@ void CConsoleScreen::Update(IInput& input)
 			m_Scroll = 0;
 			SetInput("");
 			toggledGraveByKey = true;
+			pendingToggleChars++;
 		}
 		else if (key == s_KeyEscape)
 		{
@@ -133,15 +135,22 @@ void CConsoleScreen::Update(IInput& input)
 				SetInput("");
 			}
 
-			isToggleCharacter = true;
+			if (event.m_Key == s_KeyGraveAccent)
+			{
+				pendingToggleChars++;
+			}
 
 			continue;
 		}
 
-		// The character of the toggle key follows its key event
-		const bool isIgnored = isToggleCharacter && event.m_Codepoint != 0;
-		isToggleCharacter = false;
-		if (m_IsOpen && !isIgnored)
+		if (pendingToggleChars > 0 && event.m_Codepoint != 0)
+		{
+			pendingToggleChars--;
+
+			continue;
+		}
+
+		if (m_IsOpen)
 		{
 			HandleEvent(event);
 		}
@@ -420,12 +429,15 @@ void CConsoleScreen::DrawLine(
 	float32 y) const
 {
 	const float32 ascent = ui.GetTextAscent();
+	const WidgetRect_t expandedRect = manager.GetExpandedRect();
+	const float32 left = expandedRect.m_X;
+	const float32 top = expandedRect.m_Y + expandedRect.m_Height;
 
 	ui.SetDrawColor(CColor::Black);
 	ui.DrawText(
 		line.m_Text,
-		s_Margin + s_ShadowOffset,
-		manager.GetSpaceHeight() - (y + s_ShadowOffset) - ascent);
+		left + s_Margin + s_ShadowOffset,
+		top - (y + s_ShadowOffset) - ascent);
 
 	ui.SetDrawColor(CColor::White);
 	if (line.m_Level == ConsoleLevel_t::Warning)
@@ -439,8 +451,8 @@ void CConsoleScreen::DrawLine(
 
 	ui.DrawText(
 		line.m_Text,
-		s_Margin,
-		manager.GetSpaceHeight() - y - ascent);
+		left + s_Margin,
+		top - y - ascent);
 }
 
 void CConsoleScreen::RenderOverlay(CUIRenderer& ui, CUIManager& manager) const
@@ -459,11 +471,14 @@ void CConsoleScreen::RenderOverlay(CUIRenderer& ui, CUIManager& manager) const
 
 void CConsoleScreen::RenderPanel(CUIRenderer& ui, CUIManager& manager)
 {
-	const int32 width = int32(manager.GetViewportWidth());
-	const int32 height = int32(manager.GetViewportHeight());
+	const WidgetRect_t expandedRect = manager.GetExpandedRect();
+	const float32 left = expandedRect.m_X;
+	const float32 top = expandedRect.m_Y + expandedRect.m_Height;
+	const float32 expandedWidth = expandedRect.m_Width;
+	const float32 expandedHeight = expandedRect.m_Height;
 
 	const int32 pageRows =
-		int32((float32(height / 2) - s_Margin) / s_RowHeight) - 1;
+		int32((expandedHeight * 0.5f - s_Margin) / s_RowHeight) - 1;
 
 	const float32 inputY = s_Margin + float32(pageRows) * s_RowHeight;
 	const int32 matchRows = m_MatchCount;
@@ -472,7 +487,11 @@ void CConsoleScreen::RenderPanel(CUIRenderer& ui, CUIManager& manager)
 		+ s_Margin;
 
 	ui.SetDrawColor(s_PanelColor);
-	ui.DrawFilledRect(0, height - int32(panelHeight), width, height);
+	ui.DrawFilledRect(
+		int32(CMaths::Floor(left)),
+		int32(CMaths::Floor(top - panelHeight)),
+		int32(CMaths::Ceil(left + expandedWidth)),
+		int32(CMaths::Ceil(top)));
 
 	const int32 maxScroll = CConsoleLog::GetLineCount() - pageRows;
 	if (m_Scroll > maxScroll)
@@ -498,12 +517,12 @@ void CConsoleScreen::RenderPanel(CUIRenderer& ui, CUIManager& manager)
 	ui.SetDrawColor(CColor::White);
 	ui.DrawText(
 		text,
-		s_Margin,
-		manager.GetSpaceHeight() - inputY - ui.GetTextAscent());
+		left + s_Margin,
+		top - inputY - ui.GetTextAscent());
 
 	text[m_Cursor + 2] = '\0';
-	const int32 cursorX = int32(s_Margin + ui.MeasureTextWidth(text));
-	const int32 cursorY = height - int32(inputY + s_FontSize);
+	const int32 cursorX = int32(left + s_Margin + ui.MeasureTextWidth(text));
+	const int32 cursorY = int32(top - (inputY + s_FontSize));
 	ui.DrawFilledRect(
 		cursorX,
 		cursorY,
@@ -515,8 +534,8 @@ void CConsoleScreen::RenderPanel(CUIRenderer& ui, CUIManager& manager)
 		ui.SetDrawColor(i == m_MatchIndex ? CColor::White : s_MatchColor);
 		ui.DrawText(
 			m_pMatches[i],
-			s_Margin * 2.0f,
-			manager.GetSpaceHeight() -
+			left + s_Margin * 2.0f,
+			top -
 				(inputY + float32(i + 1) * s_RowHeight) -
 				ui.GetTextAscent());
 	}

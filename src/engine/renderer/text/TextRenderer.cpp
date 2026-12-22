@@ -299,7 +299,8 @@ void CTextRenderer::DrawText(
 	const CColor& outlineColor,
 	float32 outlineWidth,
 	float32 softness,
-	float32 z)
+	float32 z,
+	float32 invScale)
 {
 	if (!m_pCurrentFont)
 	{
@@ -310,12 +311,13 @@ void CTextRenderer::DrawText(
 
 	float32 scale = GetAtlasScale();
 	float32 screenPxRange = m_pCurrentFont->GetDistanceRange() * scale;
-	float32 edgeWidth = softness;
+	float32 edgeWidth = softness * invScale;
+	float32 minOutlineWidth = s_MinOutlineWidth * invScale;
 	float32 outlinePixels = outlineWidth * m_CurrentFontSize;
 
-	if (outlinePixels > 0.0f && outlinePixels < s_MinOutlineWidth)
+	if (outlinePixels > 0.0f && outlinePixels < minOutlineWidth)
 	{
-		outlinePixels = s_MinOutlineWidth;
+		outlinePixels = minOutlineWidth;
 	}
 
 	float32 maxOutline = screenPxRange * 0.5f - edgeWidth * 0.5f;

@@ -80,6 +80,8 @@ public:
 		return m_Height;
 	}
 
+	WidgetRect_t GetExpandedRect() const;
+
 	void ShowLayout(CWidget* pRoot)
 		WREN_BIND_SINGLETON("showLayout(_)", s_pUI);
 	void ShowModalLayout(CWidget* pRoot)
@@ -179,8 +181,6 @@ private:
 	};
 
 	LayoutEntry_t* GetTopLayoutSlot();
-	float32 GetExpandedWidth() const;
-	float32 GetExpandedHeight() const;
 	bool ContainsWidget(CWidget* pRoot, CWidget* pTarget);
 	void EnsureLayout(CUIRenderer& ui);
 	bool LayoutTree(CUIRenderer& ui, CWidget* pRoot);

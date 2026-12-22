@@ -60,7 +60,8 @@ public:
 		const CColor& outlineColor,
 		float32 outlineWidth,
 		float32 softness,
-		float32 z);
+		float32 z,
+		float32 invScale);
 
 	CFontHandle LoadFont(
 		const char* pName,

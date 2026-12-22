@@ -108,15 +108,16 @@ void CDebug::Render()
 	const float32 scale = m_pUIManager->GetScale();
 	const float32 invScale = scale > 0.0f ? 1.0f / scale : 1.0f;
 	const float32 fontSize = m_pRenderer->GetFontSize();
-	m_pRenderer->SetFontSize(12.0f * invScale);
+	m_pRenderer->SetFontSize(16.0f * invScale);
 	m_pRenderer->SetDrawColor(CColor::White);
 	const float32 ascent = m_pRenderer->GetTextAscent();
+	const WidgetRect_t expandedRect = m_pUIManager->GetExpandedRect();
 	m_pRenderer->DrawTextOutline(
 		buf,
-		12.0f * invScale,
-		m_pUIManager->GetSpaceHeight() - 12.0f * invScale - ascent,
+		expandedRect.m_X + 12.0f * invScale,
+		expandedRect.m_Y + expandedRect.m_Height - 12.0f * invScale - ascent,
 		CColor::Black,
-		0.03f * invScale);
+		1.0f / 16.0f);
 	m_pRenderer->SetFontSize(fontSize);
 
 	m_pUIManager->EndUIFrame(*m_pRenderer);

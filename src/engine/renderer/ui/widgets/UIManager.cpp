@@ -1093,11 +1093,17 @@ CUIManager::LayoutEntry_t* CUIManager::GetTopLayoutSlot()
 	return m_LayoutCount > 0 ? &m_Layouts[m_LayoutCount - 1] : nullptr;
 }
 
-float32 CUIManager::GetExpandedWidth() const
+WidgetRect_t CUIManager::GetExpandedRect() const
 {
-	if (m_pRenderer &&
-		m_ReferenceWidth > 0.0f &&
-		m_ReferenceHeight > 0.0f)
+	const float32 baseWidth =
+		m_ReferenceWidth > 0.0f ? m_ReferenceWidth : m_Width;
+	const float32 baseHeight =
+		m_ReferenceHeight > 0.0f ? m_ReferenceHeight : m_Height;
+	float32 width = baseWidth > 0.0f ? baseWidth : float32(GetViewportWidth());
+	float32 height =
+		baseHeight > 0.0f ? baseHeight : float32(GetViewportHeight());
+
+	if (m_pRenderer && m_ReferenceWidth > 0.0f && m_ReferenceHeight > 0.0f)
 	{
 		Viewport_t viewport = m_pRenderer->GetRendererViewport();
 		if (viewport.m_Width > 0 && viewport.m_Height > 0)
@@ -1107,44 +1113,24 @@ float32 CUIManager::GetExpandedWidth() const
 				float32(viewport.m_Height) / m_ReferenceHeight);
 			if (scale > 0.0f)
 			{
-				return float32(viewport.m_Width) / scale;
+				width = float32(viewport.m_Width) / scale;
+				height = float32(viewport.m_Height) / scale;
 			}
 		}
 	}
-
-	if (m_Scale > 0.0f && m_Width > 0.0f)
+	else if (m_Scale > 0.0f && m_Width > 0.0f && m_Height > 0.0f)
 	{
-		return m_Width + 2.0f * m_OffsetX / m_Scale;
+		width = m_Width + 2.0f * m_OffsetX / m_Scale;
+		height = m_Height + 2.0f * m_OffsetY / m_Scale;
 	}
 
-	return float32(GetViewportWidth());
-}
+	WidgetRect_t rect;
+	rect.m_X = (baseWidth - width) * 0.5f;
+	rect.m_Y = (baseHeight - height) * 0.5f;
+	rect.m_Width = width;
+	rect.m_Height = height;
 
-float32 CUIManager::GetExpandedHeight() const
-{
-	if (m_pRenderer &&
-		m_ReferenceWidth > 0.0f &&
-		m_ReferenceHeight > 0.0f)
-	{
-		Viewport_t viewport = m_pRenderer->GetRendererViewport();
-		if (viewport.m_Width > 0 && viewport.m_Height > 0)
-		{
-			float32 scale = CMaths::Min(
-				float32(viewport.m_Width) / m_ReferenceWidth,
-				float32(viewport.m_Height) / m_ReferenceHeight);
-			if (scale > 0.0f)
-			{
-				return float32(viewport.m_Height) / scale;
-			}
-		}
-	}
-
-	if (m_Scale > 0.0f && m_Height > 0.0f)
-	{
-		return m_Height + 2.0f * m_OffsetY / m_Scale;
-	}
-
-	return float32(GetViewportHeight());
+	return rect;
 }
 
 bool CUIManager::ContainsWidget(CWidget* pRoot, CWidget* pTarget)
@@ -1175,8 +1161,9 @@ void CUIManager::EnsureLayout(CUIRenderer& renderer)
 	float32 scale = m_Scale;
 	float32 viewportWidth = float32(GetViewportWidth());
 	float32 viewportHeight = float32(GetViewportHeight());
-	float32 expandedWidth = GetExpandedWidth();
-	float32 expandedHeight = GetExpandedHeight();
+	WidgetRect_t expandedRect = GetExpandedRect();
+	float32 expandedWidth = expandedRect.m_Width;
+	float32 expandedHeight = expandedRect.m_Height;
 	bool spaceChanged = !m_HasSpaceCache ||
 		scale != m_CachedScale ||
 		viewportWidth != m_CachedViewportWidth ||

@@ -3,6 +3,7 @@
         "fonts/font_atlas.png": {
             "format": "argb8",
             "srgb": false,
+            "mips": 1,
             "maxLod": 0,
             "wrap": "clamp"
         }
