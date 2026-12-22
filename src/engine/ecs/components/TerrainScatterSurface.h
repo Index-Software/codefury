@@ -67,6 +67,14 @@ struct TerrainScatterTransform_t
 	{
 		return float32(worldHeight - m_Origin.m_Y);
 	}
+
+	CVector3 ToLocalNormal(const CVector3& normal) const
+	{
+		return CVector3(
+			m_CosYaw * normal.m_X + m_SinYaw * normal.m_Z,
+			normal.m_Y,
+			-m_SinYaw * normal.m_X + m_CosYaw * normal.m_Z);
+	}
 };
 
 class CTerrainScatterSurface : public IScatterSurface
@@ -81,6 +89,7 @@ public:
 		float32 x,
 		float32 z,
 		ScatterSurfaceSample_t& out) const CF_OVERRIDE;
+	bool SampleNormalExact(float32 x, float32 z, CVector3& outNormal) const;
 private:
 	CTerrain* m_pTerrain;
 	TerrainScatterTransform_t m_Transform;

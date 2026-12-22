@@ -3767,6 +3767,17 @@ static void WrenBindForward_CScatter_getMaxSlopeDegrees_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetMaxSlopeDegrees()));
 }
 
+static void WrenBindForward_CScatter_setAlignToGround_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetAlignToGround(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getAlignToGround_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetAlignToGround()));
+}
+
 static void WrenBindForward_CScatter_setHeightOffset_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -5420,6 +5431,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScatter", "getRandomYaw", WrenBindForward_CScatter_getRandomYaw_0param, false),
 	BIND("CScatter", "setMaxSlopeDegrees(_)", WrenBindForward_CScatter_setMaxSlopeDegrees_1param, false),
 	BIND("CScatter", "getMaxSlopeDegrees", WrenBindForward_CScatter_getMaxSlopeDegrees_0param, false),
+	BIND("CScatter", "setAlignToGround(_)", WrenBindForward_CScatter_setAlignToGround_1param, false),
+	BIND("CScatter", "getAlignToGround", WrenBindForward_CScatter_getAlignToGround_0param, false),
 	BIND("CScatter", "setHeightOffset(_)", WrenBindForward_CScatter_setHeightOffset_1param, false),
 	BIND("CScatter", "getHeightOffset", WrenBindForward_CScatter_getHeightOffset_0param, false),
 	BIND("CScatter", "addExclusion(_,_,_)", WrenBindForward_CScatter_addExclusion_3param, false),

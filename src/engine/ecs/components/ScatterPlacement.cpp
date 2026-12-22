@@ -15,6 +15,33 @@ static uint32 ScatterCellIndex(int32 cellX, int32 cellZ)
 	return (uint32(cellX) * 73856093u) ^ (uint32(cellZ) * 19349663u);
 }
 
+CVector3 ScatterPlacement::ComputeUp(
+	const CVector3& normal,
+	float32 alignToGround)
+{
+	if (alignToGround <= 0.0f || !(normal.LengthSq() > 0.0f) || normal.m_Y <= 0.0f)
+	{
+		return CVector3(0.0f, 1.0f, 0.0f);
+	}
+
+	if (alignToGround > 1.0f)
+	{
+		alignToGround = 1.0f;
+	}
+
+	CVector3 normalizedNormal = normal;
+	normalizedNormal *= 1.0f / CMaths::Sqrt(normalizedNormal.LengthSq());
+	CVector3 up(0.0f, 1.0f, 0.0f);
+	up += (normalizedNormal - up) * alignToGround;
+	const float32 length = up.Length();
+	if (length > 0.0f)
+	{
+		up *= 1.0f / length;
+	}
+
+	return up;
+}
+
 void ScatterPlacement::Generate(
 	const ScatterPlacementRules_t& rules,
 	const IScatterSurface& surface,
@@ -149,10 +176,12 @@ void ScatterPlacement::Generate(
 					CHash::Mix(rules.m_Seed, cellIndex, 3u)) * CMaths::TwoPI
 				: 0.0f;
 
-			outInstances.AddToTail(ScatterInstance_t(
+			ScatterInstance_t instance(
 				CVector3(x, sample.m_Height + rules.m_HeightOffset, z),
 				yaw,
-				scale));
+				scale);
+			instance.m_Up = ComputeUp(sample.m_Normal, rules.m_AlignToGround);
+			outInstances.AddToTail(instance);
 		}
 	}
 }

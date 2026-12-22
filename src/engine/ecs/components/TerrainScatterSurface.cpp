@@ -56,7 +56,37 @@ bool CTerrainScatterSurface::Sample(
 
 	out = ScatterSurfaceSample_t();
 	out.m_Height = m_Transform.ToLocalY(height);
-	out.m_Normal = normal;
+	out.m_Normal = m_Transform.ToLocalNormal(normal);
+
+	return true;
+}
+
+bool CTerrainScatterSurface::SampleNormalExact(
+	float32 x,
+	float32 z,
+	CVector3& outNormal) const
+{
+	if (!m_pTerrain)
+	{
+		return false;
+	}
+
+	float64 worldX = 0.0;
+	float64 worldZ = 0.0;
+	m_Transform.ToWorldXZ(x, z, worldX, worldZ);
+	if (!m_pTerrain->GetNormalExact(worldX, worldZ, outNormal))
+	{
+		return false;
+	}
+
+	const float32 length = outNormal.Length();
+	if (!(length > 0.0f))
+	{
+		return false;
+	}
+
+	outNormal *= 1.0f / length;
+	outNormal = m_Transform.ToLocalNormal(outNormal);
 
 	return true;
 }

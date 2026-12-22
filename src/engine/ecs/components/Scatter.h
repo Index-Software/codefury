@@ -27,11 +27,13 @@ class CTransform;
 struct ScatterInstance_t
 {
 	CVector3 m_Position;
+	CVector3 m_Up;
 	float32 m_Yaw;
 	float32 m_Scale;
 
 	ScatterInstance_t() :
 		m_Position(0.0f, 0.0f, 0.0f),
+		m_Up(0.0f, 1.0f, 0.0f),
 		m_Yaw(0.0f),
 		m_Scale(1.0f)
 	{
@@ -42,6 +44,7 @@ struct ScatterInstance_t
 		float32 yaw,
 		float32 scale) :
 		m_Position(position),
+		m_Up(0.0f, 1.0f, 0.0f),
 		m_Yaw(yaw),
 		m_Scale(scale)
 	{
@@ -186,6 +189,7 @@ public:
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
 		m_MaxSlopeDegrees(90.0f),
+		m_AlignToGround(0.0f),
 		m_HeightOffset(0.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
@@ -211,6 +215,7 @@ public:
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
 		m_MaxSlopeDegrees(90.0f),
+		m_AlignToGround(0.0f),
 		m_HeightOffset(0.0f),
 		m_GeneratedCount(0),
 		m_InstanceCount(0),
@@ -339,6 +344,18 @@ public:
 	float32 GetMaxSlopeDegrees() const WREN_BIND("getMaxSlopeDegrees")
 	{
 		return m_MaxSlopeDegrees;
+	}
+
+	void SetAlignToGround(float32 alignToGround) WREN_BIND("setAlignToGround(_)")
+	{
+		m_AlignToGround = alignToGround < 0.0f ? 0.0f :
+			(alignToGround > 1.0f ? 1.0f : alignToGround);
+		m_IsDirty = true;
+	}
+
+	float32 GetAlignToGround() const WREN_BIND("getAlignToGround")
+	{
+		return m_AlignToGround;
 	}
 
 	void SetHeightOffset(float32 heightOffset) WREN_BIND("setHeightOffset(_)")
@@ -495,6 +512,7 @@ private:
 	float32 m_MaxScale;
 	bool m_RandomYaw;
 	float32 m_MaxSlopeDegrees;
+	float32 m_AlignToGround;
 	float32 m_HeightOffset;
 	CUtlVector<float32> m_Exclusions;
 	int32 m_GeneratedCount;

@@ -39,6 +39,10 @@ foreign class CScatter {
 
   foreign getMaxSlopeDegrees
 
+  foreign setAlignToGround(alignToGround)
+
+  foreign getAlignToGround
+
   foreign setHeightOffset(heightOffset)
 
   foreign getHeightOffset

@@ -41,6 +41,23 @@ static uint64 ScatterPackCellKey(
 	return (uint64(uint32(cellX)) << 32) | uint64(uint32(cellZ));
 }
 
+static CMatrix4 ScatterTiltMatrix(const CVector3& up)
+{
+	const float32 k = 1.0f / (1.0f + up.m_Y);
+	CMatrix4 tilt(1.0f);
+	tilt.m_Data[0] = 1.0f - k * up.m_X * up.m_X;
+	tilt.m_Data[1] = -up.m_X;
+	tilt.m_Data[2] = -k * up.m_X * up.m_Z;
+	tilt.m_Data[4] = up.m_X;
+	tilt.m_Data[5] = up.m_Y;
+	tilt.m_Data[6] = up.m_Z;
+	tilt.m_Data[8] = -k * up.m_X * up.m_Z;
+	tilt.m_Data[9] = -up.m_Z;
+	tilt.m_Data[10] = 1.0f - k * up.m_Z * up.m_Z;
+
+	return tilt;
+}
+
 SCENE_REGISTER_COMPONENT(CScatter);
 
 CScatter::CScatter(const CScatter& other) :
@@ -65,6 +82,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_MaxScale(other.m_MaxScale),
 	m_RandomYaw(other.m_RandomYaw),
 	m_MaxSlopeDegrees(other.m_MaxSlopeDegrees),
+	m_AlignToGround(other.m_AlignToGround),
 	m_HeightOffset(other.m_HeightOffset),
 	m_Exclusions(other.m_Exclusions),
 	m_GeneratedCount(other.m_GeneratedCount),
@@ -100,6 +118,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_MaxScale = other.m_MaxScale;
 		m_RandomYaw = other.m_RandomYaw;
 		m_MaxSlopeDegrees = other.m_MaxSlopeDegrees;
+		m_AlignToGround = other.m_AlignToGround;
 		m_HeightOffset = other.m_HeightOffset;
 		m_Exclusions = other.m_Exclusions;
 		m_GeneratedCount = other.m_GeneratedCount;
@@ -133,6 +152,7 @@ void CScatter::RegisterSchema()
 		SceneComponentProperty_t("maxScale", &CScatter::m_MaxScale),
 		SceneComponentProperty_t("randomYaw", &CScatter::m_RandomYaw),
 		SceneComponentProperty_t("maxSlopeDegrees", &CScatter::m_MaxSlopeDegrees),
+		SceneComponentProperty_t("alignToGround", &CScatter::m_AlignToGround),
 		SceneComponentProperty_t("heightOffset", &CScatter::m_HeightOffset),
 		SceneComponentProperty_t("exclusions", &CScatter::m_Exclusions),
 		SceneComponentProperty_t("castShadows", &CScatter::m_CastShadows),
@@ -370,6 +390,7 @@ void CScatter::BuildInstances(
 	rules.m_MaxScale = m_MaxScale;
 	rules.m_RandomYaw = m_RandomYaw;
 	rules.m_MaxSlopeDegrees = m_MaxSlopeDegrees;
+	rules.m_AlignToGround = m_AlignToGround;
 	rules.m_HeightOffset = m_HeightOffset;
 	rules.m_Exclusions = m_Exclusions;
 
@@ -410,7 +431,22 @@ void CScatter::BuildInstances(
 			break;
 		}
 
-		placed.AddToTail(m_Instances[i]);
+		ScatterInstance_t instance = m_Instances[i];
+		if (m_AlignToGround > 0.0f && pTerrain)
+		{
+			CVector3 normal;
+			if (terrainSurface.SampleNormalExact(
+				instance.m_Position.m_X,
+				instance.m_Position.m_Z,
+				normal))
+			{
+				instance.m_Up = ScatterPlacement::ComputeUp(
+					normal,
+					m_AlignToGround);
+			}
+		}
+
+		placed.AddToTail(instance);
 	}
 
 	if (isTruncated)
@@ -513,6 +549,10 @@ void CScatter::BuildInstances(
 				CMatrix4(1.0f),
 				instance.m_Yaw,
 				CVector3(0.0f, 1.0f, 0.0f));
+			if (instance.m_Up != CVector3(0.0f, 1.0f, 0.0f))
+			{
+				instanceRotation = ScatterTiltMatrix(instance.m_Up) * instanceRotation;
+			}
 			CMatrix4 instanceMatrix = worldBasis * instanceRotation.ToTransformMatrix(
 				CVector3(0.0f, 0.0f, 0.0f),
 				CVector3(instance.m_Scale, instance.m_Scale, instance.m_Scale));

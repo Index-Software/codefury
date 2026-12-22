@@ -62,6 +62,7 @@ struct ScatterPlacementRules_t
 	float32 m_MaxScale;
 	bool m_RandomYaw;
 	float32 m_MaxSlopeDegrees;
+	float32 m_AlignToGround;
 	float32 m_HeightOffset;
 	CUtlVector<float32> m_Exclusions;
 
@@ -73,6 +74,7 @@ struct ScatterPlacementRules_t
 		m_MaxScale(1.0f),
 		m_RandomYaw(true),
 		m_MaxSlopeDegrees(90.0f),
+		m_AlignToGround(0.0f),
 		m_HeightOffset(0.0f)
 	{
 	}
@@ -81,6 +83,7 @@ struct ScatterPlacementRules_t
 class ScatterPlacement
 {
 public:
+	static CVector3 ComputeUp(const CVector3& normal, float32 alignToGround);
 	static void Generate(
 		const ScatterPlacementRules_t& rules,
 		const IScatterSurface& surface,
