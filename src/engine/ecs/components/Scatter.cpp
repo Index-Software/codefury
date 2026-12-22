@@ -547,7 +547,7 @@ void CScatter::BuildInstances(
 
 			CMatrix4 instanceRotation = CMaths::Rotate(
 				CMatrix4(1.0f),
-				instance.m_Yaw,
+				instance.m_Yaw * CMaths::Rad2Deg,
 				CVector3(0.0f, 1.0f, 0.0f));
 			if (instance.m_Up != CVector3(0.0f, 1.0f, 0.0f))
 			{
