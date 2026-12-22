@@ -25,6 +25,7 @@
 #include "renderer/ibl/EnvironmentLighting.h"
 #include "renderer/ShadowResources.h"
 #include "renderer/ShadowCascade.h"
+#include "renderer/passes/AmbientOcclusionPass.h"
 #include "renderer/passes/FXAAPass.h"
 #include "renderer/passes/SMAAPass.h"
 
@@ -69,6 +70,7 @@ public:
 	void SetLightContext(const LightContext_t& lights);
 	void SetFog(const Fog_t& fog);
 	void SetWind(const Wind_t& wind);
+	void SetAmbientOcclusion(const AmbientOcclusion_t& ambientOcclusion);
 	void SetGlobalEnvironmentMap(CTexture* pTexture) WREN_BIND_SINGLETON(
 		"setGlobalEnvironmentMap(_)",
 		s_pRenderQueue);
@@ -82,10 +84,12 @@ private:
 	LightContext_t m_LightContext;
 	Fog_t m_Fog;
 	Wind_t m_Wind;
+	AmbientOcclusion_t m_AmbientOcclusion;
 	CEnvironmentLighting m_EnvironmentLighting;
 	CRadixSort m_RadixSort;
 	CShadowResources m_ShadowResources;
 	CDrawContext m_DrawContext;
+	CAmbientOcclusionPass m_AmbientOcclusionPass;
 	CFXAAPass m_FXAAPass;
 	CSMAAPass m_SMAAPass;
 

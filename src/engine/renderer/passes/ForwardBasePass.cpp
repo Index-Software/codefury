@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "ForwardBasePass.h"
+#include "renderer/passes/AmbientOcclusionPass.h"
 #include "renderer/RenderQueue.h"
 #include "shaders/ShaderBindings.h"
 #include "renderer/DrawCommand.h"
@@ -40,6 +41,7 @@ static void DrawCommands(
 	}
 
 	context.m_pEnvironmentLighting->Bind();
+	context.m_pAmbientOcclusionPass->Bind();
 
 	context.m_pDrawContext->DrawCommands(
 		commands,

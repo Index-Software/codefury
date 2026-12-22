@@ -10,6 +10,7 @@
 #define LIT_SLANGH
 
 #include "Bindings.slangh"
+#include "Camera.slangh"
 
 [vk::binding(10, 0)] cbuffer Lighting
 {
@@ -32,6 +33,40 @@
 #define USE_DFG_LUT
 #include "pbr/Lighting.slangh"
 #include "Shadow.slangh"
+#include "AmbientOcclusion.slangh"
+
+[vk::binding(6, 0)] uniform Sampler2D g_AmbientOcclusionMap;
+
+float2 GetScreenOcclusion(float2 screenPos, float viewDepth)
+{
+    float width;
+    float height;
+    g_AmbientOcclusionMap.GetDimensions(width, height);
+    if (width < 2.0)
+    {
+        return float2(1.0, 1.0);
+    }
+
+    float2 position = screenPos * 0.5 - 0.5;
+    float2 base = floor(position);
+    float2 blend = position - base;
+    float3 total = float3(0.0, 0.0, 0.0);
+    for (int i = 0; i < 4; i++)
+    {
+        float2 corner = float2(i & 1, i >> 1);
+        float4 value = g_AmbientOcclusionMap.SampleLevel(
+            (base + corner + 0.5) / float2(width, height),
+            0.0);
+        float2 weights = lerp(1.0 - blend, blend, corner);
+        float weight = weights.x * weights.y *
+            (GetOcclusionDepthWeight(
+                viewDepth,
+                UnpackOcclusionDepth(value.gb)) + 0.01);
+        total += float3(value.ra, 1.0) * weight;
+    }
+
+    return total.xy / total.z;
+}
 
 void GetLight(
     inout Light light,
@@ -77,13 +112,16 @@ float3 GetStandardLighting(
     float2 screenPos)
 {
     float3 norm = normalize(normal);
+    float2 screenOcclusion = GetScreenOcclusion(
+        screenPos,
+        dot(worldPos - g_CameraPos.xyz, g_CameraForward.xyz));
 
     MaterialInputs material;
     initMaterial(material);
     material.baseColor = float4(albedo, 1.0);
     material.roughness = 1.0 - smoothness;
     material.metallic = saturate(metallic);
-    material.ambientOcclusion = occlusion;
+    material.ambientOcclusion = occlusion * screenOcclusion.x;
     material.normal = norm;
 
     ShadingParams shading;
@@ -130,7 +168,7 @@ float3 GetStandardLighting(
             shading,
             pixel,
             light0,
-            shadow,
+            shadow * screenOcclusion.y,
             translucency,
             specularScale);
     }
@@ -164,7 +202,7 @@ float3 GetStandardLighting(
                 shading,
                 pixel,
                 light0,
-                directionalShadow.x,
+                directionalShadow.x * screenOcclusion.y,
                 translucency,
                 specularScale);
         }

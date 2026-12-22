@@ -1,0 +1,31 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef AMBIENT_OCCLUSION_SLANGH
+#define AMBIENT_OCCLUSION_SLANGH
+
+float2 PackOcclusionDepth(float viewDepth)
+{
+    float value = saturate(log2(max(viewDepth, 0.1) * 10.0) / 18.0) * 255.0;
+
+    return float2(floor(value) / 255.0, frac(value));
+}
+
+float UnpackOcclusionDepth(float2 packedDepth)
+{
+    float value = (packedDepth.x * 255.0 + packedDepth.y) / 255.0;
+
+    return exp2(value * 18.0) * 0.1;
+}
+
+float GetOcclusionDepthWeight(float depth, float sampleDepth)
+{
+    return saturate(1.0 - abs(sampleDepth - depth) / (0.05 * depth + 0.05));
+}
+
+#endif // AMBIENT_OCCLUSION_SLANGH

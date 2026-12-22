@@ -40,6 +40,7 @@ set(ENGINE_SRCS
 	src/engine/scene/collections/CMeshCollection.cpp
 	src/engine/scene/collections/CScatterCollection.cpp
 	src/engine/scene/collections/CTerrainCollection.cpp
+	src/engine/scene/collections/CVolumeCollection.cpp
 	src/engine/scene/SceneSerializer.cpp
 	src/engine/scene/SceneData.cpp
 	src/engine/scene/SceneComponentRegistry.cpp
@@ -63,6 +64,7 @@ set(ENGINE_SRCS
 	src/engine/ecs/components/Camera.cpp
 	src/engine/ecs/components/Transform.cpp
 	src/engine/ecs/components/Light.cpp
+	src/engine/ecs/components/Volume.cpp
 	src/engine/input/InputManager.cpp
 	src/engine/input/InputActions.cpp
 	src/engine/input/controllers/FreeCamera.cpp
@@ -98,11 +100,13 @@ set(ENGINE_SRCS
 	src/engine/renderer/model/Model.cpp
 	src/engine/renderer/model/ModelCache.cpp
 	src/engine/renderer/model/ModelSerializer.cpp
+	src/engine/renderer/DepthDrawList.cpp
 	src/engine/renderer/passes/MainLightShadowPass.cpp
 	src/engine/renderer/passes/PointLightShadowPass.cpp
 	src/engine/renderer/passes/ForwardBasePass.cpp
 	src/engine/renderer/passes/ForwardAddPass.cpp
 	src/engine/renderer/passes/WorldAnchoredPass.cpp
+	src/engine/renderer/passes/AmbientOcclusionPass.cpp
 	src/engine/renderer/passes/FXAAPass.cpp
 	src/engine/renderer/passes/SMAAPass.cpp
 	src/engine/renderer/ui/UIRenderer.cpp

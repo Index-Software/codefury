@@ -40,6 +40,7 @@
 #include "ecs/components/Light.h"
 #include "ecs/components/Mesh.h"
 #include "ecs/components/Scatter.h"
+#include "ecs/components/Volume.h"
 #include "terrain/CTerrain.h"
 #include "config/ConfigVar.h"
 #include "config/Console.h"
@@ -3843,6 +3844,57 @@ static void WrenBindForward_CScatter_getCastShadows_0param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetCastShadows());
 }
 
+static void WrenBindForward_CVolume_init_new_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	void* pMem = CWrenBindAllocator<CVolume>::Alloc(sizeof(CVolume));
+	*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 0)) = PtrToHandle(new(pMem) CVolume());
+}
+
+static void WrenBindForward_CVolume_setIsGlobal_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetIsGlobal(wrenGetSlotBool(pVM, 1));
+}
+
+static void WrenBindForward_CVolume_isGlobal_0param(WrenVM* pVM)
+{
+	wrenSetSlotBool(pVM, 0, static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->IsGlobal());
+}
+
+static void WrenBindForward_CVolume_setAmbientOcclusionIntensity_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetAmbientOcclusionIntensity(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVolume_getAmbientOcclusionIntensity_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetAmbientOcclusionIntensity()));
+}
+
+static void WrenBindForward_CVolume_setAmbientOcclusionRadius_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetAmbientOcclusionRadius(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVolume_getAmbientOcclusionRadius_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetAmbientOcclusionRadius()));
+}
+
+static void WrenBindForward_CVolume_setAmbientOcclusionDirectStrength_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetAmbientOcclusionDirectStrength(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVolume_getAmbientOcclusionDirectStrength_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetAmbientOcclusionDirectStrength()));
+}
+
 static void WrenBindForward_CTerrain_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -5382,6 +5434,15 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScatter", "getDrawDistance", WrenBindForward_CScatter_getDrawDistance_0param, false),
 	BIND("CScatter", "setCastShadows(_)", WrenBindForward_CScatter_setCastShadows_1param, false),
 	BIND("CScatter", "getCastShadows", WrenBindForward_CScatter_getCastShadows_0param, false),
+	BIND("CVolume", "init new()", WrenBindForward_CVolume_init_new_0param, false),
+	BIND("CVolume", "setIsGlobal(_)", WrenBindForward_CVolume_setIsGlobal_1param, false),
+	BIND("CVolume", "isGlobal", WrenBindForward_CVolume_isGlobal_0param, false),
+	BIND("CVolume", "setAmbientOcclusionIntensity(_)", WrenBindForward_CVolume_setAmbientOcclusionIntensity_1param, false),
+	BIND("CVolume", "getAmbientOcclusionIntensity", WrenBindForward_CVolume_getAmbientOcclusionIntensity_0param, false),
+	BIND("CVolume", "setAmbientOcclusionRadius(_)", WrenBindForward_CVolume_setAmbientOcclusionRadius_1param, false),
+	BIND("CVolume", "getAmbientOcclusionRadius", WrenBindForward_CVolume_getAmbientOcclusionRadius_0param, false),
+	BIND("CVolume", "setAmbientOcclusionDirectStrength(_)", WrenBindForward_CVolume_setAmbientOcclusionDirectStrength_1param, false),
+	BIND("CVolume", "getAmbientOcclusionDirectStrength", WrenBindForward_CVolume_getAmbientOcclusionDirectStrength_0param, false),
 	BIND("CTerrain", "init new()", WrenBindForward_CTerrain_init_new_0param, false),
 	BIND("CTerrain", "find()", WrenFwd_CTerrain_Find, true),
 	BIND("CTerrain", "getHeight(_,_)", WrenFwd_CTerrain_GetHeight, false),
@@ -6078,6 +6139,21 @@ static void s_Fini_CVector3d(void* pData)
 	}
 }
 
+static void s_Alloc_CVolume(WrenVM* pVM)
+{
+	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
+}
+
+static void s_Fini_CVolume(void* pData)
+{
+	Handle_t* pHandle = static_cast<Handle_t*>(pData);
+	if (*pHandle)
+	{
+		CVolume* p = static_cast<CVolume*>(HandleToPtr(*pHandle));
+		CWrenBindAllocator<CVolume>::Free(p);
+	}
+}
+
 static void s_Alloc_CWidget(WrenVM* pVM)
 {
 	wrenSetSlotNewForeign(pVM, 0, 0, sizeof(Handle_t));
@@ -6257,6 +6333,7 @@ static CWrenBindClass s_Class_CTransform("engine/ecs/components/transform", "CTr
 static CWrenBindClass s_Class_CVector2("engine/maths/vector2", "CVector2");
 static CWrenBindClass s_Class_CVector3("engine/maths/vector3", "CVector3");
 static CWrenBindClass s_Class_CVector3d("engine/maths/vector3d", "CVector3d");
+static CWrenBindClass s_Class_CVolume("engine/ecs/components/volume", "CVolume");
 static CWrenBindClass s_Class_CWidget("engine/renderer/ui/widgets/widget", "CWidget");
 
 CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
@@ -6282,6 +6359,7 @@ CWrenBindClass* const CWrenBind::s_GeneratedClasses[] =
 	&s_Class_CVector2,
 	&s_Class_CVector3,
 	&s_Class_CVector3d,
+	&s_Class_CVolume,
 	&s_Class_CWidget,
 	WB_NULL
 };
@@ -6311,6 +6389,7 @@ void CWrenBind::RegisterClasses()
 	CWrenBindClassOf<CVector2>::s_pClass = &s_Class_CVector2;
 	CWrenBindClassOf<CVector3>::s_pClass = &s_Class_CVector3;
 	CWrenBindClassOf<CVector3d>::s_pClass = &s_Class_CVector3d;
+	CWrenBindClassOf<CVolume>::s_pClass = &s_Class_CVolume;
 	CWrenBindClassOf<CWidget>::s_pClass = &s_Class_CWidget;
 }
 
@@ -6596,6 +6675,13 @@ WrenForeignClassMethods s_GeneratedClassMethods(
 	{
 		methods.allocate = s_Alloc_CVector3d;
 		methods.finalize = s_Fini_CVector3d;
+
+		return methods;
+	}
+	if (strcmp(pClassName, "CVolume") == 0)
+	{
+		methods.allocate = s_Alloc_CVolume;
+		methods.finalize = s_Fini_CVolume;
 
 		return methods;
 	}

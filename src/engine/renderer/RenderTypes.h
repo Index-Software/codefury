@@ -105,6 +105,20 @@ struct Wind_t
 	}
 };
 
+struct AmbientOcclusion_t
+{
+	float32 m_Intensity;
+	float32 m_Radius;
+	float32 m_DirectStrength;
+
+	AmbientOcclusion_t() :
+		m_Intensity(0.0f),
+		m_Radius(1.0f),
+		m_DirectStrength(0.25f)
+	{
+	}
+};
+
 struct LightContext_t
 {
 	Light_t m_Lights[CF_MAX_LIGHTS];

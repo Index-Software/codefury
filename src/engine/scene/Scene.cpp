@@ -14,6 +14,7 @@
 #include "scene/collections/CScatterCollection.h"
 #include "scene/collections/CSkyboxCollection.h"
 #include "scene/collections/CTerrainCollection.h"
+#include "scene/collections/CVolumeCollection.h"
 #include "ecs/EntityRegistry.h"
 #include "ecs/components/Mesh.h"
 #include "ecs/components/Scatter.h"
@@ -764,6 +765,8 @@ void CScene::Update(
 	CSkyboxCollection::Collect(collectionContext);
 
 	CLightCollection::Collect(collectionContext);
+
+	CVolumeCollection::Collect(collectionContext);
 
 	const float32 lodBias = CModel::GetLodBias();
 	const float32 fov = pCameraComponent->GetFOV();

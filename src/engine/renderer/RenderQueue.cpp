@@ -69,6 +69,7 @@ void CRenderQueueManager::Init(IRenderer& renderer)
 	m_EnvironmentLighting.Init(renderer);
 	m_ShadowResources.Init(renderer);
 	m_DrawContext.Init(renderer);
+	m_AmbientOcclusionPass.Init(renderer);
 	m_FXAAPass.Init(renderer);
 	m_SMAAPass.Init(renderer);
 
@@ -100,6 +101,7 @@ void CRenderQueueManager::Shutdown()
 
 	m_SMAAPass.Shutdown();
 	m_FXAAPass.Shutdown();
+	m_AmbientOcclusionPass.Shutdown();
 	m_ShadowResources.Shutdown();
 	m_pGlobalEnvironmentMap.Reset();
 	m_EnvironmentLighting.Shutdown();
@@ -203,6 +205,12 @@ void CRenderQueueManager::SetWind(const Wind_t& wind)
 	m_Wind = wind;
 }
 
+void CRenderQueueManager::SetAmbientOcclusion(
+	const AmbientOcclusion_t& ambientOcclusion)
+{
+	m_AmbientOcclusion = ambientOcclusion;
+}
+
 void CRenderQueueManager::SetGlobalEnvironmentMap(CTexture* pTexture)
 {
 	if (pTexture != m_pGlobalEnvironmentMap.Get())
@@ -240,6 +248,7 @@ void CRenderQueueManager::Render(
 	context.m_RenderOrigin = m_RenderOrigin;
 	context.m_pFog = &m_Fog;
 	context.m_pWind = &m_Wind;
+	context.m_pAmbientOcclusion = &m_AmbientOcclusion;
 	context.m_pCamera = pCamera;
 	context.m_ViewProjection = viewProjection;
 	context.m_LightSpaceMatrix = CMatrix4(1.0f);
@@ -247,6 +256,7 @@ void CRenderQueueManager::Render(
 	context.m_pQueues = &m_Queues;
 	context.m_pShadowResources = &m_ShadowResources;
 	context.m_pEnvironmentLighting = &m_EnvironmentLighting;
+	context.m_pAmbientOcclusionPass = &m_AmbientOcclusionPass;
 
 	context.m_pGlobalEnvironmentMap = m_pGlobalEnvironmentMap.Get();
 	context.m_CurrentLightIndex = -1;
@@ -308,6 +318,12 @@ void CRenderQueueManager::Render(
 			PROFILE_SCOPE("Main Light Shadow");
 
 			m_Passes[RenderPassType_t::MainLightShadow]->Render(context);
+		}
+
+		{
+			PROFILE_SCOPE("Ambient Occlusion");
+
+			m_AmbientOcclusionPass.Render(context);
 		}
 
 		{

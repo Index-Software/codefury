@@ -23,6 +23,7 @@ src/engine/ecs/components/Transform.h
 src/engine/ecs/components/Light.h
 src/engine/ecs/components/Mesh.h
 src/engine/ecs/components/Scatter.h
+src/engine/ecs/components/Volume.h
 src/engine/terrain/CTerrain.h
 src/engine/config/ConfigVar.h
 src/engine/config/Console.h

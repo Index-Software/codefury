@@ -21,6 +21,7 @@ class CCamera;
 class CDrawContext;
 class CShadowResources;
 class CEnvironmentLighting;
+class CAmbientOcclusionPass;
 class CTexture;
 struct RenderQueueEntry_t;
 
@@ -36,9 +37,11 @@ struct RenderPassContext_t
 	const LightContext_t* m_pLightContext;
 	const Fog_t* m_pFog;
 	const Wind_t* m_pWind;
+	const AmbientOcclusion_t* m_pAmbientOcclusion;
 	CUtlVector<RenderQueueEntry_t>* m_pQueues;
 	const CShadowResources* m_pShadowResources;
 	const CEnvironmentLighting* m_pEnvironmentLighting;
+	const CAmbientOcclusionPass* m_pAmbientOcclusionPass;
 	CTexture* m_pGlobalEnvironmentMap;
 	int32 m_CurrentLightIndex;
 };

@@ -14,6 +14,7 @@
 #include "ShaderConstants.h"
 
 #if defined(__cplusplus) || defined(__SLANG__)
+	#define CF_BINDING_AMBIENT_OCCLUSION 6
 	#define CF_BINDING_FXAA 6
 	#define CF_BINDING_SMAA 6
 	#define CF_BINDING_IBL_SPECULAR 7

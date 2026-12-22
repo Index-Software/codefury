@@ -32,6 +32,7 @@ extern "C" {
 #include "ecs/EntityComponent.h"
 #include "ecs/components/Camera.h"
 #include "ecs/components/Light.h"
+#include "ecs/components/Volume.h"
 #include "ecs/components/Mesh.h"
 #include "ecs/components/Scatter.h"
 #include "ecs/components/Transform.h"
@@ -429,6 +430,8 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 			CSceneComponentRegistry::FindTypeIdByTypeName("CLight");
 		static const int32 s_TerrainTypeId =
 			CSceneComponentRegistry::FindTypeIdByTypeName("CTerrain");
+		static const int32 s_VolumeTypeId =
+			CSceneComponentRegistry::FindTypeIdByTypeName("CVolume");
 
 		if (v->IsType(s_TransformTypeId))
 		{
@@ -453,6 +456,10 @@ struct CWrenBindArg<CRef<CEntityComponent> >
 		else if (v->IsType(s_TerrainTypeId))
 		{
 			Wrap<CTerrain>(pVM, slot, v);
+		}
+		else if (v->IsType(s_VolumeTypeId))
+		{
+			Wrap<CVolume>(pVM, slot, v);
 		}
 		else
 		{
