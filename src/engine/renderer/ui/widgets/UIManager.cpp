@@ -763,7 +763,8 @@ CRef<CWidget> CUIManager::LoadLayout(const char* pPath)
 	}
 
 	CRef<CWidget> root;
-	CWidget* widgetPath[s_MaxWidgets];
+	CUtlVector<CWidget*> widgetPath;
+	widgetPath.SetCount(layoutData.m_Widgets.Count());
 	for (int32 i = 0; i < layoutData.m_Widgets.Count(); i++)
 	{
 		const UIWidgetData_t& widgetData = layoutData.m_Widgets[i];
@@ -968,6 +969,123 @@ float32 CUIManager::GetSafeAreaHeight() const
 
 	return float32(GetViewportHeight()) *
 		(1.0f - 2.0f * s_uiSafeInset.GetFloat());
+}
+
+uint32 CUIManager::GetScreenWidth() const
+{
+	if (!m_pRenderer)
+	{
+		return 0;
+	}
+
+	return m_pRenderer->GetViewportWidth();
+}
+
+uint32 CUIManager::GetScreenHeight() const
+{
+	if (!m_pRenderer)
+	{
+		return 0;
+	}
+
+	return m_pRenderer->GetViewportHeight();
+}
+
+float32 CUIManager::MeasureText(
+	CFontHandle hFont,
+	float32 size,
+	float32 spacing,
+	const char* pText)
+{
+	if (!m_pRenderer || !pText)
+	{
+		return 0.0f;
+	}
+
+	CFontHandle previousFont = m_pRenderer->GetCurrentFont();
+	float32 previousSize = m_pRenderer->GetFontSize();
+	float32 previousSpacing = m_pRenderer->GetLetterSpacing();
+	if (hFont != s_InvalidFontHandle)
+	{
+		m_pRenderer->SetFont(hFont);
+	}
+
+	m_pRenderer->SetFontSize(size);
+	m_pRenderer->SetLetterSpacing(spacing);
+	float32 width = m_pRenderer->MeasureTextWidth(pText);
+
+	m_pRenderer->SetLetterSpacing(previousSpacing);
+	m_pRenderer->SetFontSize(previousSize);
+	if (previousFont != s_InvalidFontHandle)
+	{
+		m_pRenderer->SetFont(previousFont);
+	}
+	else
+	{
+		m_pRenderer->SetFont(m_pRenderer->GetDefaultFont());
+	}
+
+	return width;
+}
+
+float32 CUIManager::GetTextAscent(CFontHandle hFont, float32 size)
+{
+	if (!m_pRenderer)
+	{
+		return 0.0f;
+	}
+
+	CFontHandle previousFont = m_pRenderer->GetCurrentFont();
+	float32 previousSize = m_pRenderer->GetFontSize();
+	if (hFont != s_InvalidFontHandle)
+	{
+		m_pRenderer->SetFont(hFont);
+	}
+
+	m_pRenderer->SetFontSize(size);
+	float32 ascent = m_pRenderer->GetTextAscent();
+
+	m_pRenderer->SetFontSize(previousSize);
+	if (previousFont != s_InvalidFontHandle)
+	{
+		m_pRenderer->SetFont(previousFont);
+	}
+	else
+	{
+		m_pRenderer->SetFont(m_pRenderer->GetDefaultFont());
+	}
+
+	return ascent;
+}
+
+float32 CUIManager::GetTextDescent(CFontHandle hFont, float32 size)
+{
+	if (!m_pRenderer)
+	{
+		return 0.0f;
+	}
+
+	CFontHandle previousFont = m_pRenderer->GetCurrentFont();
+	float32 previousSize = m_pRenderer->GetFontSize();
+	if (hFont != s_InvalidFontHandle)
+	{
+		m_pRenderer->SetFont(hFont);
+	}
+
+	m_pRenderer->SetFontSize(size);
+	float32 descent = m_pRenderer->GetTextDescent();
+
+	m_pRenderer->SetFontSize(previousSize);
+	if (previousFont != s_InvalidFontHandle)
+	{
+		m_pRenderer->SetFont(previousFont);
+	}
+	else
+	{
+		m_pRenderer->SetFont(m_pRenderer->GetDefaultFont());
+	}
+
+	return descent;
 }
 
 CUIManager::LayoutEntry_t* CUIManager::GetTopLayoutSlot()

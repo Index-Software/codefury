@@ -401,12 +401,12 @@ int CEngine::Run()
 		{
 			PROFILE_SCOPE("Debug");
 
-			m_pDebug->Render();
-			CProfiler::Render(*m_pUIRenderer, *m_pUIManager);
 			if (m_pUIManager.IsValid())
 			{
 				m_pUIManager->Draw();
 			}
+			m_pDebug->Render();
+			CProfiler::Render(*m_pUIRenderer, *m_pUIManager);
 			m_pConsoleScreen->Render(*m_pUIRenderer, *m_pUIManager);
 		}
 

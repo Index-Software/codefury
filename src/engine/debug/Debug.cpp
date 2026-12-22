@@ -108,7 +108,7 @@ void CDebug::Render()
 	const float32 scale = m_pUIManager->GetScale();
 	const float32 invScale = scale > 0.0f ? 1.0f / scale : 1.0f;
 	const float32 fontSize = m_pRenderer->GetFontSize();
-	m_pRenderer->SetFontSize(m_pRenderer->GetBaseFontSize() * invScale);
+	m_pRenderer->SetFontSize(12.0f * invScale);
 	m_pRenderer->SetDrawColor(CColor::White);
 	const float32 ascent = m_pRenderer->GetTextAscent();
 	m_pRenderer->DrawTextOutline(

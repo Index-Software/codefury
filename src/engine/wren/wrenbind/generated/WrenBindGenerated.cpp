@@ -2123,6 +2123,28 @@ static void WrenBindForward_CButtonWidget_getOutlineWidth_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetOutlineWidth()));
 }
 
+static void WrenBindForward_CTextWidget_setLetterSpacing_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetLetterSpacing(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CButtonWidget_setLetterSpacing_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->SetLetterSpacing(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CTextWidget_getLetterSpacing_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CTextWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetLetterSpacing()));
+}
+
+static void WrenBindForward_CButtonWidget_getLetterSpacing_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CButtonWidget*>(HandleToPtr(GetForeign(pVM, 0)))->GetLetterSpacing()));
+}
+
 static void WrenBindForward_CTextWidget_setMaxWidth_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2368,6 +2390,31 @@ static void WrenBindForward_CUIManager_getSafeAreaWidth_0param(WrenVM* pVM)
 static void WrenBindForward_CUIManager_getSafeAreaHeight_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUIManager>::s_pInstance->GetSafeAreaHeight()));
+}
+
+static void WrenBindForward_CUIManager_getScreenWidth_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUIManager>::s_pInstance->GetScreenWidth()));
+}
+
+static void WrenBindForward_CUIManager_getScreenHeight_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUIManager>::s_pInstance->GetScreenHeight()));
+}
+
+static void WrenBindForward_CUIManager_measureText_4param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUIManager>::s_pInstance->MeasureText(CWrenBindArg<CFontHandle>::Get(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)), static_cast<float32>(wrenGetSlotDouble(pVM, 3)), wrenGetSlotString(pVM, 4))));
+}
+
+static void WrenBindForward_CUIManager_getTextAscent_2param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUIManager>::s_pInstance->GetTextAscent(CWrenBindArg<CFontHandle>::Get(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)))));
+}
+
+static void WrenBindForward_CUIManager_getTextDescent_2param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CUIManager>::s_pInstance->GetTextDescent(CWrenBindArg<CFontHandle>::Get(pVM, 1), static_cast<float32>(wrenGetSlotDouble(pVM, 2)))));
 }
 
 static void WrenBindForward_CDebug_setEnabled_1param(WrenVM* pVM)
@@ -5122,6 +5169,10 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CButtonWidget", "setOutlineWidth(_)", WrenBindForward_CButtonWidget_setOutlineWidth_1param, false),
 	BIND("CTextWidget", "getOutlineWidth()", WrenBindForward_CTextWidget_getOutlineWidth_0param, false),
 	BIND("CButtonWidget", "getOutlineWidth()", WrenBindForward_CButtonWidget_getOutlineWidth_0param, false),
+	BIND("CTextWidget", "setLetterSpacing(_)", WrenBindForward_CTextWidget_setLetterSpacing_1param, false),
+	BIND("CButtonWidget", "setLetterSpacing(_)", WrenBindForward_CButtonWidget_setLetterSpacing_1param, false),
+	BIND("CTextWidget", "getLetterSpacing()", WrenBindForward_CTextWidget_getLetterSpacing_0param, false),
+	BIND("CButtonWidget", "getLetterSpacing()", WrenBindForward_CButtonWidget_getLetterSpacing_0param, false),
 	BIND("CTextWidget", "setMaxWidth(_)", WrenBindForward_CTextWidget_setMaxWidth_1param, false),
 	BIND("CButtonWidget", "setMaxWidth(_)", WrenBindForward_CButtonWidget_setMaxWidth_1param, false),
 	BIND("CTextWidget", "getMaxWidth()", WrenBindForward_CTextWidget_getMaxWidth_0param, false),
@@ -5167,6 +5218,11 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CUIManager", "getSafeAreaY()", WrenBindForward_CUIManager_getSafeAreaY_0param, true),
 	BIND("CUIManager", "getSafeAreaWidth()", WrenBindForward_CUIManager_getSafeAreaWidth_0param, true),
 	BIND("CUIManager", "getSafeAreaHeight()", WrenBindForward_CUIManager_getSafeAreaHeight_0param, true),
+	BIND("CUIManager", "getScreenWidth()", WrenBindForward_CUIManager_getScreenWidth_0param, true),
+	BIND("CUIManager", "getScreenHeight()", WrenBindForward_CUIManager_getScreenHeight_0param, true),
+	BIND("CUIManager", "measureText(_,_,_,_)", WrenBindForward_CUIManager_measureText_4param, true),
+	BIND("CUIManager", "getTextAscent(_,_)", WrenBindForward_CUIManager_getTextAscent_2param, true),
+	BIND("CUIManager", "getTextDescent(_,_)", WrenBindForward_CUIManager_getTextDescent_2param, true),
 	BIND("CDebug", "setEnabled(_)", WrenBindForward_CDebug_setEnabled_1param, true),
 	BIND("CDebug", "isEnabled()", WrenBindForward_CDebug_isEnabled_0param, true),
 	BIND("CShader", "init new()", WrenBindForward_CShader_init_new_0param, false),

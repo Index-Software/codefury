@@ -17,6 +17,7 @@ CTextWidget::CTextWidget() :
 	m_OutlineColor(0.0f, 0.0f, 0.0f, 1.0f),
 	m_FontSize(0.0f),
 	m_OutlineWidth(0.0f),
+	m_LetterSpacing(0.0f),
 	m_MaxWidth(0.0f),
 	m_hFont(s_InvalidFontHandle),
 	m_Align(WidgetAlign_t::Left),
@@ -104,6 +105,17 @@ void CTextWidget::SetOutlineWidth(float32 width)
 float32 CTextWidget::GetOutlineWidth() const
 {
 	return m_OutlineWidth;
+}
+
+void CTextWidget::SetLetterSpacing(float32 spacing)
+{
+	m_LetterSpacing = spacing;
+	SetLayoutDirty();
+}
+
+float32 CTextWidget::GetLetterSpacing() const
+{
+	return m_LetterSpacing;
 }
 
 void CTextWidget::SetMaxWidth(float32 width)
@@ -216,6 +228,18 @@ bool CTextWidget::ApplyUIProperty(
 		return true;
 	}
 
+	if (strcmp(pName, "letterSpacing") == 0)
+	{
+		if (value.m_Kind != UIValueKind_t::Float)
+		{
+			return false;
+		}
+
+		SetLetterSpacing(value.m_Floats[0]);
+
+		return true;
+	}
+
 	if (strcmp(pName, "maxWidth") == 0)
 	{
 		if (value.m_Kind != UIValueKind_t::Float)
@@ -273,7 +297,7 @@ void CTextWidget::MeasureContent(
 	float32 fontSize = m_FontSize > 0.0f
 		? m_FontSize : ui.GetBaseFontSize();
 	ui.SetFontSize(fontSize);
-	ui.SetLetterSpacing(0.0f);
+	ui.SetLetterSpacing(m_LetterSpacing);
 	outWidth = ui.MeasureTextWidth(m_Text.c_str());
 	outHeight = ui.MeasureTextHeight(m_Text.c_str());
 	BuildWrappedLines(ui, hFont, fontSize);
@@ -310,7 +334,7 @@ void CTextWidget::Draw(CUIRenderer& ui) const
 	float32 fontSize = m_FontSize > 0.0f
 		? m_FontSize : ui.GetBaseFontSize();
 	ui.SetFontSize(fontSize);
-	ui.SetLetterSpacing(0.0f);
+	ui.SetLetterSpacing(m_LetterSpacing);
 	ui.SetDrawColor(m_Color);
 	float32 ascent = ui.GetTextAscent();
 	float32 descent = ui.GetTextDescent();
@@ -375,6 +399,8 @@ void CTextWidget::BuildWrappedLines(
 	CFontHandle hFont,
 	float32 fontSize) const
 {
+	float32 previousSpacing = ui.GetLetterSpacing();
+	ui.SetLetterSpacing(m_LetterSpacing);
 	m_WrappedLines.RemoveAll();
 	m_WrappedLineHeight = ui.MeasureTextHeight(" ");
 	if (m_WrappedLineHeight <= 0.0f)
@@ -388,6 +414,8 @@ void CTextWidget::BuildWrappedLines(
 	m_WrappedText = m_Text;
 	if (m_MaxWidth <= 0.0f)
 	{
+		ui.SetLetterSpacing(previousSpacing);
+
 		return;
 	}
 
@@ -455,6 +483,8 @@ void CTextWidget::BuildWrappedLines(
 	{
 		m_WrappedLines.AddToTail(line);
 	}
+
+	ui.SetLetterSpacing(previousSpacing);
 }
 
 UI_REGISTER_WIDGET(CTextWidget);

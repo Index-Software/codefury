@@ -56,6 +56,10 @@ public:
 	WREN_BIND("CButtonWidget:setOutlineWidth(_)");
 	float32 GetOutlineWidth() const WREN_BIND("getOutlineWidth()")
 	WREN_BIND("CButtonWidget:getOutlineWidth()");
+	void SetLetterSpacing(float32 spacing) WREN_BIND("setLetterSpacing(_)")
+	WREN_BIND("CButtonWidget:setLetterSpacing(_)");
+	float32 GetLetterSpacing() const WREN_BIND("getLetterSpacing()")
+	WREN_BIND("CButtonWidget:getLetterSpacing()");
 	void SetMaxWidth(float32 width) WREN_BIND("setMaxWidth(_)")
 	WREN_BIND("CButtonWidget:setMaxWidth(_)");
 	float32 GetMaxWidth() const WREN_BIND("getMaxWidth()")
@@ -82,6 +86,7 @@ private:
 	CColor m_OutlineColor;
 	float32 m_FontSize;
 	float32 m_OutlineWidth;
+	float32 m_LetterSpacing;
 	float32 m_MaxWidth;
 	CFontHandle m_hFont;
 	WidgetAlign_t::Enum m_Align;

@@ -15,6 +15,8 @@ foreign class CTextWidget {
   foreign getOutlineColor()
   foreign setOutlineWidth(width)
   foreign getOutlineWidth()
+  foreign setLetterSpacing(spacing)
+  foreign getLetterSpacing()
   foreign setMaxWidth(width)
   foreign getMaxWidth()
 

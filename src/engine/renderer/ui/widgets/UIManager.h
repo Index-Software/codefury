@@ -128,9 +128,23 @@ public:
 		WREN_BIND_SINGLETON("getSafeAreaWidth()", s_pUI);
 	float32 GetSafeAreaHeight() const
 		WREN_BIND_SINGLETON("getSafeAreaHeight()", s_pUI);
+	uint32 GetScreenWidth() const
+		WREN_BIND_SINGLETON("getScreenWidth()", s_pUI);
+	uint32 GetScreenHeight() const
+		WREN_BIND_SINGLETON("getScreenHeight()", s_pUI);
+	float32 MeasureText(
+		CFontHandle hFont,
+		float32 size,
+		float32 spacing,
+		const char* pText)
+		WREN_BIND_SINGLETON("measureText(_,_,_,_)", s_pUI);
+	float32 GetTextAscent(CFontHandle hFont, float32 size)
+		WREN_BIND_SINGLETON("getTextAscent(_,_)", s_pUI);
+	float32 GetTextDescent(CFontHandle hFont, float32 size)
+		WREN_BIND_SINGLETON("getTextDescent(_,_)", s_pUI);
 
 	static const int32 s_MaxLayouts = 4;
-	static const int32 s_MaxWidgets = 512;
+	static const int32 s_MaxWidgets = 2048;
 	static const int32 s_MaxClipDepth = 8;
 private:
 	struct LayoutEntry_t

@@ -22,4 +22,9 @@ class CUIManager {
   foreign static getSafeAreaY()
   foreign static getSafeAreaWidth()
   foreign static getSafeAreaHeight()
+  foreign static getScreenWidth()
+  foreign static getScreenHeight()
+  foreign static measureText(font, size, spacing, text)
+  foreign static getTextAscent(font, size)
+  foreign static getTextDescent(font, size)
 }
