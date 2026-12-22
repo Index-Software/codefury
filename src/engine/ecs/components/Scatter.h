@@ -439,6 +439,11 @@ public:
 		return m_pMesh.Get();
 	}
 
+	const CVector3d& GetWorldPosition() const
+	{
+		return m_CachedWorldPosition;
+	}
+
 	const ScatterChunk_t* GetChunk(int32 index) const
 	{
 		return index >= 0 && index < m_Chunks.Count()
@@ -458,6 +463,8 @@ public:
 	{
 		return m_hInstanceBuffer;
 	}
+
+	static const CVertexLayout& GetInstanceLayout();
 
 	void Update(IRenderer& renderer, const CTransform* pTransform);
 private:

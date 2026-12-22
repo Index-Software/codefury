@@ -88,6 +88,8 @@ set(ENGINE_SRCS
 	src/engine/renderer/ibl/EnvironmentLighting.cpp
 	src/engine/renderer/CFrustum.cpp
 	src/engine/renderer/DrawCommand.cpp
+	src/engine/renderer/DrawContext.cpp
+	src/engine/renderer/InstancedDrawList.cpp
 	src/engine/renderer/ShadowResources.cpp
 	src/engine/renderer/ShadowCache.cpp
 	src/engine/renderer/shader/Shader.cpp

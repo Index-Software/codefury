@@ -11,14 +11,12 @@
 
 #pragma once
 
-#include "renderer/RenderQueue.h"
+#include "renderer/passes/RenderPass.h"
 
 class CWorldAnchoredPass : public IRenderPass
 {
 public:
-	virtual void Render(
-		RenderPassContext_t& context,
-		CRenderQueueManager* pManager) CF_OVERRIDE;
+	virtual void Render(RenderPassContext_t& context) override;
 };
 
 #endif // WORLDANCHOREDPASS_H

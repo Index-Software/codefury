@@ -8,7 +8,7 @@
 
 #include "Skybox.h"
 #include "MeshBuilder.h"
-#include "RenderQueue.h"
+#include "renderer/RenderTypes.h"
 #include "renderer/shader/Shader.h"
 #include "renderer/texture/Texture.h"
 #include "renderer/texture/TextureCache.h"

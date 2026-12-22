@@ -14,7 +14,7 @@
 #include <string.h>
 
 #include "platform.h"
-#include "renderer/RenderQueue.h"
+#include "renderer/RenderTypes.h"
 #include "utils/FixedString.h"
 #include "utils/UtlVector.h"
 

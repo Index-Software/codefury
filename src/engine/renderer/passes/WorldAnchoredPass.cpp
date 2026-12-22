@@ -10,9 +10,7 @@
 #include "renderer/ui/widgets/UIManager.h"
 #include "debug/Profiler.h"
 
-void CWorldAnchoredPass::Render(
-	RenderPassContext_t& context,
-	CRenderQueueManager* pManager)
+void CWorldAnchoredPass::Render(RenderPassContext_t& context)
 {
 	CUIManager* pUIManager = CWrenBindSingleton<CUIManager>::s_pInstance;
 	if (!pUIManager)

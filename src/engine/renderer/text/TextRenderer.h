@@ -41,7 +41,7 @@ public:
 
 	void BeginTextBatch(const CMatrix4& projection);
 
-	void RenderGlyphs(
+	void DrawGlyphs(
 		int32 vertexStart,
 		int32 vertexEnd,
 		CFontHandle hFont,

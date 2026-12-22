@@ -9,6 +9,7 @@
 #include "PointLightShadowPass.h"
 #include "renderer/RenderQueue.h"
 #include "renderer/DrawCommand.h"
+#include "renderer/CFrustum.h"
 #include "renderer/material/Material.h"
 #include "renderer/ShadowCache.h"
 #include "renderer/ShadowLayout.h"
@@ -34,9 +35,7 @@ CPointLightShadowPass::CPointLightShadowPass() :
 {
 }
 
-void CPointLightShadowPass::Render(
-	RenderPassContext_t& context,
-	CRenderQueueManager* pManager)
+void CPointLightShadowPass::Render(RenderPassContext_t& context)
 {
 	if (!context.m_pShadowResources->HasPointShadow())
 	{
@@ -60,7 +59,7 @@ void CPointLightShadowPass::Render(
 		return;
 	}
 
-	const CVector3d cameraPos = pManager->GetRenderOrigin();
+	const CVector3d cameraPos = context.m_RenderOrigin;
 	const CVector3d fadeOffsetPos = lightPos - cameraPos;
 
 	if (m_ShadowCache.Update(context, lightPos, fadeOffsetPos))
@@ -133,14 +132,19 @@ void CPointLightShadowPass::Render(
 			ups[face]);
 		CMatrix4 faceLightSpaceMatrix = lightProj * lightView;
 
-		pManager->UpdateGlobalBuffers(
+		CFrustum frustum(
+			*context.m_pRenderer,
 			faceLightSpaceMatrix,
-			context.m_Cascades,
+			lightPos);
+
+		RenderPassContext_t faceContext = context;
+		faceContext.m_LightSpaceMatrix = faceLightSpaceMatrix;
+		context.m_pDrawContext->UpdateGlobalBuffers(
+			faceContext,
 			*context.m_pLightContext,
 			CF_NULL,
 			false,
-			context.m_CurrentLightIndex,
-			context.m_pCamera);
+			context.m_CurrentLightIndex);
 
 #ifdef CF_POINT_SHADOW_ATLAS
 		const float32 tileSize = float32(s_PointShadowTileSize);
@@ -171,12 +175,12 @@ void CPointLightShadowPass::Render(
 		for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 		{
 			RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
-			if (!IsShadowCasterQueue(queueEntry.m_QueueID))
+			if (!CShadowResources::IsShadowCasterQueue(queueEntry.m_QueueID))
 			{
 				continue;
 			}
 
-			pManager->SetDepthStencilForQueue(
+			context.m_pDrawContext->SetDepthStencilForQueue(
 				*context.m_pRenderer,
 				queueEntry.m_QueueID);
 			BlendState_t blendStateConfig;
@@ -186,7 +190,12 @@ void CPointLightShadowPass::Render(
 			for (int32 j = 0; j < queueEntry.m_Commands.Count(); j++)
 			{
 				const CDrawCommand& drawCommand = queueEntry.m_Commands[j];
-				if (drawCommand.m_pScatter)
+				if (drawCommand.IsInstanced())
+				{
+					continue;
+				}
+
+				if (!frustum.IsVisible(drawCommand))
 				{
 					continue;
 				}
@@ -218,7 +227,7 @@ void CPointLightShadowPass::Render(
 						castFadeOffset);
 				}
 
-				pManager->DrawCommand(
+				context.m_pDrawContext->DrawCommand(
 					drawCommand,
 					*context.m_pRenderer,
 					faceLightSpaceMatrix,

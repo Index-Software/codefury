@@ -20,8 +20,8 @@ extern "C" {
 
 class CUIManager;
 class CDebug;
-class CRenderQueueManager;
 class CScene;
+class CRenderQueueManager;
 class IInput;
 class IAudio;
 class CEntityRegistry;

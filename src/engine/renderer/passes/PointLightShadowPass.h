@@ -11,7 +11,7 @@
 
 #pragma once
 
-#include "renderer/RenderQueue.h"
+#include "renderer/passes/RenderPass.h"
 #include "renderer/ShadowCache.h"
 
 class CPointLightShadowPass : public IRenderPass
@@ -19,9 +19,7 @@ class CPointLightShadowPass : public IRenderPass
 public:
 	CPointLightShadowPass();
 
-	virtual void Render(
-		RenderPassContext_t& context,
-		CRenderQueueManager* pManager) CF_OVERRIDE;
+	virtual void Render(RenderPassContext_t& context) override;
 private:
 	CShadowCache m_ShadowCache;
 	int32 m_RedrawFrames;

@@ -106,3 +106,20 @@ CRef<CTexture> CShader::GetTexture(uint32 slot) const
 {
 	return CRef<CTexture>(m_Textures.Get(static_cast<int32>(slot)));
 }
+
+bool HasWarnedShader(const char* pShaderName)
+{
+	static CUtlVector<CFixedString> s_WarnedShaders;
+	const CFixedString shaderName(pShaderName ? pShaderName : "");
+	for (int32 i = 0; i < s_WarnedShaders.Count(); i++)
+	{
+		if (s_WarnedShaders[i] == shaderName)
+		{
+			return true;
+		}
+	}
+
+	s_WarnedShaders.AddToTail(shaderName);
+
+	return false;
+}

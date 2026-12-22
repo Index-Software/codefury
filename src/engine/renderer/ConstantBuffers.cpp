@@ -7,7 +7,8 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/ConstantBuffers.h"
-#include "renderer/RenderQueue.h"
+#include "renderer/RenderTypes.h"
+#include "renderer/ShadowCascade.h"
 #include "renderer/shader/ShaderTypes.h"
 #include "renderer/ibl/EnvironmentLighting.h"
 #include "ecs/components/Camera.h"

@@ -48,29 +48,6 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 			}
 
 			const CUtlVector<SubMesh_t>& subMeshes = pMesh->GetSubMeshes();
-			const ModelLod_t lod = pModel->GetLod(0);
-			uint32 firstSubMesh = lod.m_FirstSubMesh;
-			uint32 subMeshCount = lod.m_SubMeshCount;
-			if (firstSubMesh > uint32(subMeshes.Count()))
-			{
-				firstSubMesh = uint32(subMeshes.Count());
-			}
-			if (subMeshCount > uint32(subMeshes.Count()) - firstSubMesh)
-			{
-				subMeshCount = uint32(subMeshes.Count()) - firstSubMesh;
-			}
-
-			CUtlVector<int32> subMeshMaterialsQueues;
-			for (uint32 i = firstSubMesh;
-				i < firstSubMesh + subMeshCount;
-				i++)
-			{
-				CMaterial* pMaterial = pMesh->GetMaterialForSubMesh(
-					static_cast<int32>(i),
-					context.m_Renderer);
-				subMeshMaterialsQueues.AddToTail(
-					pMaterial ? pMaterial->GetRenderQueue() : 0);
-			}
 
 			for (int32 chunkIndex = 0;
 				chunkIndex < pScatter->GetChunkCount();
@@ -100,7 +77,20 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 					chunkDistance,
 					context.m_TanHalfFOV,
 					context.m_LodBias);
-				pScatter->SelectChunkLod(chunkIndex, screenSize);
+				const int32 lodIndex =
+					pScatter->SelectChunkLod(chunkIndex, screenSize);
+				const ModelLod_t lod = pModel->GetLod(lodIndex);
+				uint32 firstSubMesh = lod.m_FirstSubMesh;
+				uint32 subMeshCount = lod.m_SubMeshCount;
+				if (firstSubMesh > uint32(subMeshes.Count()))
+				{
+					firstSubMesh = uint32(subMeshes.Count());
+				}
+				if (subMeshCount > uint32(subMeshes.Count()) - firstSubMesh)
+				{
+					subMeshCount =
+						uint32(subMeshes.Count()) - firstSubMesh;
+				}
 
 				const CVector3d cameraOffset = pChunk->m_Anchor - context.m_CameraPos;
 				const float32 sortKey = float32(cameraOffset.LengthSq());
@@ -113,10 +103,14 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 					command.m_pTransform = nullptr;
 					command.m_pScatter = pScatter;
 					command.m_SortKey = sortKey;
-					command.m_hEntity = hID;
 					command.m_SubMeshIndex = static_cast<int32>(i);
 					command.m_ChunkIndex = chunkIndex;
-					int32 queue = subMeshMaterialsQueues[i - firstSubMesh];
+					CMaterial* pMaterial = pMesh->GetMaterialForSubMesh(
+						static_cast<int32>(i),
+						context.m_Renderer);
+					int32 queue = pMaterial
+						? pMaterial->GetRenderQueue()
+						: 0;
 					context.m_RenderQueueManager.AddCommand(queue, command);
 				}
 			}

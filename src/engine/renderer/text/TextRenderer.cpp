@@ -16,7 +16,7 @@
 #include "renderer/texture/Texture.h"
 #include "shaders/ShaderConstants.h"
 #include "ecs/components/Mesh.h"
-#include "renderer/RenderQueue.h"
+#include "renderer/RenderTypes.h"
 #include "utils/Time.h"
 #include "utils/UtlMemory.h"
 
@@ -187,7 +187,7 @@ void CTextRenderer::BeginTextBatch(const CMatrix4& projection)
 		0);
 }
 
-void CTextRenderer::RenderGlyphs(
+void CTextRenderer::DrawGlyphs(
 	int32 vertexStart,
 	int32 vertexEnd,
 	CFontHandle hFont,

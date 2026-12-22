@@ -67,6 +67,18 @@ public:
 		return m_hInstancedAddPassProgram;
 	}
 
+	ShaderProgramHandle GetProgram(bool isInstanced, bool isAddPass) const
+	{
+		if (isInstanced)
+		{
+			return isAddPass
+				? m_hInstancedAddPassProgram
+				: m_hInstancedProgram;
+		}
+
+		return isAddPass ? GetAddPassHandle() : m_hProgram;
+	}
+
 	const char* GetName() const WREN_BIND("getName")
 	{
 		return m_Name.Get();
@@ -93,5 +105,7 @@ private:
 	ShaderProgramHandle m_hInstancedAddPassProgram;
 	ShaderType_t::Enum m_Type;
 };
+
+bool HasWarnedShader(const char* pShaderName);
 
 #endif // SHADER_H

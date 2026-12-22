@@ -74,7 +74,6 @@ void CTerrainCollection::Collect(SceneCollectionContext_t& context)
 			}
 
 			CDrawCommand command(
-				hID,
 				pRenderable,
 				selections[selectionIndex].m_SortKey);
 			CMaterial* pMaterial = command.GetMaterial(context.m_Renderer);

@@ -16,8 +16,8 @@
 #include "wren/wrenbind/WrenBindAlloc.h"
 #include "renderer/ui/widgets/UIManager.h"
 #include "debug/Debug.h"
-#include "renderer/RenderQueue.h"
 #include "scene/Scene.h"
+#include "renderer/RenderQueue.h"
 #include "input/Input.h"
 #include "audio/Audio.h"
 #include "ecs/EntityRegistry.h"
@@ -2380,18 +2380,6 @@ static void WrenBindForward_CDebug_isEnabled_0param(WrenVM* pVM)
 	wrenSetSlotBool(pVM, 0, CWrenBindSingleton<CDebug>::s_pInstance->IsEnabled());
 }
 
-static void WrenBindForward_CRenderQueueManager_clear_0param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->Clear();
-}
-
-static void WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param(WrenVM* pVM)
-{
-	(void)pVM;
-	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->SetGlobalEnvironmentMap(static_cast<CTexture*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
-}
-
 static void WrenBindForward_CShader_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -2923,6 +2911,18 @@ static void WrenBindForward_CScene_setMainCamera_1param(WrenVM* pVM)
 static void WrenBindForward_CScene_getMainCamera_0param(WrenVM* pVM)
 {
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(CWrenBindSingleton<CScene>::s_pInstance->GetMainCameraHandle()));
+}
+
+static void WrenBindForward_CRenderQueueManager_clear_0param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->Clear();
+}
+
+static void WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	CWrenBindSingleton<CRenderQueueManager>::s_pInstance->SetGlobalEnvironmentMap(static_cast<CTexture*>(HandleToPtr(*static_cast<Handle_t*>(wrenGetSlotForeign(pVM, 1)))));
 }
 
 static void WrenBindForward_IInput_setMouseCaptured_1param(WrenVM* pVM)
@@ -5106,8 +5106,6 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CUIManager", "getSafeAreaHeight()", WrenBindForward_CUIManager_getSafeAreaHeight_0param, true),
 	BIND("CDebug", "setEnabled(_)", WrenBindForward_CDebug_setEnabled_1param, true),
 	BIND("CDebug", "isEnabled()", WrenBindForward_CDebug_isEnabled_0param, true),
-	BIND("CRenderQueueManager", "clear()", WrenBindForward_CRenderQueueManager_clear_0param, true),
-	BIND("CRenderQueueManager", "setGlobalEnvironmentMap(_)", WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param, true),
 	BIND("CShader", "init new()", WrenBindForward_CShader_init_new_0param, false),
 	BIND("CShader", "loadFromFile(_,_)", WrenBindForward_CShader_loadFromFile_2param, false),
 	BIND("CShader", "createFromSource(_)", WrenBindForward_CShader_createFromSource_1param, false),
@@ -5210,6 +5208,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScene", "getWindSpeed()", WrenBindForward_CScene_getWindSpeed_0param, true),
 	BIND("CScene", "setMainCamera(_)", WrenBindForward_CScene_setMainCamera_1param, true),
 	BIND("CScene", "getMainCamera()", WrenBindForward_CScene_getMainCamera_0param, true),
+	BIND("CRenderQueueManager", "clear()", WrenBindForward_CRenderQueueManager_clear_0param, true),
+	BIND("CRenderQueueManager", "setGlobalEnvironmentMap(_)", WrenBindForward_CRenderQueueManager_setGlobalEnvironmentMap_1param, true),
 	BIND("IInput", "setMouseCaptured(_)", WrenBindForward_IInput_setMouseCaptured_1param, true),
 	BIND("IInput", "getMouseCaptured()", WrenBindForward_IInput_getMouseCaptured_0param, true),
 	BIND("IInput", "getLookX()", WrenBindForward_IInput_getLookX_0param, true),
@@ -6705,8 +6705,8 @@ void WrenBindClearSingletons()
 {
 	CWrenBindSingleton<CUIManager>::s_pInstance = WB_NULL;
 	CWrenBindSingleton<CDebug>::s_pInstance = WB_NULL;
-	CWrenBindSingleton<CRenderQueueManager>::s_pInstance = WB_NULL;
 	CWrenBindSingleton<CScene>::s_pInstance = WB_NULL;
+	CWrenBindSingleton<CRenderQueueManager>::s_pInstance = WB_NULL;
 	CWrenBindSingleton<IInput>::s_pInstance = WB_NULL;
 	CWrenBindSingleton<IAudio>::s_pInstance = WB_NULL;
 	CWrenBindSingleton<CEntityRegistry>::s_pInstance = WB_NULL;

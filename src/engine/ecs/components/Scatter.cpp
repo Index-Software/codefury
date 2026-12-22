@@ -243,6 +243,34 @@ bool CScatter::LoadInstanceData(const char* pPath)
 	return true;
 }
 
+const CVertexLayout& CScatter::GetInstanceLayout()
+{
+	static CVertexLayout s_InstanceLayout;
+	static bool s_IsInstanceLayoutBuilt = false;
+	if (!s_IsInstanceLayoutBuilt)
+	{
+		s_InstanceLayout.AddAttribute(
+			"instanceRow0",
+			uint32(VertexFormat_t::Float4),
+			0,
+			VertexSemantic_t::TexCoord2);
+		s_InstanceLayout.AddAttribute(
+			"instanceRow1",
+			uint32(VertexFormat_t::Float4),
+			4 * sizeof(float32),
+			VertexSemantic_t::TexCoord3);
+		s_InstanceLayout.AddAttribute(
+			"instanceRow2",
+			uint32(VertexFormat_t::Float4),
+			8 * sizeof(float32),
+			VertexSemantic_t::TexCoord4);
+		s_InstanceLayout.SetStride(12 * sizeof(float32));
+		s_IsInstanceLayoutBuilt = true;
+	}
+
+	return s_InstanceLayout;
+}
+
 void CScatter::Update(IRenderer& renderer, const CTransform* pTransform)
 {
 	CMatrix4 worldBasis(1.0f);
@@ -492,19 +520,6 @@ void CScatter::BuildInstances(
 			instanceMatrix.m_Data[13] = float32(instanceWorldY - anchorY);
 			instanceMatrix.m_Data[14] = float32(instanceWorldZ - anchorZ);
 
-			instanceRows.AddToTail(instanceMatrix.m_Data[0]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[4]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[8]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[12]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[1]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[5]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[9]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[13]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[2]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[6]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[10]);
-			instanceRows.AddToTail(instanceMatrix.m_Data[14]);
-
 			for (int32 corner = 0; corner < 8; corner++)
 			{
 				const CVector3 cornerPosition(
@@ -538,6 +553,35 @@ void CScatter::BuildInstances(
 					boundsMax.m_Z = CMaths::Max(boundsMax.m_Z, transformed.m_Z);
 				}
 			}
+
+			const float64 entityOffsetX =
+				float64(worldBasis.m_Data[0]) * float64(instance.m_Position.m_X) +
+				float64(worldBasis.m_Data[4]) * float64(instance.m_Position.m_Y) +
+				float64(worldBasis.m_Data[8]) * float64(instance.m_Position.m_Z);
+			const float64 entityOffsetY =
+				float64(worldBasis.m_Data[1]) * float64(instance.m_Position.m_X) +
+				float64(worldBasis.m_Data[5]) * float64(instance.m_Position.m_Y) +
+				float64(worldBasis.m_Data[9]) * float64(instance.m_Position.m_Z);
+			const float64 entityOffsetZ =
+				float64(worldBasis.m_Data[2]) * float64(instance.m_Position.m_X) +
+				float64(worldBasis.m_Data[6]) * float64(instance.m_Position.m_Y) +
+				float64(worldBasis.m_Data[10]) * float64(instance.m_Position.m_Z);
+			instanceMatrix.m_Data[12] = float32(entityOffsetX);
+			instanceMatrix.m_Data[13] = float32(entityOffsetY);
+			instanceMatrix.m_Data[14] = float32(entityOffsetZ);
+
+			instanceRows.AddToTail(instanceMatrix.m_Data[0]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[4]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[8]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[12]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[1]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[5]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[9]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[13]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[2]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[6]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[10]);
+			instanceRows.AddToTail(instanceMatrix.m_Data[14]);
 		}
 
 		ScatterChunk_t chunk;

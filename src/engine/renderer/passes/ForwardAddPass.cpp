@@ -10,6 +10,7 @@
 #include "renderer/RenderQueue.h"
 #include "shaders/ShaderBindings.h"
 #include "renderer/DrawCommand.h"
+#include "renderer/CFrustum.h"
 #include "ecs/components/Light.h"
 #include "ecs/components/Camera.h"
 #include "mathsfury/Vector4.h"
@@ -170,9 +171,7 @@ static bool GetLightDepthBounds(
 	return true;
 }
 
-void CForwardAddPass::Render(
-	RenderPassContext_t& context,
-	CRenderQueueManager* pManager)
+void CForwardAddPass::Render(RenderPassContext_t& context)
 {
 	if (context.m_CurrentLightIndex < 0 ||
 		context.m_CurrentLightIndex >= context.m_pLightContext->m_Count) return;
@@ -225,14 +224,12 @@ void CForwardAddPass::Render(
 	addLightContext.m_Count = 1;
 	addLightContext.m_Lights[0] = *pPointLight;
 
-	pManager->UpdateGlobalBuffers(
-		context.m_LightSpaceMatrix,
-		context.m_Cascades,
+	context.m_pDrawContext->UpdateGlobalBuffers(
+		context,
 		addLightContext,
 		CF_NULL,
 		true,
-		0,
-		context.m_pCamera);
+		0);
 
 	TextureHandle hPointShadowMapTexture =
 		context.m_pShadowResources->GetPointTexture();
@@ -242,6 +239,20 @@ void CForwardAddPass::Render(
 	blendStateConfig.m_IsAdditive = true;
 	context.m_pRenderer->SetBlendState(blendStateConfig);
 	context.m_pRenderer->SetSRGBWrite(true);
+
+	if (hPointShadowMapTexture != 0)
+	{
+		context.m_pRenderer->SetTexture(
+			hPointShadowMapTexture,
+			CF_BINDING_POINT_SHADOW_MAP,
+			ShaderStageFragment,
+			TextureWrapMode_t::ClampToEdge);
+	}
+
+	CFrustum frustum(
+		*context.m_pRenderer,
+		context.m_ViewProjection,
+		context.m_RenderOrigin);
 
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
@@ -257,7 +268,7 @@ void CForwardAddPass::Render(
 			continue;
 		}
 
-		pManager->SetDepthStencilForQueue(
+		context.m_pDrawContext->SetDepthStencilForQueue(
 			*context.m_pRenderer,
 			queueEntry.m_QueueID,
 			true);
@@ -265,29 +276,25 @@ void CForwardAddPass::Render(
 			queueEntry.m_QueueID == RenderQueue_t::Cutoff &&
 			context.m_pRenderer->GetMSAASampleCount() > 1);
 
+		m_VisibleDrawCommands.RemoveAll();
 		for (int32 j = 0; j < commands.Count(); j++)
 		{
 			const CDrawCommand& drawCommand = commands[j];
-			CMaterial* pMaterial = drawCommand.GetMaterial(
-				*context.m_pRenderer);
-
-			if (hPointShadowMapTexture != 0)
+			if (!frustum.IsVisible(drawCommand))
 			{
-				context.m_pRenderer->SetTexture(
-					hPointShadowMapTexture,
-					CF_BINDING_POINT_SHADOW_MAP,
-					ShaderStageFragment,
-					TextureWrapMode_t::ClampToEdge);
+				continue;
 			}
 
-			pManager->DrawCommand(
-				drawCommand,
-				*context.m_pRenderer,
-				context.m_ViewProjection,
-				pManager->GetRenderOrigin(),
-				pMaterial,
-				true);
+			m_VisibleDrawCommands.AddToTail(&drawCommand);
 		}
+
+		context.m_pDrawContext->DrawCommands(
+			m_VisibleDrawCommands,
+			*context.m_pRenderer,
+			context.m_ViewProjection,
+			context.m_RenderOrigin,
+			true,
+			true);
 	}
 
 	context.m_pRenderer->SetScissor(Rect_t(0, 0, width, height));

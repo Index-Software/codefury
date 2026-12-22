@@ -21,6 +21,8 @@
 #include "utils/RefCounted.h"
 #include "mathsfury/Vector4.h"
 
+class CConstantBuffers;
+
 struct MaterialProperty_t
 {
 	enum Type_t
@@ -78,6 +80,10 @@ public:
 		WREN_BIND("getFloat(_,_)");
 	CRef<CMaterial> Clone() WREN_BIND("clone()");
 	void FlushProperties() const WREN_BIND("flushProperties()");
+	void Bind(
+		IRenderer& renderer,
+		const CConstantBuffers& constantBuffers,
+		ShaderProgramHandle hProgram) const;
 
 	const CUtlMap<CFixedString, MaterialProperty_t>& GetProperties() const
 		WREN_BIND("getProperties")

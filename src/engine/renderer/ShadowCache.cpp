@@ -8,6 +8,7 @@
 
 #include "ShadowCache.h"
 #include "renderer/RenderQueue.h"
+#include "renderer/ShadowResources.h"
 #include "renderer/DrawCommand.h"
 #include "renderer/material/Material.h"
 #include "renderer/texture/Texture.h"
@@ -40,7 +41,7 @@ bool CShadowCache::Update(
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
 		const RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
-		if (!IsShadowCasterQueue(queueEntry.m_QueueID))
+		if (!CShadowResources::IsShadowCasterQueue(queueEntry.m_QueueID))
 		{
 			continue;
 		}
@@ -48,7 +49,7 @@ bool CShadowCache::Update(
 		for (int32 j = 0; j < queueEntry.m_Commands.Count(); j++)
 		{
 			const CDrawCommand& drawCommand = queueEntry.m_Commands[j];
-			if (drawCommand.m_pScatter)
+			if (drawCommand.IsInstanced())
 			{
 				continue;
 			}

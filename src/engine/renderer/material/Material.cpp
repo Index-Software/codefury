@@ -9,7 +9,8 @@
 #include "Material.h"
 #include "MaterialCache.h"
 #include "dbg.h"
-#include "renderer/RenderQueue.h"
+#include "renderer/RenderTypes.h"
+#include "renderer/ConstantBuffers.h"
 #include "renderer/texture/Texture.h"
 #include "renderer/shader/Shader.h"
 #include "mathsfury/Vector4.h"
@@ -360,6 +361,49 @@ void CMaterial::FlushProperties() const
 			prop.m_Binding,
 			ShaderStageAll);
 	}
+}
+
+void CMaterial::Bind(
+	IRenderer& renderer,
+	const CConstantBuffers& constantBuffers,
+	ShaderProgramHandle hProgram) const
+{
+	renderer.SetCullMode(GetCullMode());
+
+	const CRef<CShader>& shader = GetShader();
+	CShader* pShader = shader.Get();
+	if (!pShader)
+	{
+		return;
+	}
+
+	renderer.SetShaderProgram(hProgram);
+
+	constantBuffers.BindShared(renderer);
+
+	const CUtlVector<CTexture*>& shaderTextures = pShader->GetTextures();
+	for (int32 textureIndex = 0;
+		textureIndex < shaderTextures.Count();
+		textureIndex++)
+	{
+		CTexture* pShaderTexture = shaderTextures[textureIndex];
+		if (pShaderTexture)
+		{
+			pShaderTexture->Bind(uint32(textureIndex));
+		}
+	}
+
+	for (uint32 slot = 0; slot < s_MaterialMaxTextureSlots; slot++)
+	{
+		const CRef<CTexture>& texture = GetTexture(slot);
+		if (texture.IsValid())
+		{
+			texture->Bind(slot);
+		}
+	}
+
+	constantBuffers.BindMaterialDefaults(renderer);
+	FlushProperties();
 }
 
 static CRef<CMaterial> s_pDefaultMaterial;

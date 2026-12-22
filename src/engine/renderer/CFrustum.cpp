@@ -9,13 +9,15 @@
 #include "CFrustum.h"
 #include "renderer/DrawCommand.h"
 #include "renderer/Renderable.h"
-#include "ecs/components/Mesh.h"
-#include "ecs/components/Scatter.h"
-#include "ecs/components/Transform.h"
 #include "config/ConfigVar.h"
 #include "mathsfury/Matrix4.h"
 #include "mathsfury/Maths.h"
 #include "mathsfury/Vector4.h"
+
+static CConfigVar s_rFrustumCulling(
+	"r_frustumculling",
+	true,
+	ConfigVarNone);
 
 static CVector3 TransformCenter(
 	const CMatrix4& model,
@@ -57,7 +59,7 @@ CFrustum::CFrustum(
 	const CVector3d& renderOrigin) :
 	m_RenderOrigin(renderOrigin),
 	m_pRenderer(&renderer),
-	m_IsCullingEnabled(CConfigVar::FindBool("r_frustumculling"))
+	m_IsCullingEnabled(s_rFrustumCulling.GetBool())
 {
 	if (m_IsCullingEnabled)
 	{
@@ -72,44 +74,16 @@ bool CFrustum::IsVisible(const CDrawCommand& drawCommand) const
 		return true;
 	}
 
-	CMatrix4 model = CMatrix4(1.0f);
+	CMatrix4 model;
 	CVector3 localCenter;
 	CVector3 localExtent;
-
-	if (drawCommand.m_pScatter)
+	if (!drawCommand.GetBounds(
+		m_RenderOrigin,
+		model,
+		localCenter,
+		localExtent))
 	{
-		const ScatterChunk_t* pChunk = drawCommand.m_pScatter->GetChunk(
-			drawCommand.m_ChunkIndex);
-		if (!pChunk)
-		{
-			return false;
-		}
-
-		const CVector3d relative = pChunk->m_Anchor - m_RenderOrigin;
-		model.m_Data[12] = float32(relative.m_X);
-		model.m_Data[13] = float32(relative.m_Y);
-		model.m_Data[14] = float32(relative.m_Z);
-		localCenter = pChunk->m_Center;
-		localExtent = pChunk->m_Extent;
-	}
-	else if (drawCommand.m_pRenderable)
-	{
-		model = drawCommand.m_pRenderable->GetRelativeModelMatrix(
-			m_RenderOrigin);
-		drawCommand.m_pRenderable->GetLocalBounds(
-			localCenter,
-			localExtent);
-	}
-	else
-	{
-		if (drawCommand.m_pTransform)
-		{
-			model = drawCommand.m_pTransform->GetRelativeWorldMatrix(
-				m_RenderOrigin);
-		}
-
-		localCenter = drawCommand.m_pMesh->GetAABBCenter();
-		localExtent = drawCommand.m_pMesh->GetAABBExtent();
+		return false;
 	}
 
 	const CVector3 center = TransformCenter(model, localCenter);

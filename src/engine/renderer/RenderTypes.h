@@ -12,9 +12,21 @@
 #pragma once
 
 #include "renderer/Renderer.h"
-#include "renderer/DrawCommand.h"
-#include "renderer/ibl/EnvironmentLighting.h"
 #include "renderer/ShadowCascade.h"
+#include "shaders/ShaderConstants.h"
+#include "mathsfury/Vector3d.h"
+
+struct RenderQueue_t
+{
+	enum Enum
+	{
+		Background = 4,
+		Opaque = 8,
+		Cutoff = 16,
+		Transparent = 20,
+		Overlay = 24
+	};
+};
 
 struct Light_t
 {

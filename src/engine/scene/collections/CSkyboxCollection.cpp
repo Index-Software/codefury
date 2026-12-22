@@ -34,7 +34,6 @@ void CSkyboxCollection::Collect(SceneCollectionContext_t& context)
 		}
 
 		CDrawCommand skybox(
-			0,
 			context.m_pSkybox->GetMesh(),
 			context.m_pSkybox->GetTransform(),
 			0.0f,

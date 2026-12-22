@@ -12,6 +12,7 @@
 #pragma once
 
 #include "platform.h"
+#include "Vector4.h"
 
 struct ShadowCascadeSplits_t
 {
@@ -85,6 +86,23 @@ struct ShadowCascadeSplits_t
 		m_Count = count;
 
 		return true;
+	}
+};
+
+struct ShadowCascade_t
+{
+	CVector4 m_Scale[4];
+	CVector4 m_Offset[4];
+	CVector4 m_Params;
+
+	ShadowCascade_t() :
+		m_Params(1.0f, 1.0f, 0.0f, 0.0f)
+	{
+		for (int32 i = 0; i < 4; i++)
+		{
+			m_Scale[i] = CVector4(1.0f, 1.0f, 1.0f, 1.0f);
+			m_Offset[i] = CVector4(0.0f, 0.0f, 0.0f, 0.0f);
+		}
 	}
 };
 

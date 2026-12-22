@@ -237,24 +237,22 @@ static void BuildCascadeMatrices(
 
 static void DrawShadowCasters(
 	RenderPassContext_t& context,
-	CRenderQueueManager* pManager,
 	const CMatrix4& lightSpaceMatrix)
 {
 	CFrustum frustum(
 		*context.m_pRenderer,
 		lightSpaceMatrix,
-		pManager->GetRenderOrigin());
+		context.m_RenderOrigin);
 
 	for (int32 i = 0; i < context.m_pQueues->Count(); i++)
 	{
 		RenderQueueEntry_t& queueEntry = (*context.m_pQueues)[i];
-		if (queueEntry.m_QueueID == RenderQueue_t::Background ||
-			queueEntry.m_QueueID >= RenderQueue_t::Transparent)
+		if (!CShadowResources::IsShadowCasterQueue(queueEntry.m_QueueID))
 		{
 			continue;
 		}
 
-		pManager->SetDepthStencilForQueue(
+		context.m_pDrawContext->SetDepthStencilForQueue(
 			*context.m_pRenderer,
 			queueEntry.m_QueueID);
 		BlendState_t blendStateConfig;
@@ -276,8 +274,7 @@ static void DrawShadowCasters(
 				continue;
 			}
 
-			if (drawCommand.m_pScatter &&
-				!frustum.IsVisible(drawCommand))
+			if (!frustum.IsVisible(drawCommand))
 			{
 				continue;
 			}
@@ -302,19 +299,17 @@ static void DrawShadowCasters(
 					CVector4(0.0f, 0.0f, 0.0f, 0.0f));
 			}
 
-			pManager->DrawCommand(
+			context.m_pDrawContext->DrawCommand(
 				drawCommand,
 				*context.m_pRenderer,
 				lightSpaceMatrix,
-				pManager->GetRenderOrigin(),
+				context.m_RenderOrigin,
 				pCastMaterial);
 		}
 	}
 }
 
-void CMainLightShadowPass::Render(
-	RenderPassContext_t& context,
-	CRenderQueueManager* pManager)
+void CMainLightShadowPass::Render(RenderPassContext_t& context)
 {
 	if (!context.m_pShadowResources->HasMainShadow())
 	{
@@ -361,7 +356,7 @@ void CMainLightShadowPass::Render(
 				CShadowResources::GetCascadeSplit(),
 				CShadowResources::GetCascadeBlend(),
 				dirLight.m_ShadowCascadeSplits,
-				pManager->GetRenderOrigin(),
+				context.m_RenderOrigin,
 				cascadeMatrices,
 				context.m_Cascades);
 			context.m_LightSpaceMatrix =
@@ -380,17 +375,15 @@ void CMainLightShadowPass::Render(
 				dirLight,
 				context.m_pCamera,
 				float32(atlasSize),
-				pManager->GetRenderOrigin());
+				context.m_RenderOrigin);
 			context.m_LightSpaceMatrix = cascadeMatrices[0];
 
-			pManager->UpdateGlobalBuffers(
-				context.m_LightSpaceMatrix,
-				context.m_Cascades,
+			context.m_pDrawContext->UpdateGlobalBuffers(
+				context,
 				*context.m_pLightContext,
 				&dirLight,
 				false,
-				-1,
-				context.m_pCamera);
+				-1);
 		}
 
 		context.m_pRenderer->SetRenderTarget(
@@ -411,21 +404,20 @@ void CMainLightShadowPass::Render(
 		{
 			DrawShadowCasters(
 				context,
-				pManager,
 				context.m_LightSpaceMatrix);
 			return;
 		}
 
 		for (int32 i = 0; i < cascadeCount; i++)
 		{
-			pManager->UpdateGlobalBuffers(
-				cascadeMatrices[i],
-				context.m_Cascades,
+			RenderPassContext_t cascadeContext = context;
+			cascadeContext.m_LightSpaceMatrix = cascadeMatrices[i];
+			context.m_pDrawContext->UpdateGlobalBuffers(
+				cascadeContext,
 				*context.m_pLightContext,
 				&dirLight,
 				false,
-				-1,
-				context.m_pCamera);
+				-1);
 
 			const float32 tileX = float32(i % 2) * float32(tileSize);
 			const float32 tileY = float32(i / 2) * float32(tileSize);
@@ -442,7 +434,7 @@ void CMainLightShadowPass::Render(
 					int32(tileSize),
 					int32(tileSize)));
 
-			DrawShadowCasters(context, pManager, cascadeMatrices[i]);
+			DrawShadowCasters(context, cascadeMatrices[i]);
 		}
 
 		context.m_pRenderer->SetViewport(originalViewport);

@@ -11,9 +11,14 @@
 
 #pragma once
 
-#include "renderer/RenderQueue.h"
+#include "renderer/passes/RenderPass.h"
 #include "Vector3.h"
 #include "Vector3d.h"
+
+class CMaterial;
+class CMesh;
+class CTexture;
+class IRenderable;
 
 class CShadowCache
 {

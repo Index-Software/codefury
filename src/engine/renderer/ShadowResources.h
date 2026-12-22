@@ -26,6 +26,7 @@ public:
 	bool Init(IRenderer& renderer);
 	void Shutdown();
 
+	static bool IsShadowCasterQueue(int32 queueID);
 	static bool IsEnabled();
 	static int32 GetCascadeCount();
 	static float32 GetCascadeSplit();

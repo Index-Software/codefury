@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "renderer/ShadowResources.h"
+#include "renderer/RenderTypes.h"
 #include "renderer/ShadowLayout.h"
 #include "renderer/shader/Shader.h"
 #include "renderer/material/Material.h"
@@ -225,6 +226,12 @@ void CShadowResources::Shutdown()
 	m_pCastMaterial.Reset();
 	m_pCutoutCastMaterial.Reset();
 	m_pTerrainCastMaterial.Reset();
+}
+
+bool CShadowResources::IsShadowCasterQueue(int32 queueID)
+{
+	return queueID != RenderQueue_t::Background &&
+		queueID < RenderQueue_t::Transparent;
 }
 
 CMaterial* CShadowResources::GetCastMaterialFor(

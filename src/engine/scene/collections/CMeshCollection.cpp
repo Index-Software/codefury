@@ -131,7 +131,6 @@ void CMeshCollection::Collect(SceneCollectionContext_t& context)
 				i++)
 			{
 				CDrawCommand command(
-					hID,
 					pMesh,
 					pTransform,
 					sortKey,
@@ -143,7 +142,7 @@ void CMeshCollection::Collect(SceneCollectionContext_t& context)
 		}
 		else
 		{
-			CDrawCommand command(hID, pMesh, pTransform, sortKey, -1);
+			CDrawCommand command(pMesh, pTransform, sortKey, -1);
 			CMaterial* pMaterial = command.GetMaterial(context.m_Renderer);
 			int32 queue = pMaterial ? pMaterial->GetRenderQueue() : 0;
 			context.m_RenderQueueManager.AddCommand(queue, command);

@@ -13,7 +13,7 @@
 
 #include "renderer/Renderer.h"
 #include "WrenBind.h"
-#include "renderer/RenderQueue.h"
+#include "renderer/RenderTypes.h"
 #include "renderer/Skybox.h"
 #include "utils/UtlVector.h"
 #include "ecs/Entity.h"
@@ -150,7 +150,6 @@ public:
 	void Render(
 		CRenderQueueManager& renderQueueManager,
 		IRenderer& renderer);
-
 private:
 	CUtlVector<uint32> m_Entities;
 	CEntityRegistry* m_pRegistry;

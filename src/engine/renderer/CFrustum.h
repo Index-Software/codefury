@@ -6,8 +6,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-#ifndef CRUSTUM_H
-#define CRUSTUM_H
+#ifndef CFRUSTUM_H
+#define CFRUSTUM_H
 
 #pragma once
 
@@ -33,4 +33,4 @@ private:
 	bool m_IsCullingEnabled;
 };
 
-#endif // CRUSTUM_H
+#endif // CFRUSTUM_H

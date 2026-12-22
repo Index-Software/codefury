@@ -706,6 +706,8 @@ void CScene::Update(
 {
 	PROFILE_SCOPE("Scene Update");
 
+	renderQueueManager.Clear();
+
 	if (m_pRegistry)
 	{
 		m_pRegistry->UpdateWorldMatrices(m_Entities);
@@ -775,6 +777,8 @@ void CScene::Update(
 	CScatterCollection::Collect(collectionContext);
 
 	CTerrainCollection::Collect(collectionContext);
+
+	renderQueueManager.SortQueues();
 }
 
 void CScene::Render(
@@ -782,12 +786,6 @@ void CScene::Render(
 	IRenderer& renderer)
 {
 	PROFILE_SCOPE("Scene Render");
-
-	renderQueueManager.Clear();
-
-	Update(renderQueueManager, renderer);
-
-	renderQueueManager.SortQueues();
 
 	CCamera* pCamera = m_pFrameCamera;
 	if (pCamera)

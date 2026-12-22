@@ -253,7 +253,7 @@ void CUIBatch::Flush()
 				? m_Commands[runEnd].m_TextVertexStart
 				: m_pTextRenderer->GetVertexCount();
 
-			m_pTextRenderer->RenderGlyphs(
+			m_pTextRenderer->DrawGlyphs(
 				command.m_TextVertexStart,
 				endTextVertex,
 				command.m_hFont,
