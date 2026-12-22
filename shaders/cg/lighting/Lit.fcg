@@ -107,7 +107,11 @@ FragmentOutput_t main(
 {
     FragmentOutput_t output;
 
-    float3 normal = normalize(input.normal) * sign(input.isFrontFace);
+    float faceSign = sign(input.isFrontFace);
+#ifdef CF_LIT_CUTOUT
+    faceSign = (Translucency > 0.0) ? 1.0 : faceSign;
+#endif // CF_LIT_CUTOUT
+    float3 normal = normalize(input.normal) * faceSign;
 #ifdef LIT_PASS_ADD
     float4 shadowPos = float4(0.0, 0.0, 0.0, 0.0);
 #else // LIT_PASS_ADD
@@ -269,7 +273,6 @@ FragmentOutput_t main(
     }
     float handedness = input.tangent.w < 0.0 ? -1.0 : 1.0;
     float3 bitangentQ = cross(geoNormal, tangentQ) * handedness;
-    float faceSign = sign(input.isFrontFace);
     geoNormal *= faceSign;
     tangentQ *= faceSign;
     bitangentQ *= faceSign;

@@ -285,8 +285,15 @@ float4 fragMain(
     VertexOutput_t input,
     bool isFrontFace : SV_IsFrontFace) : SV_Target
 {
+    bool flipNormal = !isFrontFace;
+#ifdef CF_LIT_CUTOUT
+    if (Translucency > 0.0)
+    {
+        flipNormal = false;
+    }
+#endif // CF_LIT_CUTOUT
     float3 normal = normalize(input.normal);
-    if (!isFrontFace)
+    if (flipNormal)
     {
         normal = -normal;
     }
@@ -440,7 +447,7 @@ float4 fragMain(
     }
     float handedness = input.tangent.w < 0.0 ? -1.0 : 1.0;
     float3 bitangentQ = cross(geoNormal, tangentQ) * handedness;
-    if (!isFrontFace)
+    if (flipNormal)
     {
         geoNormal = -geoNormal;
         tangentQ = -tangentQ;

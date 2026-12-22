@@ -94,7 +94,11 @@ float3 GetStandardLighting(
     shading.view = viewDir;
     shading.normal = norm;
     shading.geometricNormal = geometricNormal;
-    shading.NoV = clampNoV(max(dot(norm, viewDir), 0.0));
+    float viewFacing = dot(norm, viewDir);
+#ifdef CF_LIT_CUTOUT
+    viewFacing = (translucency > 0.0) ? abs(viewFacing) : viewFacing;
+#endif // CF_LIT_CUTOUT
+    shading.NoV = clampNoV(max(viewFacing, 0.0));
     shading.reflected = reflect(-viewDir, norm);
     shading.attenuation = 1.0;
     shading.tangentToWorld = float3x3(0, 0, 0, 0, 0, 0, 0, 0, 0);
