@@ -47,6 +47,14 @@ public:
 		const CVector3d& renderOrigin,
 		CMaterial* pMaterial = nullptr,
 		bool isAddPass = false);
+	void DrawInstances(
+		const CUtlVector<DrawIndexedInstancesCommand_t>& commands,
+		const CMesh& mesh,
+		BufferHandle hInstanceBuffer,
+		IRenderer& renderer,
+		const CMatrix4& transform,
+		const CMatrix4& model,
+		CMaterial* pMaterial);
 	void DrawCommands(
 		const CUtlVector<const CDrawCommand*>& commands,
 		IRenderer& renderer,

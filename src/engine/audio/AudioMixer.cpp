@@ -370,7 +370,7 @@ SoundInstanceHandle CAudioMixer::PlaySound(SoundHandle hSound, float64 seconds)
 	m_ChannelPositions[channelIndex] = CVector3(0.0f, 0.0f, 0.0f);
 	if (!isPending)
 	{
-		if (!PrepareChannel(channelIndex))
+		if (!PrefillChannel(channelIndex))
 		{
 			isPending = true;
 		}
@@ -1150,7 +1150,7 @@ bool CAudioMixer::IsSoundMixing(uint32 soundIndex) const
 	return false;
 }
 
-bool CAudioMixer::PrepareChannel(uint32 channelIndex)
+bool CAudioMixer::PrefillChannel(uint32 channelIndex)
 {
 	const uint32 soundIndex = m_Channels[channelIndex].m_SoundIndex;
 	SoundSlot_t& slot = m_Sounds[soundIndex];
@@ -1239,7 +1239,7 @@ void CAudioMixer::UpdatePendingChannels()
 				GetStartFrame(slot.m_Sound, channel.m_StartSeconds);
 		}
 
-		if (PrepareChannel(i) && StartChannel(i))
+		if (PrefillChannel(i) && StartChannel(i))
 		{
 			channel.m_IsPending = false;
 		}

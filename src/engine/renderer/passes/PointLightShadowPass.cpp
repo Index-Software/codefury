@@ -20,7 +20,6 @@
 #include "mathsfury/Maths.h"
 #include "config/ConfigVar.h"
 #include <math.h>
-#include <string.h>
 
 static CConfigVar s_rShadowCache(
 	"r_shadowcache",
@@ -142,7 +141,7 @@ void CPointLightShadowPass::Render(RenderPassContext_t& context)
 		context.m_pDrawContext->UpdateGlobalBuffers(
 			faceContext,
 			*context.m_pLightContext,
-			CF_NULL,
+			nullptr,
 			false,
 			context.m_CurrentLightIndex);
 
@@ -211,20 +210,11 @@ void CPointLightShadowPass::Render(RenderPassContext_t& context)
 				CMaterial* pCastMaterial =
 					context.m_pShadowResources->GetCastMaterialFor(
 						pMaterial,
+						castFadeOffset,
 						false);
 				if (!pCastMaterial)
 				{
 					continue;
-				}
-
-				if (pCastMaterial->GetShader().IsValid() &&
-					strcmp(
-						pCastMaterial->GetShader()->GetName(),
-						"lighting/ShadowCastCutout") == 0)
-				{
-					pCastMaterial->SetVector(
-						"CutoffFadeOffset",
-						castFadeOffset);
 				}
 
 				context.m_pDrawContext->DrawCommand(

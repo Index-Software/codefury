@@ -16,6 +16,7 @@
 #include "utils/RefCounted.h"
 
 class CMaterial;
+class CVector4;
 
 class CShadowResources
 {
@@ -82,6 +83,7 @@ public:
 
 	CMaterial* GetCastMaterialFor(
 		CMaterial* pMaterial,
+		const CVector4& cutoffFadeOffset,
 		bool useWind = true) const;
 
 	uint32 GetMainSize() const

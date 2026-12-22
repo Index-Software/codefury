@@ -33,59 +33,40 @@ static bool HasTangentAttribute(const CVertexLayout& layout)
 	return false;
 }
 
-static void DrawInstancedCommand(
-	const CDrawCommand& drawCommand,
+static void BindMeshBuffers(
+	const CMesh& mesh,
 	IRenderer& renderer)
 {
-	if (!drawCommand.m_pScatter || !drawCommand.m_pMesh)
-	{
-		return;
-	}
-
-	const ScatterChunk_t* pChunk =
-		drawCommand.m_pScatter->GetChunk(drawCommand.m_ChunkIndex);
-	if (!pChunk || !drawCommand.m_pMesh->HasSubMeshes() ||
-		drawCommand.m_SubMeshIndex < 0 ||
-		drawCommand.m_SubMeshIndex >=
-			int32(drawCommand.m_pMesh->GetSubMeshes().Count()))
-	{
-		return;
-	}
-
-	const SubMesh_t& subMesh =
-		drawCommand.m_pMesh->GetSubMeshes()[drawCommand.m_SubMeshIndex];
-	if (subMesh.m_IndexCount == 0 ||
-		!drawCommand.m_pMesh->GetIndexBuffer() ||
-		!drawCommand.m_pScatter->GetInstanceBuffer())
-	{
-		return;
-	}
-
-	const BufferHandle hInstanceBuffer =
-		drawCommand.m_pScatter->GetInstanceBuffer();
-	uint32 stride = drawCommand.m_pMesh->GetLayout().GetStride();
+	uint32 stride = mesh.GetLayout().GetStride();
 	if (stride == 0)
 	{
 		stride = 3 * sizeof(float32);
 	}
 
 	renderer.SetVertexBuffer(
-		drawCommand.m_pMesh->GetVertexBuffer(),
+		mesh.GetVertexBuffer(),
 		0,
 		stride,
 		0,
-		&drawCommand.m_pMesh->GetLayout());
-	renderer.SetIndexBuffer(
-		drawCommand.m_pMesh->GetIndexBuffer(),
-		0);
-	renderer.DrawIndexedInstanced(
-		subMesh.m_IndexCount,
-		subMesh.m_IndexOffset,
-		int32(subMesh.m_VertexOffset),
-		subMesh.m_VertexCount,
-		hInstanceBuffer,
-		pChunk->m_First,
-		pChunk->m_Count,
+		&mesh.GetLayout());
+	renderer.SetIndexBuffer(mesh.GetIndexBuffer(), 0);
+}
+
+static void DrawInstancedCommand(
+	const CDrawCommand& drawCommand,
+	IRenderer& renderer)
+{
+	DrawIndexedInstancesCommand_t command;
+	if (!BuildIndexedInstancesCommand(drawCommand, command))
+	{
+		return;
+	}
+
+	BindMeshBuffers(*drawCommand.m_pMesh, renderer);
+	renderer.DrawIndexedInstances(
+		&command,
+		1,
+		drawCommand.m_pScatter->GetInstanceBuffer(),
 		CScatter::GetInstanceLayout());
 }
 
@@ -292,6 +273,50 @@ void CDrawContext::DrawCommand(
 	{
 		DrawMeshCommand(drawCommand, renderer);
 	}
+}
+
+void CDrawContext::DrawInstances(
+	const CUtlVector<DrawIndexedInstancesCommand_t>& commands,
+	const CMesh& mesh,
+	BufferHandle hInstanceBuffer,
+	IRenderer& renderer,
+	const CMatrix4& transform,
+	const CMatrix4& model,
+	CMaterial* pMaterial)
+{
+	CMaterial* pShaderMaterial = pMaterial;
+	if (!pShaderMaterial || !pShaderMaterial->GetShader())
+	{
+		pShaderMaterial = GetDefaultMaterial(&renderer);
+	}
+
+	CShader* pShader = pShaderMaterial->GetShader();
+	const ShaderProgramHandle hProgram = pShader
+		? pShader->GetProgram(true, false)
+		: 0;
+	if (!hProgram)
+	{
+		const char* pShaderName = pShader ? pShader->GetName() : "";
+		if (!HasWarnedShader(pShaderName))
+		{
+			Warning(
+				"[CDrawContext::DrawInstances] Shader %s has no instanced "
+				"variant, skipping instanced batch\n",
+				pShaderName);
+		}
+
+		return;
+	}
+
+	pShaderMaterial->Bind(renderer, m_ConstantBuffers, hProgram);
+	m_ConstantBuffers.SetModel(renderer, transform * model, model);
+
+	BindMeshBuffers(mesh, renderer);
+	renderer.DrawIndexedInstances(
+		commands.Base(),
+		uint32(commands.Count()),
+		hInstanceBuffer,
+		CScatter::GetInstanceLayout());
 }
 
 void CDrawContext::DrawCommands(

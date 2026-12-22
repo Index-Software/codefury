@@ -200,7 +200,7 @@ private:
 	bool PushStop(uint32 channelIndex);
 	bool StopStream(uint32 soundIndex, bool& outIsStopping);
 	bool IsSoundMixing(uint32 soundIndex) const;
-	bool PrepareChannel(uint32 channelIndex);
+	bool PrefillChannel(uint32 channelIndex);
 	bool StartChannel(uint32 channelIndex);
 	void UpdatePendingChannels();
 	bool MixChannel(

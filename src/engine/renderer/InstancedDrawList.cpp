@@ -15,45 +15,6 @@
 #include "ecs/components/Scatter.h"
 #include "dbg.h"
 
-static bool BuildIndexedInstancesCommand(
-	const CDrawCommand& drawCommand,
-	DrawIndexedInstancesCommand_t& outCommand)
-{
-	if (!drawCommand.m_pScatter || !drawCommand.m_pMesh ||
-		!drawCommand.m_pMesh->HasSubMeshes() ||
-		drawCommand.m_SubMeshIndex < 0 ||
-		drawCommand.m_SubMeshIndex >=
-			int32(drawCommand.m_pMesh->GetSubMeshes().Count()))
-	{
-		return false;
-	}
-
-	const ScatterChunk_t* pChunk =
-		drawCommand.m_pScatter->GetChunk(drawCommand.m_ChunkIndex);
-	if (!pChunk)
-	{
-		return false;
-	}
-
-	const SubMesh_t& subMesh =
-		drawCommand.m_pMesh->GetSubMeshes()[drawCommand.m_SubMeshIndex];
-	if (subMesh.m_IndexCount == 0 ||
-		!drawCommand.m_pMesh->GetIndexBuffer() ||
-		!drawCommand.m_pScatter->GetInstanceBuffer())
-	{
-		return false;
-	}
-
-	outCommand.m_IndexCount = subMesh.m_IndexCount;
-	outCommand.m_InstanceCount = pChunk->m_Count;
-	outCommand.m_StartIndex = subMesh.m_IndexOffset;
-	outCommand.m_BaseVertex = int32(subMesh.m_VertexOffset);
-	outCommand.m_FirstInstance = pChunk->m_First;
-	outCommand.m_VertexCount = subMesh.m_VertexCount;
-
-	return true;
-}
-
 void CInstancedDrawList::Add(
 	const CDrawCommand& drawCommand,
 	const CVector3d& renderOrigin,

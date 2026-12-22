@@ -111,7 +111,7 @@ static TextureHandle SetupCompareTexture(
 }
 
 CShadowResources::CShadowResources() :
-	m_pRenderer(CF_NULL),
+	m_pRenderer(nullptr),
 	m_hMainRenderTarget(0),
 	m_hPointRenderTarget(0),
 	m_hMainTexture(0),
@@ -155,7 +155,8 @@ bool CShadowResources::Init(IRenderer& renderer)
 	m_hPointTexture = SetupCompareTexture(renderer, m_hPointRenderTarget);
 
 	CRef<CShader> pDepthShader = CRef<CShader>::Create(&renderer);
-	if (pDepthShader.IsValid() && pDepthShader->CreateFromSource("lighting/ShadowCast"))
+	if (pDepthShader.IsValid() &&
+		pDepthShader->CreateFromSource("lighting/ShadowCast"))
 	{
 		m_pCastMaterial = CRef<CMaterial>::Create(&renderer);
 		m_pCastMaterial->SetShader(pDepthShader.Get());
@@ -216,7 +217,7 @@ void CShadowResources::Shutdown()
 			m_pRenderer->DestroyRenderTarget(m_hPointRenderTarget);
 		}
 
-		m_pRenderer = CF_NULL;
+		m_pRenderer = nullptr;
 	}
 
 	m_hMainRenderTarget = 0;
@@ -232,87 +233,6 @@ bool CShadowResources::IsShadowCasterQueue(int32 queueID)
 {
 	return queueID != RenderQueue_t::Background &&
 		queueID < RenderQueue_t::Transparent;
-}
-
-CMaterial* CShadowResources::GetCastMaterialFor(
-	CMaterial* pMaterial,
-	bool useWind) const
-{
-	if (!pMaterial)
-	{
-		if (m_pCastMaterial.IsValid())
-		{
-			m_pCastMaterial->SetFloat("Wind", 0.0f);
-		}
-
-		return m_pCastMaterial.Get();
-	}
-
-	if (pMaterial->GetShader().IsValid() &&
-		(strcmp(
-			pMaterial->GetShader()->GetName(),
-			"lighting/Terrain") == 0 ||
-		strcmp(
-			pMaterial->GetShader()->GetName(),
-			"lighting/TerrainNear") == 0))
-	{
-		if (!m_pTerrainCastMaterial.IsValid())
-		{
-			return CF_NULL;
-		}
-
-		CMaterial* pTerrainCastMaterial = m_pTerrainCastMaterial.Get();
-		pTerrainCastMaterial->SetCullMode(pMaterial->GetCullMode());
-		pTerrainCastMaterial->SetFloat(
-			"MorphStart",
-			pMaterial->GetFloat("MorphStart", 0.0f));
-		pTerrainCastMaterial->SetFloat(
-			"MorphEnd",
-			pMaterial->GetFloat("MorphEnd", 0.0f));
-
-		return pTerrainCastMaterial;
-	}
-
-	CMaterial* pCastMaterial = m_pCastMaterial.Get();
-	if (!pCastMaterial)
-	{
-		return pCastMaterial;
-	}
-
-	pCastMaterial->SetCullMode(pMaterial->GetCullMode());
-	pCastMaterial->SetFloat(
-		"Wind",
-		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
-	if (!m_pCutoutCastMaterial.IsValid() ||
-		pMaterial->GetRenderQueue() != RenderQueue_t::Cutoff ||
-		!pMaterial->GetShader().IsValid() ||
-		(strcmp(
-			pMaterial->GetShader()->GetName(),
-			"lighting/LitTexturedCutout") != 0 &&
-		strcmp(
-			pMaterial->GetShader()->GetName(),
-			"lighting/LitTexturedCutoutNormal") != 0) ||
-		!pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).IsValid())
-	{
-		return pCastMaterial;
-	}
-
-	CMaterial* pCutoutCastMaterial = m_pCutoutCastMaterial.Get();
-	pCutoutCastMaterial->SetCullMode(pMaterial->GetCullMode());
-	pCutoutCastMaterial->SetTexture(
-		MaterialTextureSlot_t::BaseColor,
-		pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).Get());
-	pCutoutCastMaterial->SetFloat(
-		"Cutoff",
-		pMaterial->GetFloat("Cutoff", 0.5f));
-	pCutoutCastMaterial->SetFloat(
-		"CutoffFade",
-		pMaterial->GetFloat("CutoffFade", 0.0f));
-	pCutoutCastMaterial->SetFloat(
-		"Wind",
-		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
-
-	return pCutoutCastMaterial;
 }
 
 bool CShadowResources::IsEnabled()
@@ -511,4 +431,89 @@ bool CShadowResources::TryResolveCascadeSplits(
 	}
 
 	return true;
+}
+
+CMaterial* CShadowResources::GetCastMaterialFor(
+	CMaterial* pMaterial,
+	const CVector4& cutoffFadeOffset,
+	bool useWind) const
+{
+	if (!pMaterial)
+	{
+		if (m_pCastMaterial.IsValid())
+		{
+			m_pCastMaterial->SetFloat("Wind", 0.0f);
+		}
+
+		return m_pCastMaterial.Get();
+	}
+
+	if (pMaterial->GetShader().IsValid() &&
+		(strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/Terrain") == 0 ||
+		strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/TerrainNear") == 0))
+	{
+		if (!m_pTerrainCastMaterial.IsValid())
+		{
+			return nullptr;
+		}
+
+		CMaterial* pTerrainCastMaterial = m_pTerrainCastMaterial.Get();
+		pTerrainCastMaterial->SetCullMode(pMaterial->GetCullMode());
+		pTerrainCastMaterial->SetFloat(
+			"MorphStart",
+			pMaterial->GetFloat("MorphStart", 0.0f));
+		pTerrainCastMaterial->SetFloat(
+			"MorphEnd",
+			pMaterial->GetFloat("MorphEnd", 0.0f));
+
+		return pTerrainCastMaterial;
+	}
+
+	CMaterial* pCastMaterial = m_pCastMaterial.Get();
+	if (!pCastMaterial)
+	{
+		return pCastMaterial;
+	}
+
+	pCastMaterial->SetCullMode(pMaterial->GetCullMode());
+	pCastMaterial->SetFloat(
+		"Wind",
+		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
+	if (!m_pCutoutCastMaterial.IsValid() ||
+		pMaterial->GetRenderQueue() != RenderQueue_t::Cutoff ||
+		!pMaterial->GetShader().IsValid() ||
+		(strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/LitTexturedCutout") != 0 &&
+		strcmp(
+			pMaterial->GetShader()->GetName(),
+			"lighting/LitTexturedCutoutNormal") != 0) ||
+		!pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).IsValid())
+	{
+		return pCastMaterial;
+	}
+
+	CMaterial* pCutoutCastMaterial = m_pCutoutCastMaterial.Get();
+	pCutoutCastMaterial->SetCullMode(pMaterial->GetCullMode());
+	pCutoutCastMaterial->SetTexture(
+		MaterialTextureSlot_t::BaseColor,
+		pMaterial->GetTexture(MaterialTextureSlot_t::BaseColor).Get());
+	pCutoutCastMaterial->SetFloat(
+		"Cutoff",
+		pMaterial->GetFloat("Cutoff", 0.5f));
+	pCutoutCastMaterial->SetFloat(
+		"CutoffFade",
+		pMaterial->GetFloat("CutoffFade", 0.0f));
+	pCutoutCastMaterial->SetFloat(
+		"Wind",
+		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
+	pCutoutCastMaterial->SetVector(
+		"CutoffFadeOffset",
+		cutoffFadeOffset);
+
+	return pCutoutCastMaterial;
 }

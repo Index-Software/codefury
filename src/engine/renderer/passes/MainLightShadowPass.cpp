@@ -15,7 +15,6 @@
 #include "ecs/components/Light.h"
 #include "mathsfury/Maths.h"
 #include <math.h>
-#include <string.h>
 
 static const float32 s_FallbackShadowHalfSize = 100.0f;
 static const float32 s_MinShadowDepthRange = 0.01f;
@@ -235,9 +234,77 @@ static void BuildCascadeMatrices(
 		1.5f / float32(tileSize));
 }
 
+static void AddCasterToBatch(
+	const CDrawCommand& drawCommand,
+	const CVector3d& renderOrigin,
+	CMaterial* pSourceMaterial,
+	CUtlVector<ShadowCasterBatch_t>& batches)
+{
+	DrawIndexedInstancesCommand_t command;
+	if (!BuildIndexedInstancesCommand(drawCommand, command))
+	{
+		return;
+	}
+
+	for (int32 i = 0; i < batches.Count(); i++)
+	{
+		ShadowCasterBatch_t& batch = batches[i];
+		if (batch.m_pScatter == drawCommand.m_pScatter &&
+			batch.m_pMesh == drawCommand.m_pMesh &&
+			batch.m_pSourceMaterial == pSourceMaterial)
+		{
+			batch.m_Commands.AddToTail(command);
+
+			return;
+		}
+	}
+
+	const int32 batchIndex = batches.Count();
+	batches.SetCount(batchIndex + 1);
+
+	ShadowCasterBatch_t& batch = batches[batchIndex];
+	batch.m_Model = drawCommand.GetModelMatrix(renderOrigin);
+	batch.m_Commands.RemoveAll();
+	batch.m_pScatter = drawCommand.m_pScatter;
+	batch.m_pMesh = drawCommand.m_pMesh;
+	batch.m_pSourceMaterial = pSourceMaterial;
+	batch.m_Commands.AddToTail(command);
+}
+
+static void FlushCasterBatches(
+	RenderPassContext_t& context,
+	const CMatrix4& lightSpaceMatrix,
+	CUtlVector<ShadowCasterBatch_t>& batches)
+{
+	for (int32 i = 0; i < batches.Count(); i++)
+	{
+		const ShadowCasterBatch_t& batch = batches[i];
+		CMaterial* pCastMaterial =
+			context.m_pShadowResources->GetCastMaterialFor(
+				batch.m_pSourceMaterial,
+				CVector4(0.0f, 0.0f, 0.0f, 0.0f));
+		if (!pCastMaterial)
+		{
+			continue;
+		}
+
+		context.m_pDrawContext->DrawInstances(
+			batch.m_Commands,
+			*batch.m_pMesh,
+			batch.m_pScatter->GetInstanceBuffer(),
+			*context.m_pRenderer,
+			lightSpaceMatrix,
+			batch.m_Model,
+			pCastMaterial);
+	}
+
+	batches.RemoveAll();
+}
+
 static void DrawShadowCasters(
 	RenderPassContext_t& context,
-	const CMatrix4& lightSpaceMatrix)
+	const CMatrix4& lightSpaceMatrix,
+	CUtlVector<ShadowCasterBatch_t>& batches)
 {
 	CFrustum frustum(
 		*context.m_pRenderer,
@@ -281,22 +348,24 @@ static void DrawShadowCasters(
 
 			CMaterial* pMaterial = drawCommand.GetMaterial(
 				*context.m_pRenderer);
-			CMaterial* pCastMaterial =
-				context.m_pShadowResources->GetCastMaterialFor(
-					pMaterial);
-			if (!pCastMaterial)
+			if (drawCommand.IsInstanced())
 			{
+				AddCasterToBatch(
+					drawCommand,
+					context.m_RenderOrigin,
+					pMaterial,
+					batches);
+
 				continue;
 			}
 
-			if (pCastMaterial->GetShader().IsValid() &&
-				strcmp(
-					pCastMaterial->GetShader()->GetName(),
-					"lighting/ShadowCastCutout") == 0)
-			{
-				pCastMaterial->SetVector(
-					"CutoffFadeOffset",
+			CMaterial* pCastMaterial =
+				context.m_pShadowResources->GetCastMaterialFor(
+					pMaterial,
 					CVector4(0.0f, 0.0f, 0.0f, 0.0f));
+			if (!pCastMaterial)
+			{
+				continue;
 			}
 
 			context.m_pDrawContext->DrawCommand(
@@ -306,6 +375,8 @@ static void DrawShadowCasters(
 				context.m_RenderOrigin,
 				pCastMaterial);
 		}
+
+		FlushCasterBatches(context, lightSpaceMatrix, batches);
 	}
 }
 
@@ -404,7 +475,8 @@ void CMainLightShadowPass::Render(RenderPassContext_t& context)
 		{
 			DrawShadowCasters(
 				context,
-				context.m_LightSpaceMatrix);
+				context.m_LightSpaceMatrix,
+				m_CasterBatches);
 			return;
 		}
 
@@ -434,7 +506,10 @@ void CMainLightShadowPass::Render(RenderPassContext_t& context)
 					int32(tileSize),
 					int32(tileSize)));
 
-			DrawShadowCasters(context, cascadeMatrices[i]);
+			DrawShadowCasters(
+				context,
+				cascadeMatrices[i],
+				m_CasterBatches);
 		}
 
 		context.m_pRenderer->SetViewport(originalViewport);

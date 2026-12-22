@@ -11,6 +11,7 @@
 #include "ecs/components/Scatter.h"
 #include "ecs/components/Transform.h"
 #include "renderer/material/Material.h"
+#include "renderer/RendererTypes.h"
 
 CMaterial* CDrawCommand::GetMaterial(IRenderer& renderer) const
 {
@@ -90,6 +91,46 @@ bool CDrawCommand::GetBounds(
 	}
 	outCenter = m_pMesh->GetAABBCenter();
 	outExtent = m_pMesh->GetAABBExtent();
+
+	return true;
+}
+
+bool BuildIndexedInstancesCommand(
+	const CDrawCommand& drawCommand,
+	DrawIndexedInstancesCommand_t& outCommand)
+{
+	if (!drawCommand.IsInstanced() || !drawCommand.m_pMesh ||
+		!drawCommand.m_pMesh->HasSubMeshes() ||
+		drawCommand.m_SubMeshIndex < 0 ||
+		drawCommand.m_SubMeshIndex >=
+			drawCommand.m_pMesh->GetSubMeshes().Count())
+	{
+		return false;
+	}
+
+	const ScatterChunk_t* pChunk =
+		drawCommand.m_pScatter->GetChunk(drawCommand.m_ChunkIndex);
+	if (!pChunk)
+	{
+		return false;
+	}
+
+	const SubMesh_t& subMesh =
+		drawCommand.m_pMesh->GetSubMeshes()[drawCommand.m_SubMeshIndex];
+	if (subMesh.m_IndexCount == 0 ||
+		pChunk->m_Count == 0 ||
+		!drawCommand.m_pMesh->GetIndexBuffer() ||
+		!drawCommand.m_pScatter->GetInstanceBuffer())
+	{
+		return false;
+	}
+
+	outCommand.m_IndexCount = subMesh.m_IndexCount;
+	outCommand.m_InstanceCount = pChunk->m_Count;
+	outCommand.m_StartIndex = subMesh.m_IndexOffset;
+	outCommand.m_BaseVertex = int32(subMesh.m_VertexOffset);
+	outCommand.m_FirstInstance = pChunk->m_First;
+	outCommand.m_VertexCount = subMesh.m_VertexCount;
 
 	return true;
 }
