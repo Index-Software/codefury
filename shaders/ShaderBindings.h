@@ -27,6 +27,7 @@
 	#define CF_BINDING_SHADOW_MAP 14
 	#define CF_BINDING_POINT_SHADOW_MAP 15
 	#define CF_BINDING_TERRAIN_NODE 17
+	#define CF_BINDING_UNUSED 35
 #else // defined(__cplusplus) || defined(__SLANG__)
 	#define CF_BINDING_FXAA register(c6)
 	#define CF_BINDING_SMAA register(c6)

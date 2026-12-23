@@ -23,6 +23,15 @@
 
 class CConstantBuffers;
 
+struct SharedLayout_t
+{
+	IRenderer* m_pRenderer;
+	CFixedString m_Name;
+	uint32 m_Binding;
+	uint32 m_Size;
+	UniformBlockLayoutHandle m_hLayout;
+};
+
 struct MaterialProperty_t
 {
 	enum Type_t
@@ -55,6 +64,7 @@ public:
 
 	static CRef<CMaterial> LoadFromFile(IRenderer* pRenderer, const char* pPath)
 		WREN_BIND_STATIC("loadFromFile(_)");
+	static void DestroySharedLayouts(IRenderer* pRenderer);
 
 	void SetShader(const char* pShaderName) WREN_BIND("setShaderName(_)");
 	void SetShader(CShader* pShader) WREN_BIND("setShader(_)");

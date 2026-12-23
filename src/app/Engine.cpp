@@ -73,6 +73,7 @@ CEngine::~CEngine()
 	m_pRegistry.Destroy();
 	CMaterialCache::ReleaseAll();
 	ReleaseDefaultMaterial();
+	CMaterial::DestroySharedLayouts(m_pRenderer);
 	CModelCache::ReleaseAll();
 	CTextureCache::ReleaseAll();
 	m_pConsoleScreen.Destroy();

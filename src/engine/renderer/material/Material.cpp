@@ -14,28 +14,68 @@
 #include "renderer/texture/Texture.h"
 #include "renderer/shader/Shader.h"
 #include "mathsfury/Vector4.h"
+#include "shaders/ShaderBindings.h"
 #include "utils/UniqueID.h"
+
+static CUtlVector<SharedLayout_t> s_Layouts;
+
+static UniformBlockLayoutHandle GetSharedLayout(
+	IRenderer* pRenderer,
+	const char* pName,
+	uint32 binding,
+	uint32 size)
+{
+	for (int32 i = 0; i < s_Layouts.Count(); i++)
+	{
+		const SharedLayout_t& shared = s_Layouts[i];
+		if (shared.m_pRenderer == pRenderer &&
+			shared.m_Name == pName &&
+			shared.m_Binding == binding &&
+			shared.m_Size == size)
+		{
+			return shared.m_hLayout;
+		}
+	}
+
+	UniformBlockLayout_t layout;
+	layout.m_UniformNames.AddToTail(pName);
+	layout.m_Binding = binding;
+	layout.m_Size = size;
+	SharedLayout_t shared;
+	shared.m_pRenderer = pRenderer;
+	shared.m_Name = pName;
+	shared.m_Binding = binding;
+	shared.m_Size = size;
+	shared.m_hLayout = pRenderer->CreateUniformBlockLayout(layout);
+	s_Layouts.AddToTail(shared);
+
+	return shared.m_hLayout;
+}
 
 static bool CreatePropertyBuffer(
 	IRenderer* pRenderer,
 	const CRef<CShader>& pShader,
 	const char* pName,
 	uint32 size,
-	int32 propertyCount,
 	MaterialProperty_t& outProp)
 {
 	int32 binding = pRenderer->GetUniformBlockBinding(
 		pShader->GetHandle(),
 		pName);
+	if (binding < 0 && pShader->GetInstancedHandle() != 0)
+	{
+		binding = pRenderer->GetUniformBlockBinding(
+			pShader->GetInstancedHandle(),
+			pName);
+	}
 	outProp.m_Binding = (binding >= 0)
 		? uint32(binding)
-		: uint32(propertyCount + 4);
-
-	UniformBlockLayout_t layout;
-	layout.m_UniformNames.AddToTail(pName);
-	layout.m_Binding = outProp.m_Binding;
-	layout.m_Size = size;
-	outProp.m_hLayout = pRenderer->CreateUniformBlockLayout(layout);
+		: uint32(CF_BINDING_UNUSED);
+	outProp.m_hLayout = GetSharedLayout(
+		pRenderer,
+		pName,
+		outProp.m_Binding,
+		size);
 	outProp.m_hBuffer = pRenderer->CreateConstantBuffer(
 		size,
 		BufferUsage_t::Dynamic);
@@ -64,11 +104,6 @@ CMaterial::~CMaterial()
 		{
 			m_pRenderer->DestroyBuffer(prop.m_hBuffer);
 		}
-
-		if (prop.m_hLayout)
-		{
-			m_pRenderer->DestroyUniformBlockLayout(prop.m_hLayout);
-		}
 	}
 }
 
@@ -77,6 +112,25 @@ CRef<CMaterial> CMaterial::LoadFromFile(
 	const char* pPath)
 {
 	return CMaterialCache::LoadFromFile(pRenderer, pPath);
+}
+
+void CMaterial::DestroySharedLayouts(IRenderer* pRenderer)
+{
+	if (!pRenderer)
+	{
+		return;
+	}
+
+	for (int32 i = s_Layouts.Count() - 1; i >= 0; i--)
+	{
+		if (s_Layouts[i].m_pRenderer != pRenderer)
+		{
+			continue;
+		}
+
+		pRenderer->DestroyUniformBlockLayout(s_Layouts[i].m_hLayout);
+		s_Layouts.RemoveAt(i);
+	}
 }
 
 void CMaterial::SetShader(const char* pShaderName)
@@ -219,11 +273,10 @@ void CMaterial::SetFloat(const char* pName, float32 value)
 		m_pShader,
 		pName,
 		sizeof(float32),
-		m_Properties.Count(),
 		prop))
 	{
 		WarningOnce(
-			"[CMaterial] Unknown property '%s', using fallback binding\n",
+			"[CMaterial] Property '%s' is not used by the shader\n",
 			pName);
 	}
 
@@ -255,11 +308,10 @@ void CMaterial::SetVector(const char* pName, const CVector4& value)
 		m_pShader,
 		pName,
 		sizeof(CVector4),
-		m_Properties.Count(),
 		prop))
 	{
 		WarningOnce(
-			"[CMaterial] unknown property '%s', using fallback binding\n",
+			"[CMaterial] Property '%s' is not used by the shader\n",
 			pName);
 	}
 
