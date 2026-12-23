@@ -13,6 +13,7 @@
 
 #include "ecs/EntityComponent.h"
 #include "WrenBind.h"
+#include "renderer/RenderTypes.h"
 
 class CVolume : public CEntityComponent
 {
@@ -21,6 +22,9 @@ public:
 		m_AmbientOcclusionIntensity(0.0f),
 		m_AmbientOcclusionRadius(1.0f),
 		m_AmbientOcclusionDirectStrength(0.25f),
+		m_Tonemapping(TonemappingMode_t::None),
+		m_PostExposure(0.0f),
+		m_AmbientIntensity(1.0f),
 		m_IsGlobal(true)
 	{
 	}
@@ -81,10 +85,44 @@ public:
 	{
 		return m_AmbientOcclusionDirectStrength;
 	}
+
+	void SetTonemapping(int32 mode) WREN_BIND("setTonemapping(_)")
+	{
+		m_Tonemapping = mode;
+	}
+
+	int32 GetTonemapping() const WREN_BIND("getTonemapping")
+	{
+		return m_Tonemapping;
+	}
+
+	void SetPostExposure(float32 stops) WREN_BIND("setPostExposure(_)")
+	{
+		m_PostExposure = stops;
+	}
+
+	float32 GetPostExposure() const WREN_BIND("getPostExposure")
+	{
+		return m_PostExposure;
+	}
+
+	void SetAmbientIntensity(float32 intensity)
+		WREN_BIND("setAmbientIntensity(_)")
+	{
+		m_AmbientIntensity = intensity;
+	}
+
+	float32 GetAmbientIntensity() const WREN_BIND("getAmbientIntensity")
+	{
+		return m_AmbientIntensity;
+	}
 private:
 	float32 m_AmbientOcclusionIntensity;
 	float32 m_AmbientOcclusionRadius;
 	float32 m_AmbientOcclusionDirectStrength;
+	int32 m_Tonemapping;
+	float32 m_PostExposure;
+	float32 m_AmbientIntensity;
 	bool m_IsGlobal;
 };
 

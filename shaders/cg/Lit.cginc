@@ -105,6 +105,9 @@ float3 GetStandardLighting(
 
     PixelParams pixel;
     getPixelParams(shading, material, pixel);
+#ifdef CF_LIT_CUTOUT
+    pixel.dfg *= (translucency > 0.0) ? specularScale : 1.0;
+#endif // CF_LIT_CUTOUT
 
 #if defined(LIT_PASS_ADD)
     float3 color = float3(0.0, 0.0, 0.0);
@@ -135,11 +138,14 @@ float3 GetStandardLighting(
     {
         Light light0;
         GetLight(light0, 0, worldPos, norm);
+        float shadow = (translucency > 0.0)
+            ? directionalShadow.x
+            : GetShadowFade(directionalShadow.x, light0.NoL, 0.35);
         color += surfaceShading(
             shading,
             pixel,
             light0,
-            GetShadowFade(directionalShadow.x, light0.NoL, 0.35),
+            shadow,
             translucency,
             specularScale);
     }

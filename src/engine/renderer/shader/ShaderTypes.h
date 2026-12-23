@@ -33,7 +33,9 @@ struct CfScene_t
 	CVector4 m_CascadeScale[4];
 	CVector4 m_CascadeOffset[4];
 	CVector4 m_CascadeParams;
-}; // 368 bytes
+	// x: TonemappingMode_t, y: exposure scale
+	CVector4 m_TonemappingParams;
+}; // 384 bytes
 
 // CF_BINDING_LIGHTING
 struct CfLighting_t
@@ -112,6 +114,7 @@ public:
 		layout.m_UniformNames.AddToTail("g_CascadeOffset2");
 		layout.m_UniformNames.AddToTail("g_CascadeOffset3");
 		layout.m_UniformNames.AddToTail("g_CascadeParams");
+		layout.m_UniformNames.AddToTail("g_TonemappingParams");
 		layout.m_UniformOffsets.AddToTail(0);
 		layout.m_UniformOffsets.AddToTail(64);
 		layout.m_UniformOffsets.AddToTail(80);
@@ -132,7 +135,9 @@ public:
 		layout.m_UniformOffsets.AddToTail(320);
 		layout.m_UniformOffsets.AddToTail(336);
 		layout.m_UniformOffsets.AddToTail(352);
+		layout.m_UniformOffsets.AddToTail(368);
 		layout.m_UniformSizes.AddToTail(64);
+		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);
 		layout.m_UniformSizes.AddToTail(16);

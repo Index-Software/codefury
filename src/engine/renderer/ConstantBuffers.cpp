@@ -48,6 +48,10 @@ static const uint32 s_TranslucencyBinding = 22;
 static const uint32 s_CutoffFadeBinding = 23;
 static const uint32 s_SpecularBinding = 24;
 static const uint32 s_AlphaCoverageBinding = 25;
+static const uint32 s_GrazingFadeBinding = 28;
+static const uint32 s_DistanceFadeBinding = 29;
+static const uint32 s_ColorVariationBinding = 30;
+static const uint32 s_VertexOcclusionBinding = 31;
 
 CConstantBuffers::CConstantBuffers() :
 	m_hSceneUniformLayout(0),
@@ -64,6 +68,10 @@ CConstantBuffers::CConstantBuffers() :
 	m_hCutoffFadeDefaultLayout(0),
 	m_hSpecularDefaultLayout(0),
 	m_hAlphaCoverageDefaultLayout(0),
+	m_hGrazingFadeDefaultLayout(0),
+	m_hDistanceFadeDefaultLayout(0),
+	m_hColorVariationDefaultLayout(0),
+	m_hVertexOcclusionDefaultLayout(0),
 	m_hMaterialDefaultBuffer(0)
 {
 }
@@ -135,6 +143,34 @@ void CConstantBuffers::Init(IRenderer& renderer)
 	m_hAlphaCoverageDefaultLayout =
 		renderer.CreateUniformBlockLayout(alphaCoverageLayout);
 
+	UniformBlockLayout_t grazingFadeLayout;
+	grazingFadeLayout.m_UniformNames.AddToTail("GrazingFade");
+	grazingFadeLayout.m_Binding = s_GrazingFadeBinding;
+	grazingFadeLayout.m_Size = sizeof(float32);
+	m_hGrazingFadeDefaultLayout =
+		renderer.CreateUniformBlockLayout(grazingFadeLayout);
+
+	UniformBlockLayout_t distanceFadeLayout;
+	distanceFadeLayout.m_UniformNames.AddToTail("DistanceFade");
+	distanceFadeLayout.m_Binding = s_DistanceFadeBinding;
+	distanceFadeLayout.m_Size = sizeof(float32);
+	m_hDistanceFadeDefaultLayout =
+		renderer.CreateUniformBlockLayout(distanceFadeLayout);
+
+	UniformBlockLayout_t colorVariationLayout;
+	colorVariationLayout.m_UniformNames.AddToTail("ColorVariation");
+	colorVariationLayout.m_Binding = s_ColorVariationBinding;
+	colorVariationLayout.m_Size = sizeof(float32);
+	m_hColorVariationDefaultLayout =
+		renderer.CreateUniformBlockLayout(colorVariationLayout);
+
+	UniformBlockLayout_t vertexOcclusionLayout;
+	vertexOcclusionLayout.m_UniformNames.AddToTail("VertexOcclusion");
+	vertexOcclusionLayout.m_Binding = s_VertexOcclusionBinding;
+	vertexOcclusionLayout.m_Size = sizeof(float32);
+	m_hVertexOcclusionDefaultLayout =
+		renderer.CreateUniformBlockLayout(vertexOcclusionLayout);
+
 	const float32 zero = 0.0f;
 	m_hMaterialDefaultBuffer = renderer.CreateConstantBuffer(
 		sizeof(float32),
@@ -157,6 +193,7 @@ void CConstantBuffers::UpdateScene(
 	const ShadowCascade_t& cascades,
 	const Fog_t& fog,
 	const Wind_t& wind,
+	const ColorAdjustments_t& colorAdjustments,
 	float32 cameraY)
 {
 	if (m_hSceneConstantBuffer == 0)
@@ -252,6 +289,11 @@ void CConstantBuffers::UpdateScene(
 		sceneData.m_CascadeOffset[i] = cascades.m_Offset[i];
 	}
 	sceneData.m_CascadeParams = cascades.m_Params;
+	sceneData.m_TonemappingParams = CVector4(
+		float32(colorAdjustments.m_Tonemapping),
+		powf(2.0f, colorAdjustments.m_PostExposure),
+		0.0f,
+		0.0f);
 
 	renderer.UpdateBuffer(
 		m_hSceneConstantBuffer,
@@ -264,6 +306,7 @@ void CConstantBuffers::UpdateLighting(
 	IRenderer& renderer,
 	const LightContext_t& lights,
 	const CEnvironmentLighting& environmentLighting,
+	float32 ambientIntensity,
 	bool isAddPass,
 	int32 currentLightIndex)
 {
@@ -334,7 +377,8 @@ void CConstantBuffers::UpdateLighting(
 	}
 	lightingData.m_NumLights = float32(lights.m_Count);
 	lightingData.m_IsAddPass = isAddPass ? 1.0f : 0.0f;
-	lightingData.m_IBLLuminance = s_rIBLLuminance.GetFloat();
+	lightingData.m_IBLLuminance =
+		s_rIBLLuminance.GetFloat() * ambientIntensity;
 	lightingData.m_CurrentLightIndex = float32(currentLightIndex);
 
 	const CVector3* pIrradianceSH = environmentLighting.GetIrradianceSH();
@@ -512,6 +556,26 @@ void CConstantBuffers::BindMaterialDefaults(IRenderer& renderer) const
 		m_hMaterialDefaultBuffer,
 		m_hAlphaCoverageDefaultLayout,
 		s_AlphaCoverageBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hGrazingFadeDefaultLayout,
+		s_GrazingFadeBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hDistanceFadeDefaultLayout,
+		s_DistanceFadeBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hColorVariationDefaultLayout,
+		s_ColorVariationBinding,
+		ShaderStageAll);
+	renderer.SetConstantBuffer(
+		m_hMaterialDefaultBuffer,
+		m_hVertexOcclusionDefaultLayout,
+		s_VertexOcclusionBinding,
 		ShaderStageAll);
 }
 

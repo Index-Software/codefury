@@ -15,6 +15,7 @@
 void CVolumeCollection::Collect(SceneCollectionContext_t& context)
 {
 	AmbientOcclusion_t ambientOcclusion;
+	ColorAdjustments_t colorAdjustments;
 	bool hasVolume = false;
 	for (int32 i = 0; i < context.m_Entities.Count(); i++)
 	{
@@ -48,8 +49,12 @@ void CVolumeCollection::Collect(SceneCollectionContext_t& context)
 		ambientOcclusion.m_Radius = pVolume->GetAmbientOcclusionRadius();
 		ambientOcclusion.m_DirectStrength =
 			pVolume->GetAmbientOcclusionDirectStrength();
+		colorAdjustments.m_Tonemapping = pVolume->GetTonemapping();
+		colorAdjustments.m_PostExposure = pVolume->GetPostExposure();
+		colorAdjustments.m_AmbientIntensity = pVolume->GetAmbientIntensity();
 		hasVolume = true;
 	}
 
 	context.m_RenderQueueManager.SetAmbientOcclusion(ambientOcclusion);
+	context.m_RenderQueueManager.SetColorAdjustments(colorAdjustments);
 }

@@ -33,6 +33,7 @@
     float4 g_CascadeOffset2;
     float4 g_CascadeOffset3;
     float4 g_CascadeParams;
+    float4 g_TonemappingParams;
 };
 
 #endif // SCENE_SLANGH

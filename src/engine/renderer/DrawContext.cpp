@@ -160,11 +160,13 @@ void CDrawContext::UpdateGlobalBuffers(
 		context.m_Cascades,
 		*context.m_pFog,
 		*context.m_pWind,
+		*context.m_pColorAdjustments,
 		cameraY);
 	m_ConstantBuffers.UpdateLighting(
 		*context.m_pRenderer,
 		lights,
 		*context.m_pEnvironmentLighting,
+		context.m_pColorAdjustments->m_AmbientIntensity,
 		isAddPass,
 		currentLightIndex);
 }

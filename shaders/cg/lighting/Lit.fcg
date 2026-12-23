@@ -91,7 +91,8 @@ FragmentOutput_t main(
     ,
     uniform float Cutoff,
     uniform float CutoffFade,
-    uniform float AlphaCoverage
+    uniform float AlphaCoverage,
+    uniform float GrazingFade
 #endif // CF_LIT_CUTOUT
 #ifdef CF_TERRAIN
     ,
@@ -236,6 +237,14 @@ FragmentOutput_t main(
             (length(input.worldPos) - 25.0) / 25.0) *
             saturate(CutoffFade);
         cutoff *= 1.0 - fade;
+    }
+    if (GrazingFade > 0.0)
+    {
+        float3 planeNormal = cross(ddx(input.worldPos), ddy(input.worldPos));
+        float facing = abs(dot(
+            planeNormal / max(length(planeNormal), 0.0000001),
+            viewDir));
+        cutoff = lerp(1.01, cutoff, saturate(facing / GrazingFade));
     }
     if (AlphaCoverage > 0.0)
     {

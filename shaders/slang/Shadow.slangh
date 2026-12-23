@@ -147,6 +147,7 @@ float2 GetDirectionalShadow(
     float4 lightSpacePos,
     float3 norm,
     float3 lightDir,
+    float translucency,
     float2 screenPos)
 {
     float3 dpdx = ddx(worldPos);
@@ -256,7 +257,10 @@ float2 GetDirectionalShadow(
         bias * texelRatio,
         isLast,
         chosenValid);
-    shadow = GetShadowFade(shadow, dot(norm, lightDir), 0.35);
+    if (translucency == 0.0)
+    {
+        shadow = GetShadowFade(shadow, dot(norm, lightDir), 0.35);
+    }
     shadow = lerp(1.0, shadow, g_ShadowBiasParams.z);
 
     return float2(shadow, lerp(4.0, cascadeIndex, chosenValid));

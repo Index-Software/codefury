@@ -3953,6 +3953,39 @@ static void WrenBindForward_CVolume_getAmbientOcclusionDirectStrength_0param(Wre
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetAmbientOcclusionDirectStrength()));
 }
 
+static void WrenBindForward_CVolume_setTonemapping_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetTonemapping(static_cast<int32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVolume_getTonemapping_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetTonemapping()));
+}
+
+static void WrenBindForward_CVolume_setPostExposure_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetPostExposure(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVolume_getPostExposure_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetPostExposure()));
+}
+
+static void WrenBindForward_CVolume_setAmbientIntensity_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->SetAmbientIntensity(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CVolume_getAmbientIntensity_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CVolume*>(HandleToPtr(GetForeign(pVM, 0)))->GetAmbientIntensity()));
+}
+
 static void WrenBindForward_CTerrain_init_new_0param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -5512,6 +5545,12 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CVolume", "getAmbientOcclusionRadius", WrenBindForward_CVolume_getAmbientOcclusionRadius_0param, false),
 	BIND("CVolume", "setAmbientOcclusionDirectStrength(_)", WrenBindForward_CVolume_setAmbientOcclusionDirectStrength_1param, false),
 	BIND("CVolume", "getAmbientOcclusionDirectStrength", WrenBindForward_CVolume_getAmbientOcclusionDirectStrength_0param, false),
+	BIND("CVolume", "setTonemapping(_)", WrenBindForward_CVolume_setTonemapping_1param, false),
+	BIND("CVolume", "getTonemapping", WrenBindForward_CVolume_getTonemapping_0param, false),
+	BIND("CVolume", "setPostExposure(_)", WrenBindForward_CVolume_setPostExposure_1param, false),
+	BIND("CVolume", "getPostExposure", WrenBindForward_CVolume_getPostExposure_0param, false),
+	BIND("CVolume", "setAmbientIntensity(_)", WrenBindForward_CVolume_setAmbientIntensity_1param, false),
+	BIND("CVolume", "getAmbientIntensity", WrenBindForward_CVolume_getAmbientIntensity_0param, false),
 	BIND("CTerrain", "init new()", WrenBindForward_CTerrain_init_new_0param, false),
 	BIND("CTerrain", "find()", WrenFwd_CTerrain_Find, true),
 	BIND("CTerrain", "getHeight(_,_)", WrenFwd_CTerrain_GetHeight, false),

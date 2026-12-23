@@ -119,6 +119,29 @@ struct AmbientOcclusion_t
 	}
 };
 
+namespace TonemappingMode_t
+{
+	enum Enum
+	{
+		None = 0,
+		ACES = 1
+	};
+}
+
+struct ColorAdjustments_t
+{
+	int32 m_Tonemapping;
+	float32 m_PostExposure;
+	float32 m_AmbientIntensity;
+
+	ColorAdjustments_t() :
+		m_Tonemapping(TonemappingMode_t::None),
+		m_PostExposure(0.0f),
+		m_AmbientIntensity(1.0f)
+	{
+	}
+};
+
 struct LightContext_t
 {
 	Light_t m_Lights[CF_MAX_LIGHTS];

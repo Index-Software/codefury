@@ -16,4 +16,16 @@ foreign class CVolume {
   foreign setAmbientOcclusionDirectStrength(strength)
 
   foreign getAmbientOcclusionDirectStrength
+
+  foreign setTonemapping(mode)
+
+  foreign getTonemapping
+
+  foreign setPostExposure(stops)
+
+  foreign getPostExposure
+
+  foreign setAmbientIntensity(intensity)
+
+  foreign getAmbientIntensity
 }

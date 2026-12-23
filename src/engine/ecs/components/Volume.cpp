@@ -25,6 +25,11 @@ void CVolume::RegisterSchema()
 		SceneComponentProperty_t(
 			"ambientOcclusionDirectStrength",
 			&CVolume::m_AmbientOcclusionDirectStrength),
+		SceneComponentProperty_t("tonemapping", &CVolume::m_Tonemapping),
+		SceneComponentProperty_t("postExposure", &CVolume::m_PostExposure),
+		SceneComponentProperty_t(
+			"ambientIntensity",
+			&CVolume::m_AmbientIntensity),
 	};
 	CSceneComponentRegistry::Register<CVolume>("Volume", properties);
 }

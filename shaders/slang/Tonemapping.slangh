@@ -1,0 +1,37 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef TONEMAPPING_SLANGH
+#define TONEMAPPING_SLANGH
+
+#include "Scene.slangh"
+
+float3 TonemapACES(float3 color)
+{
+    float3 rrt = float3(
+        dot(float3(0.59719, 0.35458, 0.04823), color),
+        dot(float3(0.07600, 0.90834, 0.01566), color),
+        dot(float3(0.02840, 0.13383, 0.83777), color));
+    float3 fitted =
+        (rrt * (rrt + 0.0245786) - 0.000090537) /
+        (rrt * (0.983729 * rrt + 0.4329510) + 0.238081);
+
+    return saturate(float3(
+        dot(float3(1.60475, -0.53108, -0.07367), fitted),
+        dot(float3(-0.10208, 1.10813, -0.00605), fitted),
+        dot(float3(-0.00327, -0.07276, 1.07602), fitted)));
+}
+
+float3 ApplyTonemapping(float3 color)
+{
+    color *= g_TonemappingParams.y;
+
+    return g_TonemappingParams.x > 0.5 ? TonemapACES(color) : color;
+}
+
+#endif // TONEMAPPING_SLANGH

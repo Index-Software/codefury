@@ -18,6 +18,8 @@
 #include "../Fog.slangh"
 #include "../Dither.slangh"
 #include "../Wind.slangh"
+#include "../Tonemapping.slangh"
+#include "../Foliage.slangh"
 
 #ifdef CF_TERRAIN
 [vk::binding(7, 0)] cbuffer MorphStartParams
@@ -56,6 +58,20 @@
 {
     float Wind;
 };
+[vk::binding(31, 0)] cbuffer VertexOcclusionParams
+{
+    float VertexOcclusion;
+};
+#ifdef CF_INSTANCED
+[vk::binding(29, 0)] cbuffer DistanceFadeParams
+{
+    float DistanceFade;
+};
+[vk::binding(30, 0)] cbuffer ColorVariationParams
+{
+    float ColorVariation;
+};
+#endif // CF_INSTANCED
 #endif // !CF_TERRAIN
 
 struct VertexInput_t
@@ -84,7 +100,7 @@ struct VertexOutput_t
     float4 position : SV_Position;
     [vk::location(0)] float3 worldPos : TEXCOORD0;
     [vk::location(1)] float3 normal : TEXCOORD1;
-    [vk::location(2)] float3 color : TEXCOORD2;
+    [vk::location(2)] float4 color : TEXCOORD2;
     [vk::location(3)] float4 lightSpacePos : TEXCOORD3;
 #ifdef CF_LIT_TEXTURED
     [vk::location(4)] float2 texCoord : TEXCOORD4;
@@ -125,7 +141,7 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.worldPos = worldPos.xyz;
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
     output.normal = normalize(input.normal.xyz * 2.0 - 1.0);
-    output.color = float3(1.0, 1.0, 1.0);
+    output.color = float4(1.0, 1.0, 1.0, 1.0);
     float2 localXZ = input.position.xz;
     output.baseWeightsUV.xy =
         g_TerrainBaseUV.xy + localXZ * g_TerrainBaseUV.z;
@@ -149,6 +165,10 @@ VertexOutput_t vertMain(VertexInput_t input)
         input.instanceRow0.w,
         input.instanceRow1.w,
         input.instanceRow2.w) + modelTranslation;
+    if (DistanceFade > 0.0)
+    {
+        localPos.xyz *= GetPlantScale(instanceOrigin, DistanceFade);
+    }
     float3 worldPosXYZ = float3(
         dot(input.instanceRow0, localPos),
         dot(input.instanceRow1, localPos),
@@ -192,7 +212,21 @@ VertexOutput_t vertMain(VertexInput_t input)
     output.worldPos = worldPos.xyz;
     output.lightSpacePos = mul(float4(worldPos.xyz, 1.0), g_LightSpaceMatrix);
     output.normal = worldNormal;
-    output.color = input.color.rgb;
+    output.color = float4(input.color.rgb, 1.0);
+    if (VertexOcclusion > 0.0)
+    {
+        float shade = max(
+            max(input.color.r, input.color.g),
+            max(input.color.b, 0.01));
+        output.color.rgb /= lerp(1.0, shade, VertexOcclusion);
+        output.color.a = lerp(1.0, min(shade, 1.0), VertexOcclusion);
+    }
+#ifdef CF_INSTANCED
+    if (ColorVariation > 0.0)
+    {
+        output.color.rgb *= GetPlantTint(instanceOrigin, ColorVariation);
+    }
+#endif // CF_INSTANCED
 #ifdef CF_LIT_TEXTURED
     output.texCoord = input.texCoord;
 #endif // CF_LIT_TEXTURED
@@ -257,6 +291,10 @@ VertexOutput_t vertMain(VertexInput_t input)
 {
     float AlphaCoverage;
 };
+[vk::binding(28, 0)] cbuffer GrazingFadeParams
+{
+    float GrazingFade;
+};
 #endif // CF_LIT_CUTOUT
 #ifdef CF_LIT_TEXTURED
 [vk::binding(0, 0)] uniform Sampler2D AlbedoMap;
@@ -300,15 +338,17 @@ float4 fragMain(
     float3 viewDir = normalize(g_CameraPos.xyz - input.worldPos);
 
     float smoothness = clamp(Smoothness, 0.0, 1.0);
+#ifndef CF_TERRAIN
     if (Smoothness == 0.0 && Metallic == 0.0)
     {
         smoothness = 0.5;
     }
+#endif // !CF_TERRAIN
     float3 shadingNormal = normal;
     float3 geometricNormal = normal;
     float shadingSmoothness = smoothness;
     float shadingMetallic = Metallic;
-    float occlusion = 1.0;
+    float occlusion = input.color.a;
     float coverageAlpha = 1.0;
 #ifdef CF_TERRAIN
 #ifdef CF_TERRAIN_NEAR
@@ -379,7 +419,7 @@ float4 fragMain(
     float uvDet = uvDX.x * uvDY.y - uvDX.y * uvDY.x;
     if (abs(uvDet) > 0.000001)
     {
-        float3 tangentP = (sigmaX * uvDY.y - sigmaY * uvDX.x) / uvDet;
+        float3 tangentP = (sigmaX * uvDY.y - sigmaY * uvDX.y) / uvDet;
         float3 bitangentP = (sigmaY * uvDX.x - sigmaX * uvDY.x) / uvDet;
         float3 tangent = normalize(
             tangentP - normal * dot(normal, tangentP));
@@ -397,7 +437,13 @@ float4 fragMain(
 #endif // CF_TERRAIN_NEAR
 #else // CF_TERRAIN
 #ifdef CF_LIT_TEXTURED
+#ifdef CF_LIT_CUTOUT
+    float4 albedoSample = AlbedoMap.SampleBias(
+        input.texCoord,
+        AlphaCoverage > 0.0 ? -0.75 : 0.0);
+#else // CF_LIT_CUTOUT
     float4 albedoSample = AlbedoMap.Sample(input.texCoord);
+#endif // !CF_LIT_CUTOUT
 #ifdef CF_LIT_CUTOUT
     float cutoff = Cutoff;
     if (cutoff == 0.0)
@@ -411,6 +457,14 @@ float4 fragMain(
             saturate(CutoffFade);
         cutoff *= 1.0 - fade;
     }
+    if (GrazingFade > 0.0)
+    {
+        float3 planeNormal = cross(ddx(input.worldPos), ddy(input.worldPos));
+        float facing = abs(dot(
+            planeNormal / max(length(planeNormal), 0.0000001),
+            viewDir));
+        cutoff = lerp(1.01, cutoff, saturate(facing / GrazingFade));
+    }
     if (AlphaCoverage > 0.0)
     {
         float footprint = abs(ddx(albedoSample.a)) +
@@ -419,7 +473,16 @@ float4 fragMain(
             (albedoSample.a - cutoff) *
                 (0.5 / max(footprint, 0.0001)) +
             0.5);
-        if (coverageAlpha == 0.0)
+        float2 mapSize;
+        AlbedoMap.GetDimensions(mapSize.x, mapSize.y);
+        float2 texelStep = fwidth(input.texCoord) * mapSize;
+        float minified = saturate(
+            log2(max(max(texelStep.x, texelStep.y), 1.0)) * 0.5);
+        coverageAlpha = lerp(
+            coverageAlpha,
+            saturate(albedoSample.a * 1.4 - 0.08),
+            minified);
+        if (coverageAlpha < 0.02)
         {
             discard;
         }
@@ -429,7 +492,7 @@ float4 fragMain(
         discard;
     }
 #endif // CF_LIT_CUTOUT
-    float3 albedo_srgb = input.color * albedoSample.rgb;
+    float3 albedo_srgb = input.color.rgb * albedoSample.rgb;
 #ifdef CF_LIT_NORMAL_MAP
     float3 geoNormal = normalize(input.normal);
     float3 tangentQ =
@@ -466,10 +529,10 @@ float4 fragMain(
     float4 metalRoughSample = MetalRoughMap.Sample(input.texCoord);
     shadingSmoothness = 1.0 - metalRoughSample.g;
     shadingMetallic = metalRoughSample.b;
-    occlusion = lerp(1.0, metalRoughSample.r, saturate(Occlusion));
+    occlusion *= lerp(1.0, metalRoughSample.r, saturate(Occlusion));
 #endif // CF_LIT_NORMAL_MAP
 #else // CF_LIT_TEXTURED
-    float3 albedo_srgb = input.color;
+    float3 albedo_srgb = input.color.rgb;
 #endif // !CF_LIT_TEXTURED
 #endif // CF_TERRAIN
     float specularScale = (Specular == 0.0) ? 1.0 : Specular;
@@ -488,10 +551,12 @@ float4 fragMain(
         input.position.xy);
 
 #ifdef LIT_PASS_BASE
+    finalColor = ApplyTonemapping(finalColor);
     finalColor = ApplyFog(finalColor, input.worldPos);
     finalColor = Dither(LinearToSRGB(finalColor), input.position.xy);
 #else // LIT_PASS_BASE
-    finalColor *= 1.0 - ComputeFogFactor(input.worldPos);
+    finalColor *= g_TonemappingParams.y *
+        (1.0 - ComputeFogFactor(input.worldPos));
 #endif // LIT_PASS_BASE
 
     return float4(finalColor, coverageAlpha);

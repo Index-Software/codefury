@@ -483,6 +483,9 @@ CMaterial* CShadowResources::GetCastMaterialFor(
 	pCastMaterial->SetFloat(
 		"Wind",
 		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
+	pCastMaterial->SetFloat(
+		"DistanceFade",
+		pMaterial->GetFloat("DistanceFade", 0.0f));
 	if (!m_pCutoutCastMaterial.IsValid() ||
 		pMaterial->GetRenderQueue() != RenderQueue_t::Cutoff ||
 		!pMaterial->GetShader().IsValid() ||
@@ -511,6 +514,9 @@ CMaterial* CShadowResources::GetCastMaterialFor(
 	pCutoutCastMaterial->SetFloat(
 		"Wind",
 		useWind ? pMaterial->GetFloat("Wind", 0.0f) : 0.0f);
+	pCutoutCastMaterial->SetFloat(
+		"DistanceFade",
+		pMaterial->GetFloat("DistanceFade", 0.0f));
 	pCutoutCastMaterial->SetVector(
 		"CutoffFadeOffset",
 		cutoffFadeOffset);

@@ -140,21 +140,16 @@ float3 GetStandardLighting(
 
     PixelParams pixel;
     getPixelParams(shading, material, pixel);
+#ifdef CF_LIT_CUTOUT
+    pixel.dfg *= (translucency > 0.0) ? specularScale : 1.0;
+#endif // CF_LIT_CUTOUT
 
     float3 color = float3(0.0, 0.0, 0.0);
 
 #ifdef LIT_PASS_ADD
     Light light0;
     GetLight(light0, g_LightData, 0, worldPos, norm);
-    bool lit = light0.NoL > 0.0;
-    if (!lit && translucency > 0.0)
-    {
-        float wrap = saturate(translucency);
-        float wrappedNoL = saturate(
-            (dot(norm, light0.l) + wrap) / (1.0 + wrap));
-        float backLight = saturate(dot(shading.view, -light0.l));
-        lit = wrappedNoL > 0.0 || backLight > 0.0;
-    }
+    bool lit = light0.NoL > 0.0 || translucency > 0.0;
     if (lit)
     {
         float shadow = GetPointShadow(
@@ -174,21 +169,18 @@ float3 GetStandardLighting(
     }
 #else // LIT_PASS_ADD
     evaluateIBL(shading, material, pixel, color);
+#ifdef CF_LIT_CUTOUT
+    color += pixel.diffuseColor * get_diffuseIrradiance(-norm) *
+        (saturate(translucency) * material.ambientOcclusion *
+            g_IBLLuminance);
+#endif // CF_LIT_CUTOUT
 
     float cascadeIndex = 4.0;
     if (g_NumLights > 0.0)
     {
         Light light0;
         GetLight(light0, g_LightData, 0, worldPos, norm);
-        bool lit = light0.NoL > 0.0;
-        if (!lit && translucency > 0.0)
-        {
-            float wrap = saturate(translucency);
-            float wrappedNoL = saturate(
-                (dot(norm, light0.l) + wrap) / (1.0 + wrap));
-            float backLight = saturate(dot(shading.view, -light0.l));
-            lit = wrappedNoL > 0.0 || backLight > 0.0;
-        }
+        bool lit = light0.NoL > 0.0 || translucency > 0.0;
         if (lit)
         {
             float2 directionalShadow = GetDirectionalShadow(
@@ -196,6 +188,7 @@ float3 GetStandardLighting(
                 lightSpacePos,
                 norm,
                 light0.l,
+                translucency,
                 screenPos);
             cascadeIndex = directionalShadow.y;
             color += surfaceShading(

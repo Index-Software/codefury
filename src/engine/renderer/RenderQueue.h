@@ -71,6 +71,7 @@ public:
 	void SetFog(const Fog_t& fog);
 	void SetWind(const Wind_t& wind);
 	void SetAmbientOcclusion(const AmbientOcclusion_t& ambientOcclusion);
+	void SetColorAdjustments(const ColorAdjustments_t& colorAdjustments);
 	void SetGlobalEnvironmentMap(CTexture* pTexture) WREN_BIND_SINGLETON(
 		"setGlobalEnvironmentMap(_)",
 		s_pRenderQueue);
@@ -85,6 +86,7 @@ private:
 	Fog_t m_Fog;
 	Wind_t m_Wind;
 	AmbientOcclusion_t m_AmbientOcclusion;
+	ColorAdjustments_t m_ColorAdjustments;
 	CEnvironmentLighting m_EnvironmentLighting;
 	CRadixSort m_RadixSort;
 	CShadowResources m_ShadowResources;

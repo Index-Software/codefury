@@ -38,6 +38,7 @@ struct RenderPassContext_t
 	const Fog_t* m_pFog;
 	const Wind_t* m_pWind;
 	const AmbientOcclusion_t* m_pAmbientOcclusion;
+	const ColorAdjustments_t* m_pColorAdjustments;
 	CUtlVector<RenderQueueEntry_t>* m_pQueues;
 	const CShadowResources* m_pShadowResources;
 	const CEnvironmentLighting* m_pEnvironmentLighting;

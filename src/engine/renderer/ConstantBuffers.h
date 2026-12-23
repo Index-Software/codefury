@@ -21,6 +21,7 @@ struct LightContext_t;
 struct ShadowCascade_t;
 struct Fog_t;
 struct Wind_t;
+struct ColorAdjustments_t;
 
 class CConstantBuffers
 {
@@ -37,11 +38,13 @@ public:
 		const ShadowCascade_t& cascades,
 		const Fog_t& fog,
 		const Wind_t& wind,
+		const ColorAdjustments_t& colorAdjustments,
 		float32 cameraY);
 	void UpdateLighting(
 		IRenderer& renderer,
 		const LightContext_t& lights,
 		const CEnvironmentLighting& environmentLighting,
+		float32 ambientIntensity,
 		bool isAddPass,
 		int32 currentLightIndex);
 	void UpdateCamera(IRenderer& renderer, const CCamera* pCamera);
@@ -67,6 +70,10 @@ private:
 	UniformBlockLayoutHandle m_hCutoffFadeDefaultLayout;
 	UniformBlockLayoutHandle m_hSpecularDefaultLayout;
 	UniformBlockLayoutHandle m_hAlphaCoverageDefaultLayout;
+	UniformBlockLayoutHandle m_hGrazingFadeDefaultLayout;
+	UniformBlockLayoutHandle m_hDistanceFadeDefaultLayout;
+	UniformBlockLayoutHandle m_hColorVariationDefaultLayout;
+	UniformBlockLayoutHandle m_hVertexOcclusionDefaultLayout;
 	BufferHandle m_hMaterialDefaultBuffer;
 };
 

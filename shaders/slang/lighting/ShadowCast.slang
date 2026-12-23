@@ -11,6 +11,7 @@
 
 #include "../Model.slangh"
 #include "../Wind.slangh"
+#include "../Foliage.slangh"
 
 #ifdef CF_TERRAIN
 [vk::binding(7, 0)] cbuffer MorphStartParams
@@ -27,6 +28,12 @@
 {
     float Wind;
 };
+#ifdef CF_INSTANCED
+[vk::binding(29, 0)] cbuffer DistanceFadeParams
+{
+    float DistanceFade;
+};
+#endif // CF_INSTANCED
 #endif // !CF_TERRAIN
 
 struct VertexInput_t
@@ -90,6 +97,10 @@ VertexOutput_t vertMain(VertexInput_t input)
         input.instanceRow0.w,
         input.instanceRow1.w,
         input.instanceRow2.w) + modelTranslation;
+    if (DistanceFade > 0.0)
+    {
+        localPos.xyz *= GetPlantScale(instanceOrigin, DistanceFade);
+    }
     float3 worldPos = float3(
         dot(input.instanceRow0, localPos),
         dot(input.instanceRow1, localPos),

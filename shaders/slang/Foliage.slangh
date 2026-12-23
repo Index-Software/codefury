@@ -1,0 +1,44 @@
+//===----------------------------------------------------------------------===//
+//
+// Part of the codefury, under the MIT License.
+// See LICENSE for license information.
+// SPDX-License-Identifier: MIT
+//
+//===----------------------------------------------------------------------===//
+
+#ifndef FOLIAGE_SLANGH
+#define FOLIAGE_SLANGH
+
+#include "Camera.slangh"
+#include "Constants.slangh"
+
+float GetPlantNoise(float2 origin, float2 waves)
+{
+    return sin(dot(
+        origin + g_CameraWorldXZ,
+        waves * (CF_TWO_PI / 1024.0)));
+}
+
+float GetPlantScale(float3 origin, float distanceFade)
+{
+    float noise = 0.5 + 0.5 * GetPlantNoise(origin.xz, float2(389.0, 521.0));
+    float end = distanceFade * (0.7 + 0.3 * noise);
+
+    return saturate((end - length(origin)) / (distanceFade * 0.2));
+}
+
+float3 GetPlantTint(float3 origin, float amount)
+{
+    float plant = GetPlantNoise(origin.xz, float2(173.0, 271.0)) *
+        GetPlantNoise(origin.xz, float2(-227.0, 139.0));
+    float area = GetPlantNoise(origin.xz, float2(19.0, 31.0)) *
+        GetPlantNoise(origin.xz, float2(-37.0, 11.0));
+    float warmth = 0.6 * plant + 0.4 * area;
+    float value = GetPlantNoise(origin.xz, float2(311.0, -197.0));
+
+    return 1.0 + amount * (
+        warmth * float3(0.30, 0.04, -0.12) +
+        value * float3(0.16, 0.16, 0.16));
+}
+
+#endif // FOLIAGE_SLANGH

@@ -211,6 +211,12 @@ void CRenderQueueManager::SetAmbientOcclusion(
 	m_AmbientOcclusion = ambientOcclusion;
 }
 
+void CRenderQueueManager::SetColorAdjustments(
+	const ColorAdjustments_t& colorAdjustments)
+{
+	m_ColorAdjustments = colorAdjustments;
+}
+
 void CRenderQueueManager::SetGlobalEnvironmentMap(CTexture* pTexture)
 {
 	if (pTexture != m_pGlobalEnvironmentMap.Get())
@@ -249,6 +255,7 @@ void CRenderQueueManager::Render(
 	context.m_pFog = &m_Fog;
 	context.m_pWind = &m_Wind;
 	context.m_pAmbientOcclusion = &m_AmbientOcclusion;
+	context.m_pColorAdjustments = &m_ColorAdjustments;
 	context.m_pCamera = pCamera;
 	context.m_ViewProjection = viewProjection;
 	context.m_LightSpaceMatrix = CMatrix4(1.0f);

@@ -175,11 +175,15 @@ float3 surfaceShading(
     float3 litColor = (color * light.colorIntensity.rgb) *
         (light.colorIntensity.w * light.attenuation * occlusion);
 
-    // Light transmitted through the surface, seen looking toward the light.
+    // Light transmitted through the surface, the far side glows, more so
+    // looking toward the light.
     // Added once, after the terminator multiply, scaled by the caller's
     // shadow factor in occlusion.
-    float backLight = saturate(dot(shading.view, -light.l));
-    litColor += pixel.diffuseColor * (wrap * backLight * PI) *
+    float scatter = saturate(dot(shading.view, -light.l));
+    float transmitted = 0.5 *
+        (saturate(0.3 - 0.7 * dot(shading.normal, light.l)) +
+        scatter * scatter);
+    litColor += pixel.diffuseColor * (wrap * transmitted * PI) *
         light.colorIntensity.rgb *
         (light.colorIntensity.w * light.attenuation * occlusion);
 
