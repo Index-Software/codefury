@@ -63,6 +63,14 @@ struct TerrainScatterTransform_t
 			float64(m_CosYaw) * float64(z);
 	}
 
+	void GetGridPosition(float64& outX, float64& outZ) const
+	{
+		outX = float64(m_CosYaw) * m_Origin.m_X +
+			float64(m_SinYaw) * m_Origin.m_Z;
+		outZ = float64(m_CosYaw) * m_Origin.m_Z -
+			float64(m_SinYaw) * m_Origin.m_X;
+	}
+
 	float32 ToLocalY(float64 worldHeight) const
 	{
 		return float32(worldHeight - m_Origin.m_Y);

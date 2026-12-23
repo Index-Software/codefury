@@ -7,8 +7,10 @@
 //===----------------------------------------------------------------------===//
 
 #include "ecs/components/ScatterPlacement.h"
+#include "ecs/components/Scatter.h"
 #include "mathsfury/Maths.h"
 #include "utils/Hash.h"
+#include <math.h>
 
 static uint32 ScatterCellIndex(int32 cellX, int32 cellZ)
 {
@@ -48,12 +50,22 @@ void ScatterPlacement::Generate(
 	CUtlVector<ScatterInstance_t>& outInstances)
 {
 	outInstances.RemoveAll();
+	int32 nextRow = 0;
+	GenerateRows(rules, surface, 0x7FFFFFFF, nextRow, outInstances);
+}
 
+bool ScatterPlacement::GenerateRows(
+	const ScatterPlacementRules_t& rules,
+	const IScatterSurface& surface,
+	int32 maxCells,
+	int32& nextRow,
+	CUtlVector<ScatterInstance_t>& outInstances)
+{
 	if (!(rules.m_Density > 0.0f) ||
 		!(rules.m_Size.m_X > 0.0f) ||
 		!(rules.m_Size.m_Z > 0.0f))
 	{
-		return;
+		return true;
 	}
 
 	const float32 workingDensity = rules.m_Density > 25.0f ? 25.0f : rules.m_Density;
@@ -72,8 +84,18 @@ void ScatterPlacement::Generate(
 	const float32 halfZ = rules.m_Size.m_Z * 0.5f;
 	const int32 cellCountX = int32(CMaths::Ceil(rules.m_Size.m_X / cellSize));
 	const int32 cellCountZ = int32(CMaths::Ceil(rules.m_Size.m_Z / cellSize));
+	const int32 gridCellX = int32(floor(rules.m_GridX / float64(cellSize)));
+	const int32 gridCellZ = int32(floor(rules.m_GridZ / float64(cellSize)));
+	const float32 gridOffsetX = float32(
+		rules.m_GridX - float64(gridCellX) * float64(cellSize));
+	const float32 gridOffsetZ = float32(
+		rules.m_GridZ - float64(gridCellZ) * float64(cellSize));
 	const int32 firstCellX = -(cellCountX / 2);
 	const int32 firstCellZ = -(cellCountZ / 2);
+	const int32 lastCellX =
+		firstCellX + cellCountX + (gridOffsetX > 0.0f ? 1 : 0);
+	const int32 lastCellZ =
+		firstCellZ + cellCountZ + (gridOffsetZ > 0.0f ? 1 : 0);
 
 	float32 minScale = rules.m_MinScale;
 	float32 maxScale = rules.m_MaxScale;
@@ -94,11 +116,21 @@ void ScatterPlacement::Generate(
 		maxScale = 0.0f;
 	}
 
-	for (int32 cellZ = firstCellZ; cellZ < firstCellZ + cellCountZ; cellZ++)
+	int32 cellCount = 0;
+	for (int32 cellZ = firstCellZ + nextRow; cellZ < lastCellZ; cellZ++)
 	{
-		for (int32 cellX = firstCellX; cellX < firstCellX + cellCountX; cellX++)
+		if (cellCount >= maxCells)
 		{
-			const uint32 cellIndex = ScatterCellIndex(cellX, cellZ);
+			return false;
+		}
+
+		cellCount += lastCellX - firstCellX;
+		nextRow++;
+		for (int32 cellX = firstCellX; cellX < lastCellX; cellX++)
+		{
+			const uint32 cellIndex = ScatterCellIndex(
+				gridCellX + cellX,
+				gridCellZ + cellZ);
 
 			if (useAcceptance)
 			{
@@ -110,8 +142,10 @@ void ScatterPlacement::Generate(
 				}
 			}
 
-			const float32 centerX = (float32(cellX) + 0.5f) * cellSize;
-			const float32 centerZ = (float32(cellZ) + 0.5f) * cellSize;
+			const float32 centerX =
+				(float32(cellX) + 0.5f) * cellSize - gridOffsetX;
+			const float32 centerZ =
+				(float32(cellZ) + 0.5f) * cellSize - gridOffsetZ;
 			const float32 jitterX = (CHash::ToUnitFloat(
 				CHash::Mix(rules.m_Seed, cellIndex, 0u)) - 0.5f) * cellSize;
 			const float32 jitterZ = (CHash::ToUnitFloat(
@@ -184,4 +218,6 @@ void ScatterPlacement::Generate(
 			outInstances.AddToTail(instance);
 		}
 	}
+
+	return true;
 }

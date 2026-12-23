@@ -18,8 +18,13 @@
 #include "scene/SceneComponentRegistry.h"
 #include "mathsfury/Maths.h"
 #include "mathsfury/Vector4.h"
+#include "utils/Time.h"
 #include "dbg.h"
+#include <float.h>
 #include <math.h>
+
+static const int32 s_CellsPerBatch = 32;
+static const float32 s_DefaultChunkSize = 16.0f;
 
 static CConfigVar s_rScatterMaxInstances(
 	"r_scatterMaxInstances",
@@ -73,6 +78,7 @@ CScatter::CScatter(const CScatter& other) :
 	m_hInstanceBuffer(0),
 	m_ChunkSize(other.m_ChunkSize),
 	m_DrawDistance(other.m_DrawDistance),
+	m_LodBias(other.m_LodBias),
 	m_pRenderer(CF_NULL),
 	m_CastShadows(other.m_CastShadows),
 	m_Seed(other.m_Seed),
@@ -85,7 +91,6 @@ CScatter::CScatter(const CScatter& other) :
 	m_AlignToGround(other.m_AlignToGround),
 	m_HeightOffset(other.m_HeightOffset),
 	m_Exclusions(other.m_Exclusions),
-	m_GeneratedCount(other.m_GeneratedCount),
 	m_InstanceCount(other.m_InstanceCount),
 	m_MaxInstances(other.m_MaxInstances),
 	m_IsDirty(true),
@@ -109,6 +114,7 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_hInstanceBuffer = 0;
 		m_ChunkSize = other.m_ChunkSize;
 		m_DrawDistance = other.m_DrawDistance;
+		m_LodBias = other.m_LodBias;
 		m_pRenderer = CF_NULL;
 		m_CastShadows = other.m_CastShadows;
 		m_Seed = other.m_Seed;
@@ -121,9 +127,9 @@ CScatter& CScatter::operator=(const CScatter& other)
 		m_AlignToGround = other.m_AlignToGround;
 		m_HeightOffset = other.m_HeightOffset;
 		m_Exclusions = other.m_Exclusions;
-		m_GeneratedCount = other.m_GeneratedCount;
 		m_InstanceCount = other.m_InstanceCount;
 		m_MaxInstances = other.m_MaxInstances;
+		m_Generation = ScatterGenerationState_t();
 		m_IsDirty = true;
 		m_HasBuilt = false;
 	}
@@ -157,6 +163,7 @@ void CScatter::RegisterSchema()
 		SceneComponentProperty_t("exclusions", &CScatter::m_Exclusions),
 		SceneComponentProperty_t("castShadows", &CScatter::m_CastShadows),
 		SceneComponentProperty_t("drawDistance", &CScatter::m_DrawDistance),
+		SceneComponentProperty_t("lodBias", &CScatter::m_LodBias),
 	};
 	CSceneComponentRegistry::Register<CScatter>("Scatter", properties);
 }
@@ -291,7 +298,10 @@ const CVertexLayout& CScatter::GetInstanceLayout()
 	return s_InstanceLayout;
 }
 
-void CScatter::Update(IRenderer& renderer, const CTransform* pTransform)
+void CScatter::Update(
+	IRenderer& renderer,
+	const CTransform* pTransform,
+	float64 deadline)
 {
 	CMatrix4 worldBasis(1.0f);
 	CVector3d worldPosition(0.0, 0.0, 0.0);
@@ -301,18 +311,85 @@ void CScatter::Update(IRenderer& renderer, const CTransform* pTransform)
 		worldPosition = pTransform->GetWorldPosition();
 	}
 
-	if (m_HasBuilt && !m_IsDirty &&
-		worldBasis == m_CachedWorldBasis &&
-		worldPosition == m_CachedWorldPosition)
+	if (m_IsDirty && m_Generation.m_IsActive)
+	{
+		m_Generation = ScatterGenerationState_t();
+	}
+
+	if (!m_Generation.m_IsActive)
+	{
+		if (m_HasBuilt && !m_IsDirty &&
+			worldBasis == m_CachedWorldBasis &&
+			worldPosition == m_CachedWorldPosition)
+		{
+			return;
+		}
+
+		if (m_Exclusions.Count() % 3 != 0)
+		{
+			WarningOnce(
+				"[CScatter] Exclusions count is not a multiple of 3, "
+				"ignoring trailing values\n");
+		}
+
+		m_Generation.m_Rules.m_Seed = uint32(m_Seed);
+		m_Generation.m_Rules.m_Size = m_Size;
+		m_Generation.m_Rules.m_Density = m_Density * g_ScatterDensity.GetFloat();
+		m_Generation.m_Rules.m_MinScale = m_MinScale;
+		m_Generation.m_Rules.m_MaxScale = m_MaxScale;
+		m_Generation.m_Rules.m_RandomYaw = m_RandomYaw;
+		m_Generation.m_Rules.m_MaxSlopeDegrees = m_MaxSlopeDegrees;
+		m_Generation.m_Rules.m_AlignToGround = m_AlignToGround;
+		m_Generation.m_Rules.m_HeightOffset = m_HeightOffset;
+		m_Generation.m_Rules.m_Exclusions = m_Exclusions;
+		TerrainScatterTransform_t(worldBasis, worldPosition).GetGridPosition(
+			m_Generation.m_Rules.m_GridX,
+			m_Generation.m_Rules.m_GridZ);
+		m_Generation.m_WorldBasis = worldBasis;
+		m_Generation.m_WorldPosition = worldPosition;
+		m_Generation.m_IsActive = true;
+		m_IsDirty = false;
+	}
+
+	const float64 buildDeadline = m_HasBuilt ? deadline : DBL_MAX;
+	CMesh* pMesh = m_pMesh.Get();
+	const bool hasMeshData =
+		pMesh && pMesh->HasSubMeshes() && pMesh->GetData();
+	if (!m_Generation.m_IsPlaced)
+	{
+		if (!PlaceInstances(pMesh, buildDeadline))
+		{
+			return;
+		}
+
+		m_Generation.m_IsPlaced = true;
+	}
+
+	if (hasMeshData && !BuildChunks(pMesh, buildDeadline))
 	{
 		return;
 	}
 
-	BuildInstances(renderer, worldBasis, worldPosition);
-	m_CachedWorldBasis = worldBasis;
-	m_CachedWorldPosition = worldPosition;
+	ReleaseInstanceBuffer();
+	m_pRenderer = &renderer;
+	m_Chunks = m_Generation.m_Chunks;
+	m_InstanceCount = m_Generation.m_PlacedInstances.Count();
+	m_CachedWorldBasis = m_Generation.m_WorldBasis;
+	m_CachedWorldPosition = m_Generation.m_WorldPosition;
 	m_HasBuilt = true;
-	m_IsDirty = false;
+	if (m_Generation.m_InstanceRows.Count() > 0)
+	{
+		m_hInstanceBuffer = renderer.CreateVertexBuffer(
+			m_Generation.m_InstanceRows.Base(),
+			uint64(m_Generation.m_InstanceRows.Count()) * uint64(sizeof(float32)),
+			BufferUsage_t::Static);
+		if (!m_hInstanceBuffer)
+		{
+			Warning("[CScatter] Failed to create instance buffer\n");
+		}
+	}
+
+	m_Generation = ScatterGenerationState_t();
 }
 
 int32 CScatter::GetChunkLod(int32 chunkIndex) const
@@ -369,62 +446,47 @@ void CScatter::ReleaseInstanceBuffer()
 	m_hInstanceBuffer = 0;
 }
 
-void CScatter::BuildInstances(
-	IRenderer& renderer,
-	const CMatrix4& worldBasis,
-	const CVector3d& worldPosition)
+bool CScatter::PlaceInstances(const CMesh* pMesh, float64 deadline)
 {
-	ReleaseInstanceBuffer();
-	m_pRenderer = &renderer;
-	m_Chunks.RemoveAll();
-
-	if (m_Exclusions.Count() % 3 != 0)
-		WarningOnce(
-			"[CScatter] Exclusions count is not a multiple of 3, ignoring trailing values\n");
-
-	ScatterPlacementRules_t rules;
-	rules.m_Seed = uint32(m_Seed);
-	rules.m_Size = m_Size;
-	rules.m_Density = m_Density * g_ScatterDensity.GetFloat();
-	rules.m_MinScale = m_MinScale;
-	rules.m_MaxScale = m_MaxScale;
-	rules.m_RandomYaw = m_RandomYaw;
-	rules.m_MaxSlopeDegrees = m_MaxSlopeDegrees;
-	rules.m_AlignToGround = m_AlignToGround;
-	rules.m_HeightOffset = m_HeightOffset;
-	rules.m_Exclusions = m_Exclusions;
-
 	CTerrain* pTerrain = CTerrain::Find();
-	CTerrainScatterSurface terrainSurface(pTerrain, worldBasis, worldPosition);
+	CTerrainScatterSurface terrainSurface(
+		pTerrain,
+		m_Generation.m_WorldBasis,
+		m_Generation.m_WorldPosition);
 	CFlatScatterSurface flatSurface;
 	const IScatterSurface* pSurface = &flatSurface;
-	if (pTerrain != CF_NULL)
+	if (pTerrain != nullptr)
 	{
 		pSurface = &terrainSurface;
 	}
 
-	CUtlVector<ScatterInstance_t> generated;
-	ScatterPlacement::Generate(rules, *pSurface, generated);
-
-	CUtlVector<ScatterInstance_t> placed;
-	int32 placedGenerated = 0;
-	bool isTruncated = false;
-	for (int32 i = 0; i < generated.Count(); i++)
+	bool isComplete = false;
+	do
 	{
-		if (placed.Count() >= GetEffectiveMaxInstances())
-		{
-			isTruncated = true;
+		isComplete = ScatterPlacement::GenerateRows(
+			m_Generation.m_Rules,
+			*pSurface,
+			s_CellsPerBatch,
+			m_Generation.m_NextCellRow,
+			m_Generation.m_PlacedInstances);
+	} while (!isComplete && CTime::GetTimeSinceStartup() < deadline);
 
-			break;
-		}
+	if (!isComplete)
+	{
+		return false;
+	}
 
-		placed.AddToTail(generated[i]);
-		placedGenerated++;
+	const int32 maxInstances = GetEffectiveMaxInstances();
+	bool isTruncated = false;
+	if (m_Generation.m_PlacedInstances.Count() > maxInstances)
+	{
+		m_Generation.m_PlacedInstances.SetCount(maxInstances);
+		isTruncated = true;
 	}
 
 	for (int32 i = 0; i < m_Instances.Count(); i++)
 	{
-		if (placed.Count() >= GetEffectiveMaxInstances())
+		if (m_Generation.m_PlacedInstances.Count() >= maxInstances)
 		{
 			isTruncated = true;
 
@@ -432,7 +494,7 @@ void CScatter::BuildInstances(
 		}
 
 		ScatterInstance_t instance = m_Instances[i];
-		if (m_AlignToGround > 0.0f && pTerrain)
+		if (m_Generation.m_Rules.m_AlignToGround > 0.0f && pTerrain)
 		{
 			CVector3 normal;
 			if (terrainSurface.SampleNormalExact(
@@ -442,71 +504,77 @@ void CScatter::BuildInstances(
 			{
 				instance.m_Up = ScatterPlacement::ComputeUp(
 					normal,
-					m_AlignToGround);
+					m_Generation.m_Rules.m_AlignToGround);
 			}
 		}
 
-		placed.AddToTail(instance);
+		m_Generation.m_PlacedInstances.AddToTail(instance);
 	}
 
 	if (isTruncated)
+	{
 		WarningOnce("[CScatter] Instance cap reached, truncating instances\n");
-
-	m_GeneratedCount = placedGenerated;
-	m_InstanceCount = placed.Count();
-
-	CMesh* pMesh = m_pMesh.Get();
-	if (!pMesh || !pMesh->HasSubMeshes() || placed.Count() == 0)
-	{
-		return;
 	}
 
-	if (!pMesh->GetData())
+	if (pMesh && pMesh->HasSubMeshes() && pMesh->GetData())
 	{
-		return;
-	}
-
-	const float32 chunkSize = m_ChunkSize > 0.0f ? m_ChunkSize : 16.0f;
-	const float64 chunkSizeValue = float64(chunkSize);
-
-	CUtlVector<int32> chunkCellXs;
-	CUtlVector<int32> chunkCellZs;
-	CUtlVector<CUtlVector<int32> > chunkInstanceIndices;
-	ScatterCellMap_t cellMap;
-	cellMap.Init(1024);
-	for (int32 i = 0; i < placed.Count(); i++)
-	{
-		const ScatterInstance_t& instance = placed[i];
-		const int32 cellX = int32(floor(
-			float64(instance.m_Position.m_X) / chunkSizeValue));
-		const int32 cellZ = int32(floor(
-			float64(instance.m_Position.m_Z) / chunkSizeValue));
-		const uint64 cellKey = ScatterPackCellKey(cellX, cellZ);
-		int32 chunkIndex = cellMap.Find(cellKey);
-		if (chunkIndex < 0)
+		const float32 chunkSize = m_ChunkSize > 0.0f
+			? m_ChunkSize
+			: s_DefaultChunkSize;
+		const float64 chunkSizeValue = float64(chunkSize);
+		ScatterCellMap_t cellMap;
+		cellMap.Init(1024);
+		for (int32 i = 0; i < m_Generation.m_PlacedInstances.Count(); i++)
 		{
-			chunkIndex = chunkCellXs.Count();
-			chunkCellXs.AddToTail(cellX);
-			chunkCellZs.AddToTail(cellZ);
-			chunkInstanceIndices.AddToTail(CUtlVector<int32>());
-			cellMap.Insert(cellKey, chunkIndex);
+			const ScatterInstance_t& instance = m_Generation.m_PlacedInstances[i];
+			const int32 cellX = int32(floor(
+				float64(instance.m_Position.m_X) / chunkSizeValue));
+			const int32 cellZ = int32(floor(
+				float64(instance.m_Position.m_Z) / chunkSizeValue));
+			const uint64 cellKey = ScatterPackCellKey(cellX, cellZ);
+			int32 chunkIndex = cellMap.Find(cellKey);
+			if (chunkIndex < 0)
+			{
+				chunkIndex = m_Generation.m_ChunkCellXs.Count();
+				m_Generation.m_ChunkCellXs.AddToTail(cellX);
+				m_Generation.m_ChunkCellZs.AddToTail(cellZ);
+				m_Generation.m_ChunkInstanceIndices.AddToTail(CUtlVector<int32>());
+				cellMap.Insert(cellKey, chunkIndex);
+			}
+
+			m_Generation.m_ChunkInstanceIndices[chunkIndex].AddToTail(i);
 		}
 
-		chunkInstanceIndices[chunkIndex].AddToTail(i);
+		m_Generation.m_InstanceRows.EnsureCapacity(m_Generation.m_PlacedInstances.Count() * 12);
 	}
 
+	return true;
+}
+
+bool CScatter::BuildChunks(const CMesh* pMesh, float64 deadline)
+{
+	if (!pMesh)
+	{
+		return true;
+	}
+
+	const CMatrix4& worldBasis = m_Generation.m_WorldBasis;
+	const CVector3d& worldPosition = m_Generation.m_WorldPosition;
+	const float32 chunkSize = m_ChunkSize > 0.0f
+		? m_ChunkSize
+		: s_DefaultChunkSize;
+	const float64 chunkSizeValue = float64(chunkSize);
 	const CVector3 modelCenter = pMesh->GetAABBCenter();
 	const CVector3 modelExtent = pMesh->GetAABBExtent();
-	CUtlVector<float32> instanceRows;
-	uint32 firstInstance = 0;
-	for (int32 chunkIndex = 0;
-		chunkIndex < chunkCellXs.Count();
-		chunkIndex++)
+	CUtlVector<float32>& instanceRows = m_Generation.m_InstanceRows;
+	uint32 firstInstance = uint32(instanceRows.Count() / 12);
+	while (m_Generation.m_NextChunk < m_Generation.m_ChunkCellXs.Count())
 	{
+		const int32 chunkIndex = m_Generation.m_NextChunk++;
 		const float64 localCenterX =
-			(float64(chunkCellXs[chunkIndex]) + 0.5) * chunkSizeValue;
+			(float64(m_Generation.m_ChunkCellXs[chunkIndex]) + 0.5) * chunkSizeValue;
 		const float64 localCenterZ =
-			(float64(chunkCellZs[chunkIndex]) + 0.5) * chunkSizeValue;
+			(float64(m_Generation.m_ChunkCellZs[chunkIndex]) + 0.5) * chunkSizeValue;
 		const float64 anchorX = worldPosition.m_X +
 			float64(worldBasis.m_Data[0]) * localCenterX +
 			float64(worldBasis.m_Data[8]) * localCenterZ;
@@ -522,10 +590,11 @@ void CScatter::BuildInstances(
 		bool hasMaxScale = false;
 		CVector3 boundsMin(0.0f, 0.0f, 0.0f);
 		CVector3 boundsMax(0.0f, 0.0f, 0.0f);
-		const CUtlVector<int32>& indices = chunkInstanceIndices[chunkIndex];
+		const CUtlVector<int32>& indices =
+			m_Generation.m_ChunkInstanceIndices[chunkIndex];
 		for (int32 k = 0; k < indices.Count(); k++)
 		{
-			const ScatterInstance_t& instance = placed[indices[k]];
+			const ScatterInstance_t& instance = m_Generation.m_PlacedInstances[indices[k]];
 			if (!hasMaxScale || instance.m_Scale > chunkMaxScale)
 			{
 				chunkMaxScale = instance.m_Scale;
@@ -551,11 +620,16 @@ void CScatter::BuildInstances(
 				CVector3(0.0f, 1.0f, 0.0f));
 			if (instance.m_Up != CVector3(0.0f, 1.0f, 0.0f))
 			{
-				instanceRotation = ScatterTiltMatrix(instance.m_Up) * instanceRotation;
+				instanceRotation =
+					ScatterTiltMatrix(instance.m_Up) * instanceRotation;
 			}
-			CMatrix4 instanceMatrix = worldBasis * instanceRotation.ToTransformMatrix(
-				CVector3(0.0f, 0.0f, 0.0f),
-				CVector3(instance.m_Scale, instance.m_Scale, instance.m_Scale));
+			CMatrix4 instanceMatrix = worldBasis *
+				instanceRotation.ToTransformMatrix(
+					CVector3(0.0f, 0.0f, 0.0f),
+					CVector3(
+						instance.m_Scale,
+						instance.m_Scale,
+						instance.m_Scale));
 			instanceMatrix.m_Data[12] = float32(instanceWorldX - anchorX);
 			instanceMatrix.m_Data[13] = float32(instanceWorldY - anchorY);
 			instanceMatrix.m_Data[14] = float32(instanceWorldZ - anchorZ);
@@ -579,7 +653,10 @@ void CScatter::BuildInstances(
 					1.0f);
 				if (!hasBounds)
 				{
-					boundsMin = CVector3(transformed.m_X, transformed.m_Y, transformed.m_Z);
+					boundsMin = CVector3(
+						transformed.m_X,
+						transformed.m_Y,
+						transformed.m_Z);
 					boundsMax = boundsMin;
 					hasBounds = true;
 				}
@@ -641,18 +718,13 @@ void CScatter::BuildInstances(
 		chunk.m_Count = uint32(indices.Count());
 		chunk.m_MaxScale = hasMaxScale ? chunkMaxScale : 1.0f;
 		firstInstance += chunk.m_Count;
-		m_Chunks.AddToTail(chunk);
-	}
+		m_Generation.m_Chunks.AddToTail(chunk);
 
-	if (instanceRows.Count() > 0)
-	{
-		m_hInstanceBuffer = renderer.CreateVertexBuffer(
-			instanceRows.Base(),
-			uint64(instanceRows.Count()) * uint64(sizeof(float32)),
-			BufferUsage_t::Static);
-		if (!m_hInstanceBuffer)
+		if (CTime::GetTimeSinceStartup() >= deadline)
 		{
-			Warning("[CScatter] Failed to create instance buffer\n");
+			return false;
 		}
 	}
+
+	return true;
 }

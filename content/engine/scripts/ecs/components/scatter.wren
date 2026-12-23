@@ -67,6 +67,10 @@ foreign class CScatter {
 
   foreign getDrawDistance
 
+  foreign setLodBias(lodBias)
+
+  foreign getLodBias
+
   foreign setCastShadows(castShadows)
 
   foreign getCastShadows

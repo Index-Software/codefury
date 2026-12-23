@@ -11,9 +11,10 @@
 
 #pragma once
 
-#include "ecs/components/Scatter.h"
 #include "mathsfury/Vector3.h"
 #include "utils/UtlVector.h"
+
+struct ScatterInstance_t;
 
 struct ScatterSurfaceSample_t
 {
@@ -57,6 +58,8 @@ struct ScatterPlacementRules_t
 {
 	uint32 m_Seed;
 	CVector3 m_Size;
+	float64 m_GridX;
+	float64 m_GridZ;
 	float32 m_Density;
 	float32 m_MinScale;
 	float32 m_MaxScale;
@@ -69,6 +72,8 @@ struct ScatterPlacementRules_t
 	ScatterPlacementRules_t() :
 		m_Seed(0),
 		m_Size(0.0f, 0.0f, 0.0f),
+		m_GridX(0.0),
+		m_GridZ(0.0),
 		m_Density(0.0f),
 		m_MinScale(1.0f),
 		m_MaxScale(1.0f),
@@ -87,6 +92,12 @@ public:
 	static void Generate(
 		const ScatterPlacementRules_t& rules,
 		const IScatterSurface& surface,
+		CUtlVector<ScatterInstance_t>& outInstances);
+	static bool GenerateRows(
+		const ScatterPlacementRules_t& rules,
+		const IScatterSurface& surface,
+		int32 maxCells,
+		int32& nextRow,
 		CUtlVector<ScatterInstance_t>& outInstances);
 };
 

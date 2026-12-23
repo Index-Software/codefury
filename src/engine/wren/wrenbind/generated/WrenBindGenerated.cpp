@@ -3891,6 +3891,17 @@ static void WrenBindForward_CScatter_getDrawDistance_0param(WrenVM* pVM)
 	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetDrawDistance()));
 }
 
+static void WrenBindForward_CScatter_setLodBias_1param(WrenVM* pVM)
+{
+	(void)pVM;
+	static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->SetLodBias(static_cast<float32>(wrenGetSlotDouble(pVM, 1)));
+}
+
+static void WrenBindForward_CScatter_getLodBias_0param(WrenVM* pVM)
+{
+	wrenSetSlotDouble(pVM, 0, static_cast<float64>(static_cast<CScatter*>(HandleToPtr(GetForeign(pVM, 0)))->GetLodBias()));
+}
+
 static void WrenBindForward_CScatter_setCastShadows_1param(WrenVM* pVM)
 {
 	(void)pVM;
@@ -5534,6 +5545,8 @@ BindingEntry_t s_GeneratedBindings[] =
 	BIND("CScatter", "getMaxInstances", WrenBindForward_CScatter_getMaxInstances_0param, false),
 	BIND("CScatter", "setDrawDistance(_)", WrenBindForward_CScatter_setDrawDistance_1param, false),
 	BIND("CScatter", "getDrawDistance", WrenBindForward_CScatter_getDrawDistance_0param, false),
+	BIND("CScatter", "setLodBias(_)", WrenBindForward_CScatter_setLodBias_1param, false),
+	BIND("CScatter", "getLodBias", WrenBindForward_CScatter_getLodBias_0param, false),
 	BIND("CScatter", "setCastShadows(_)", WrenBindForward_CScatter_setCastShadows_1param, false),
 	BIND("CScatter", "getCastShadows", WrenBindForward_CScatter_getCastShadows_0param, false),
 	BIND("CVolume", "init new()", WrenBindForward_CVolume_init_new_0param, false),

@@ -14,9 +14,9 @@
 #include "../EntityComponent.h"
 #include "WrenBind.h"
 #include "ecs/components/Mesh.h"
+#include "ecs/components/ScatterPlacement.h"
 #include "renderer/model/Model.h"
 #include "mathsfury/Matrix4.h"
-#include "mathsfury/Maths.h"
 #include "mathsfury/Vector3.h"
 #include "mathsfury/Vector3d.h"
 #include "utils/AssetDatabase.h"
@@ -155,21 +155,32 @@ struct ScatterCellMap_t
 	}
 };
 
-inline float32 ScatterComputeScreenSize(
-	float32 boundingRadius,
-	float32 distance,
-	float32 tanHalfFOV,
-	float32 lodBias)
+struct ScatterGenerationState_t
 {
-	if (tanHalfFOV <= 0.0f)
+	ScatterPlacementRules_t m_Rules;
+	CMatrix4 m_WorldBasis;
+	CVector3d m_WorldPosition;
+	CUtlVector<ScatterInstance_t> m_PlacedInstances;
+	CUtlVector<int32> m_ChunkCellXs;
+	CUtlVector<int32> m_ChunkCellZs;
+	CUtlVector<CUtlVector<int32> > m_ChunkInstanceIndices;
+	CUtlVector<ScatterChunk_t> m_Chunks;
+	CUtlVector<float32> m_InstanceRows;
+	int32 m_NextCellRow;
+	int32 m_NextChunk;
+	bool m_IsActive;
+	bool m_IsPlaced;
+
+	ScatterGenerationState_t() :
+		m_WorldBasis(1.0f),
+		m_WorldPosition(0.0, 0.0, 0.0),
+		m_NextCellRow(0),
+		m_NextChunk(0),
+		m_IsActive(false),
+		m_IsPlaced(false)
 	{
-		return 0.0f;
 	}
-
-	const float32 clampedDistance = distance > 0.001f ? distance : 0.001f;
-
-	return boundingRadius / (clampedDistance * tanHalfFOV) * lodBias;
-}
+};
 
 class CScatter : public CEntityComponent
 {
@@ -180,6 +191,7 @@ public:
 		m_hInstanceBuffer(0),
 		m_ChunkSize(16.0f),
 		m_DrawDistance(0.0f),
+		m_LodBias(1.0f),
 		m_pRenderer(CF_NULL),
 		m_CastShadows(true),
 		m_Seed(0),
@@ -191,7 +203,6 @@ public:
 		m_MaxSlopeDegrees(90.0f),
 		m_AlignToGround(0.0f),
 		m_HeightOffset(0.0f),
-		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_MaxInstances(0),
 		m_IsDirty(true),
@@ -206,6 +217,7 @@ public:
 		m_hInstanceBuffer(0),
 		m_ChunkSize(16.0f),
 		m_DrawDistance(0.0f),
+		m_LodBias(1.0f),
 		m_pRenderer(CF_NULL),
 		m_CastShadows(true),
 		m_Seed(0),
@@ -217,7 +229,6 @@ public:
 		m_MaxSlopeDegrees(90.0f),
 		m_AlignToGround(0.0f),
 		m_HeightOffset(0.0f),
-		m_GeneratedCount(0),
 		m_InstanceCount(0),
 		m_MaxInstances(0),
 		m_IsDirty(true),
@@ -441,6 +452,21 @@ public:
 		return m_DrawDistance;
 	}
 
+	void SetLodBias(float32 lodBias) WREN_BIND("setLodBias(_)")
+	{
+		if (lodBias <= 0.0f)
+		{
+			return;
+		}
+
+		m_LodBias = lodBias;
+	}
+
+	float32 GetLodBias() const WREN_BIND("getLodBias")
+	{
+		return m_LodBias;
+	}
+
 	void SetCastShadows(bool castShadows) WREN_BIND("setCastShadows(_)")
 	{
 		m_CastShadows = castShadows;
@@ -483,14 +509,15 @@ public:
 
 	static const CVertexLayout& GetInstanceLayout();
 
-	void Update(IRenderer& renderer, const CTransform* pTransform);
+	void Update(
+		IRenderer& renderer,
+		const CTransform* pTransform,
+		float64 deadline);
 private:
 	int32 GetEffectiveMaxInstances() const;
 	void ReleaseInstanceBuffer();
-	void BuildInstances(
-		IRenderer& renderer,
-		const CMatrix4& worldBasis,
-		const CVector3d& worldPosition);
+	bool PlaceInstances(const CMesh* pMesh, float64 deadline);
+	bool BuildChunks(const CMesh* pMesh, float64 deadline);
 
 	CMatrix4 m_CachedWorldBasis;
 	CVector3d m_CachedWorldPosition;
@@ -503,6 +530,7 @@ private:
 	BufferHandle m_hInstanceBuffer;
 	float32 m_ChunkSize;
 	float32 m_DrawDistance;
+	float32 m_LodBias;
 	IRenderer* m_pRenderer;
 	bool m_CastShadows;
 	int32 m_Seed;
@@ -515,9 +543,9 @@ private:
 	float32 m_AlignToGround;
 	float32 m_HeightOffset;
 	CUtlVector<float32> m_Exclusions;
-	int32 m_GeneratedCount;
 	int32 m_InstanceCount;
 	int32 m_MaxInstances;
+	ScatterGenerationState_t m_Generation;
 	bool m_IsDirty;
 	bool m_HasBuilt;
 };

@@ -16,9 +16,62 @@
 #include "renderer/DrawCommand.h"
 #include "renderer/RenderQueue.h"
 #include "debug/Profiler.h"
+#include "mathsfury/Maths.h"
+#include "utils/Time.h"
+
+static const float64 s_ScatterBuildSeconds = 0.001;
+
+static float32 ScatterComputeScreenSize(
+	float32 boundingRadius,
+	float32 distance,
+	float32 tanHalfFOV,
+	float32 lodBias)
+{
+	if (tanHalfFOV <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	const float32 clampedDistance = distance > 0.001f ? distance : 0.001f;
+
+	return boundingRadius / (clampedDistance * tanHalfFOV) * lodBias;
+}
+
+static float32 ScatterGetNearestDistance(
+	const ScatterChunk_t& chunk,
+	const CVector3d& offset,
+	const CVector3& meshExtent)
+{
+	const float32 meshWidth =
+		CMaths::Max(meshExtent.m_X, meshExtent.m_Z) * chunk.m_MaxScale;
+	const float32 meshHeight = meshExtent.m_Y * chunk.m_MaxScale;
+	const float32 offsets[3] =
+	{
+		float32(offset.m_X), float32(offset.m_Y), float32(offset.m_Z)
+	};
+	const float32 areas[3] =
+	{
+		chunk.m_Extent.m_X - meshWidth,
+		chunk.m_Extent.m_Y - meshHeight,
+		chunk.m_Extent.m_Z - meshWidth
+	};
+	float32 lengthSq = 0.0f;
+	for (int32 i = 0; i < 3; i++)
+	{
+		const float32 distance = CMaths::Abs(offsets[i]);
+		const float32 gap = CMaths::Max(
+			distance - CMaths::Max(areas[i], 0.0f),
+			0.0f);
+		lengthSq += gap * gap;
+	}
+
+	return CMaths::Sqrt(lengthSq);
+}
 
 void CScatterCollection::Collect(SceneCollectionContext_t& context)
 {
+	const float64 deadline =
+		CTime::GetTimeSinceStartup() + s_ScatterBuildSeconds;
 	{
 		PROFILE_SCOPE("Scatter Items");
 		for (int32 entityIndex = 0; entityIndex < context.m_Entities.Count(); entityIndex++)
@@ -34,7 +87,7 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 
 			CTransform* pTransform =
 				context.m_pRegistry->GetComponent<CTransform>(hID);
-			pScatter->Update(context.m_Renderer, pTransform);
+			pScatter->Update(context.m_Renderer, pTransform, deadline);
 			CMesh* pMesh = pScatter->GetMesh();
 			if (!pMesh || !pMesh->HasSubMeshes())
 			{
@@ -74,9 +127,12 @@ void CScatterCollection::Collect(SceneCollectionContext_t& context)
 					pMesh->GetAABBExtent().Length() * pChunk->m_MaxScale;
 				const float32 screenSize = ScatterComputeScreenSize(
 					boundingRadius,
-					chunkDistance,
+					ScatterGetNearestDistance(
+						*pChunk,
+						chunkOffset,
+						pMesh->GetAABBExtent()),
 					context.m_TanHalfFOV,
-					context.m_LodBias);
+					context.m_LodBias * pScatter->GetLodBias());
 				const int32 lodIndex =
 					pScatter->SelectChunkLod(chunkIndex, screenSize);
 				const ModelLod_t lod = pModel->GetLod(lodIndex);
