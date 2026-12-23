@@ -16,6 +16,21 @@
 
 static CConfigVar s_clShowFPS("cl_showfps", true, ConfigVarArchive);
 
+static CColor GetFPSColor(float32 fps)
+{
+	if (fps >= 50.0f)
+	{
+		return CColor::Green;
+	}
+
+	if (fps >= 25.0f)
+	{
+		return CColor(1.0f, 1.0f, 0.0f);
+	}
+
+	return CColor::Red;
+}
+
 CDebug::CDebug(CUIRenderer* pRenderer, CUIManager* pManager) :
 	m_pRenderer(pRenderer),
 	m_pUIManager(pManager),
@@ -105,22 +120,25 @@ void CDebug::Render()
 
 	m_pUIManager->BeginUIFrame(*m_pRenderer);
 
-	const float32 scale = m_pUIManager->GetScale();
-	const float32 invScale = scale > 0.0f ? 1.0f / scale : 1.0f;
+	const CColor drawColor = m_pRenderer->GetDrawColor();
 	const float32 fontSize = m_pRenderer->GetFontSize();
-	m_pRenderer->SetFontSize(16.0f * invScale);
-	m_pRenderer->SetDrawColor(CColor::White);
+	const CFontHandle hFont = m_pRenderer->GetCurrentFont();
+	m_pRenderer->SetFontByName("mono");
+	m_pRenderer->SetFontSize(16.0f);
+	m_pRenderer->SetDrawColor(GetFPSColor(m_FPSAverage));
 	const float32 ascent = m_pRenderer->GetTextAscent();
 	const WidgetRect_t expandedRect = m_pUIManager->GetExpandedRect();
 	m_pRenderer->DrawTextOutline(
 		buf,
-		expandedRect.m_X + 12.0f * invScale,
-		expandedRect.m_Y + expandedRect.m_Height - 12.0f * invScale - ascent,
+		expandedRect.m_X + 12.0f,
+		expandedRect.m_Y + expandedRect.m_Height - 12.0f - ascent,
 		CColor::Black,
 		1.0f / 16.0f);
 	m_pRenderer->SetFontSize(fontSize);
 
 	m_pUIManager->EndUIFrame(*m_pRenderer);
+	m_pRenderer->SetFont(hFont);
+	m_pRenderer->SetDrawColor(drawColor);
 }
 
 void CDebug::SetEnabled(bool enabled)

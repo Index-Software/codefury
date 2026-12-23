@@ -233,6 +233,17 @@ bool CEngine::Init()
 
 	m_pUIRenderer->SetDefaultFont(hDefaultFont);
 
+	CFontHandle hMonoFont = m_pUIRenderer->LoadFont(
+		"mono",
+		"assets/fonts/font_atlas_mono.png",
+		"assets/fonts/font_atlas_mono.metrics");
+	if (hMonoFont == s_InvalidFontHandle)
+	{
+		Error("[CEngine] Failed to load mono font\n");
+
+		return false;
+	}
+
 	if (!m_pUIManager.Create())
 	{
 		Error("[CEngine] Failed to create the UI manager\n");

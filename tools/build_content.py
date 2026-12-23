@@ -259,9 +259,15 @@ class BuildContent:
 
         tools_dir = self._project_root / "tools"
         fonts_dir = self._project_root / "content" / "engine" / "assets" / "fonts"
-        outputs = [fonts_dir / "font_atlas.png", fonts_dir / "font_atlas.metrics"]
+        outputs = [
+            fonts_dir / "font_atlas.png",
+            fonts_dir / "font_atlas.metrics",
+            fonts_dir / "font_atlas_mono.png",
+            fonts_dir / "font_atlas_mono.metrics",
+        ]
         inputs = [
             fonts_dir / "Roboto-Regular.ttf",
+            fonts_dir / "LiberationMono-Regular.ttf",
             tools_dir / "generate_font_atlas.py",
             tools_dir / "convert_font_atlas.py",
         ]

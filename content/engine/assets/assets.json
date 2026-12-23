@@ -6,6 +6,13 @@
             "mips": 1,
             "maxLod": 0,
             "wrap": "clamp"
+        },
+        "fonts/font_atlas_mono.png": {
+            "format": "argb8",
+            "srgb": false,
+            "mips": 1,
+            "maxLod": 0,
+            "wrap": "clamp"
         }
     }
 }

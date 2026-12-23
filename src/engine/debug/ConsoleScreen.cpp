@@ -38,16 +38,17 @@ static const int32 s_KeyGraveAccent = 96;
 
 static const int32 s_OverlayRows = 12;
 static const int32 s_ScrollRows = 4;
-static const float32 s_FontSize = 14.0f;
-static const float32 s_RowHeight = 18.0f;
+static const float32 s_FontSize = 16.0f;
+static const float32 s_RowHeight = 20.0f;
 static const float32 s_Margin = 12.0f;
 static const float32 s_ShadowOffset = 1.0f;
 static const float32 s_OverlayTop = 44.0f;
 
+static const CColor s_TextColor(0.867f, 0.867f, 0.867f);
 static const CColor s_WarningColor(1.0f, 0.85f, 0.3f);
 static const CColor s_ErrorColor(1.0f, 0.4f, 0.4f);
 static const CColor s_MatchColor(0.6f, 0.8f, 1.0f);
-static const CColor s_PanelColor(0.05f, 0.05f, 0.06f);
+static const CColor s_PanelColor(0.0f, 0.0f, 0.0f);
 
 static CConfigVar s_conEnable(
 	"con_enable",
@@ -184,11 +185,13 @@ void CConsoleScreen::Render(CUIRenderer& ui, CUIManager& manager)
 	}
 
 	const CColor drawColor = ui.GetDrawColor();
+	const CFontHandle hFont = ui.GetCurrentFont();
 	const float32 letterSpacing = ui.GetLetterSpacing();
 	const float32 fontSize = ui.GetFontSize();
 	ui.SetFontSize(s_FontSize);
 	ui.SetLetterSpacing(0.0f);
 	manager.BeginUIFrame(ui);
+	ui.SetFontByName("mono");
 
 	if (m_IsOpen)
 	{
@@ -200,6 +203,7 @@ void CConsoleScreen::Render(CUIRenderer& ui, CUIManager& manager)
 	}
 
 	manager.EndUIFrame(ui);
+	ui.SetFont(hFont);
 	ui.SetLetterSpacing(letterSpacing);
 	ui.SetFontSize(fontSize);
 	ui.SetDrawColor(drawColor);
@@ -439,7 +443,7 @@ void CConsoleScreen::DrawLine(
 		left + s_Margin + s_ShadowOffset,
 		top - (y + s_ShadowOffset) - ascent);
 
-	ui.SetDrawColor(CColor::White);
+	ui.SetDrawColor(s_TextColor);
 	if (line.m_Level == ConsoleLevel_t::Warning)
 	{
 		ui.SetDrawColor(s_WarningColor);

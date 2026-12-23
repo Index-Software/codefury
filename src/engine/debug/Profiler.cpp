@@ -25,6 +25,7 @@ static CConfigVar s_profileEnable(
 	"Enable profiler scope timing and overlay");
 
 static const uint64 s_WindowLengthUs = 1000000;
+static const CColor s_TextColor(0.867f, 0.867f, 0.867f);
 
 static uint64 GetTimeMicroseconds()
 {
@@ -254,6 +255,14 @@ void CProfiler::Render(CUIRenderer& renderer, CUIManager& manager)
 		return;
 	}
 
+	const CColor drawColor = renderer.GetDrawColor();
+	const CFontHandle hFont = renderer.GetCurrentFont();
+	const float32 fontSize = renderer.GetFontSize();
+
+	manager.BeginUIFrame(renderer);
+	renderer.SetFontByName("mono");
+	renderer.SetFontSize(16.0f);
+
 	float32 lineHeight = renderer.GetFontSize() * 1.25f;
 	if (lineHeight <= 0.0f)
 	{
@@ -262,8 +271,6 @@ void CProfiler::Render(CUIRenderer& renderer, CUIManager& manager)
 
 	float32 y = 12.0f + lineHeight * 2.0f;
 
-	manager.BeginUIFrame(renderer);
-	renderer.SetDrawColor(CColor::White);
 	const float32 ascent = renderer.GetTextAscent();
 	const WidgetRect_t expandedRect = manager.GetExpandedRect();
 	const float32 left = expandedRect.m_X;
@@ -274,16 +281,20 @@ void CProfiler::Render(CUIRenderer& renderer, CUIManager& manager)
 		FormatLine(lineIndex, buf, uint32(sizeof(buf)));
 		lineIndex++)
 	{
+		renderer.SetDrawColor(s_TextColor);
 		renderer.DrawTextOutline(
 			buf,
 			left + 12.0f,
 			top - y - ascent,
 			CColor::Black,
-			0.03f);
+			1.0f / 16.0f);
 		y += lineHeight;
 	}
 
 	manager.EndUIFrame(renderer);
+	renderer.SetFontSize(fontSize);
+	renderer.SetFont(hFont);
+	renderer.SetDrawColor(drawColor);
 }
 
 void CProfiler::Dump()
