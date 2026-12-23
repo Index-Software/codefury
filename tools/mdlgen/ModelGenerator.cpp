@@ -24,6 +24,8 @@
 static const uint32 s_InvalidVertex = 0xffffffff;
 static const uint32 s_MaxChunkVertices = 65535;
 static const float32 s_MaxHalfFloat = 65504.0f;
+static const uint32 s_MaxCardTriangles = 8;
+static const float32 s_MaxCardScale = 2.2f;
 
 struct GeneratedVertex_t
 {
@@ -463,6 +465,123 @@ static float32 DequantizeSnorm16(int16 value)
 	return result < -1.0f ? -1.0f : (result > 1.0f ? 1.0f : result);
 }
 
+static uint32 FindIslandRoot(CUtlVector<uint32>& parents, uint32 vertex)
+{
+	while (parents[int32(vertex)] != vertex)
+	{
+		const uint32 parent = parents[int32(vertex)];
+		parents[int32(vertex)] = parents[int32(parent)];
+		vertex = parents[int32(vertex)];
+	}
+
+	return vertex;
+}
+
+static uint32 HashIsland(uint32 value)
+{
+	value ^= value >> 16;
+	value *= 0x7feb352d;
+	value ^= value >> 15;
+	value *= 0x846ca68b;
+
+	return value ^ (value >> 16);
+}
+
+static bool PruneCards(
+	const StoredPrimitive_t& primitive,
+	float32 ratio,
+	CUtlVector<GeneratedVertex_t>& outVertices,
+	CUtlVector<uint32>& outIndices)
+{
+	const int32 vertexCount = primitive.m_Vertices.Count();
+	const int32 indexCount = primitive.m_Indices.Count();
+	CUtlVector<uint32> parents;
+	parents.SetCount(vertexCount);
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		parents[i] = uint32(i);
+	}
+
+	for (int32 i = 0; i + 2 < indexCount; i += 3)
+	{
+		const uint32 root = FindIslandRoot(parents, primitive.m_Indices[i]);
+		parents[int32(FindIslandRoot(parents, primitive.m_Indices[i + 1]))] = root;
+		parents[int32(FindIslandRoot(parents, primitive.m_Indices[i + 2]))] = root;
+	}
+
+	CUtlVector<uint32> islands;
+	islands.SetCount(vertexCount);
+	CUtlVector<uint32> sizes;
+	CUtlVector<float32> centers;
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		islands[i] = s_InvalidVertex;
+	}
+
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		const int32 root = int32(FindIslandRoot(parents, uint32(i)));
+		if (islands[root] == s_InvalidVertex)
+		{
+			islands[root] = uint32(sizes.Count());
+			sizes.AddToTail(0);
+			for (int32 axis = 0; axis < 3; axis++)
+			{
+				centers.AddToTail(0.0f);
+			}
+		}
+
+		const int32 island = int32(islands[root]);
+		islands[i] = uint32(island);
+		sizes[island]++;
+		for (int32 axis = 0; axis < 3; axis++)
+		{
+			centers[island * 3 + axis] +=
+				primitive.m_Vertices[i].m_Position[axis];
+		}
+	}
+
+	const int32 islandCount = sizes.Count();
+	if (islandCount == 0 ||
+		uint32(indexCount / 3) > uint32(islandCount) * s_MaxCardTriangles)
+	{
+		return false;
+	}
+
+	const uint32 threshold = uint32(float64(ratio) * 4294967295.0);
+	const float32 wantedScale = sqrtf(1.0f / ratio);
+	const float32 scale =
+		wantedScale < s_MaxCardScale ? wantedScale : s_MaxCardScale;
+	outVertices = primitive.m_Vertices;
+	for (int32 i = 0; i < vertexCount; i++)
+	{
+		const int32 island = int32(islands[i]);
+		for (int32 axis = 0; axis < 3; axis++)
+		{
+			const float32 center =
+				centers[island * 3 + axis] / float32(sizes[island]);
+			float32& position = outVertices[i].m_Position[axis];
+			position = center + (position - center) * scale;
+		}
+	}
+
+	outIndices.RemoveAll();
+	for (int32 i = 0; i + 2 < indexCount; i += 3)
+	{
+		const uint32 island = islands[int32(primitive.m_Indices[i])];
+		if (HashIsland(island + 1) > threshold)
+		{
+			continue;
+		}
+
+		outIndices.AddToTail(primitive.m_Indices[i]);
+		outIndices.AddToTail(primitive.m_Indices[i + 1]);
+		outIndices.AddToTail(primitive.m_Indices[i + 2]);
+	}
+
+	return true;
+}
+
 static bool SimplifyPrimitive(
 	const StoredPrimitive_t& primitive,
 	float32 ratio,
@@ -482,6 +601,12 @@ static bool SimplifyPrimitive(
 		ratio * float32(primitive.m_Indices.Count()) / 3.0f + 0.5f);
 	const size_t targetIndexCount = size_t(targetTriangles) * 3;
 	if (targetIndexCount == 0)
+	{
+		return true;
+	}
+
+	if (mode == ModelLodMode_t::Foliage &&
+		PruneCards(primitive, ratio, outVertices, outIndices))
 	{
 		return true;
 	}
@@ -520,8 +645,10 @@ static bool SimplifyPrimitive(
 		}
 
 		const float32 weights[5] = { 0.5f, 0.5f, 0.5f, 1.0f, 1.0f };
+		const bool canPrune = mode == ModelLodMode_t::Prune ||
+			mode == ModelLodMode_t::Foliage;
 		const unsigned int simplifyOptions =
-			mode == ModelLodMode_t::Prune ? meshopt_SimplifyPrune : 0;
+			canPrune ? meshopt_SimplifyPrune : 0;
 		resultCount = meshopt_simplifyWithAttributes(
 			destination.Base(),
 			primitive.m_Indices.Base(),
@@ -2130,9 +2257,14 @@ static bool ParseLodOptions(
 			{
 				outOptions.m_Mode = ModelLodMode_t::Sloppy;
 			}
+			else if (strcmp(pMode, "foliage") == 0)
+			{
+				outOptions.m_Mode = ModelLodMode_t::Foliage;
+			}
 			else
 			{
-				outError = "--lod-mode must be attributes, prune or sloppy";
+				outError = "--lod-mode must be attributes, prune, sloppy or "
+					"foliage";
 
 				return false;
 			}

@@ -47,7 +47,7 @@ MODEL_OPTIONS = (
     "stripSkinning",
     "stripMorphs",
 )
-LOD_MODE_VALUES = ("attributes", "prune", "sloppy")
+LOD_MODE_VALUES = ("attributes", "prune", "sloppy", "foliage")
 ENVIRONMENT_EQUIRECT_SUFFIXES = (".png", ".jpg", ".jpeg")
 ENVIRONMENT_FACE_SIZE = 1024
 ENVIRONMENT_MAX_LOD = 1

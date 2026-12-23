@@ -22,7 +22,8 @@ struct ModelLodMode_t
 	{
 		Attributes,
 		Prune,
-		Sloppy
+		Sloppy,
+		Foliage
 	};
 };
 
